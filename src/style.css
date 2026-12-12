@@ -407,13 +407,18 @@ img {
   perspective: 1000px;
   isolation: isolate;
   text-align: center;
-  padding: 17vh 28vw;
+  padding: 24svh 28vw;
+  --print-height: 37svh;
 }
 .story em,
 .gate em,
 .indexes em,
 .to em {
   font: 400 clamp(30px, 3vw, 60px)/1.1 var(--hand);
+}
+.story-note {
+  position: relative;
+  min-width: 0;
 }
 .story em {
   color: #5388ab;
@@ -427,32 +432,66 @@ img {
 }
 .memory {
   position: absolute;
-  width: 17vw;
+  width: min(var(--size, 18vw), var(--print-height) * var(--ratio));
+  padding: clamp(3px, 0.38vw, 8px);
+  background: #fffefa;
+  box-shadow:
+    1px 4px 5px #60452112,
+    3px 15px 28px #6f521d1a;
+  rotate: var(--turn);
   z-index: -1;
+  cursor: zoom-in;
 }
 .memory img {
   width: 100%;
+  aspect-ratio: var(--ratio);
+  object-fit: cover;
   transition: transform 0.7s;
 }
 .memory:hover img {
-  transform: rotate(-4deg) scale(1.05);
+  transform: scale(1.04);
 }
 .m0 {
-  left: 6%;
-  top: 14%;
+  left: 7%;
+  top: max(15%, 101px);
+  --turn: -7deg;
 }
 .m1 {
-  right: 5%;
+  right: 7%;
   bottom: 12%;
+  --turn: 4deg;
 }
 .m2 {
-  left: 14%;
-  bottom: 13%;
-  width: 13vw;
+  left: 13%;
+  bottom: 14%;
+  --size: 14vw;
+  --turn: -3deg;
 }
 .m3 {
-  right: 12%;
-  top: 17%;
+  right: 11%;
+  top: max(17%, 100px);
+  --turn: 7deg;
+}
+@media (min-width: 851px) {
+  .m2,
+  .m3 {
+    --print-height: 29svh;
+  }
+}
+.flight {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  width: min(34vw, 49svh, 670px);
+  top: calc(100% + 4svh);
+  left: 50%;
+  translate: -50%;
+}
+@media (max-height: 690px) and (min-width: 851px) {
+  .story {
+    --print-height: 31svh;
+    min-height: 540px;
+  }
 }
 .gates {
   display: flex;
@@ -732,21 +771,26 @@ img {
     height: 39px;
   }
   .story {
-    padding: 22vh 17vw;
+    padding: 29svh 14vw;
+    --print-height: 21svh;
   }
   .story p {
     letter-spacing: 0.04em;
   }
   .memory {
-    width: 21vw;
+    --size: 22vw;
   }
   .m0,
   .m3 {
-    top: 9%;
+    top: max(12%, 99px);
   }
   .m1,
   .m2 {
-    bottom: 8%;
+    bottom: 11%;
+  }
+  .flight {
+    width: min(36vw, 33svh);
+    top: calc(100% + 2.7svh);
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -809,23 +853,24 @@ img {
     font-size: 13px;
   }
   .story {
-    padding: 28vh 5vw;
+    padding: max(31svh, 215px) 5vw max(30svh, 190px);
+    --print-height: 18svh;
   }
   .story p {
     font-size: 15px;
   }
   .memory {
-    width: 26vw;
-  }
-  .m0,
-  .m1 {
-    width: 22vw;
+    --size: 30vw;
   }
   .m0 {
     left: 13%;
   }
   .m1 {
     right: 12%;
+    bottom: 8%;
+  }
+  .flight {
+    width: min(43vw, 29svh);
   }
   .indexes {
     padding: 9vh 6%;

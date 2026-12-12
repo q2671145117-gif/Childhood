@@ -10,6 +10,34 @@ const browser = await chromium.launch({
     process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
 })
 const errors = []
+
+// Compare the same photograph across frames, even when a loop swaps in a copy.
+async function sampleRibbon(page, scrollDistance = 0) {
+  await page.mouse.move(0, 0)
+  const strips = page.locator('.ribbon-strip')
+  assert.equal(await strips.count(), 2)
+  return strips.evaluateAll(async (rows, distance) => {
+    function positions(row) {
+      return [...row.querySelectorAll('.ribbon-shot')].map((shot, index) => {
+        const { left, width } = shot.getBoundingClientRect()
+        return { index, src: shot.querySelector('img').src, x: left + width / 2 - innerWidth / 2 }
+      })
+    }
+    const nearest = (a, b) => Math.abs(a.x) - Math.abs(b.x)
+    await new Promise(requestAnimationFrame)
+    const before = rows.map((row) => positions(row).sort(nearest)[0])
+    if (distance) scrollBy(0, distance)
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    return rows.map((row, i) => {
+      const { src, x } = before[i]
+      const after = positions(row)
+        .filter((p) => p.src === src)
+        .sort(nearest)[0]
+      return { index: after.index, dx: after.x - x }
+    })
+  }, scrollDistance)
+}
+
 try {
   for (const width of [1440, 390]) {
     const mobile = width < 500
@@ -17,7 +45,7 @@ try {
       viewport: { width, height: mobile ? 844 : 900 },
       hasTouch: mobile,
       isMobile: mobile,
-      reducedMotion: 'reduce',
+      reducedMotion: 'no-preference',
     })
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => errors.push(error.message))
@@ -45,7 +73,39 @@ try {
     }
     const start = 'http://127.0.0.1:4193' + base
     await page.goto(start)
+    await check('.story')
+    const storyPose = async (top) => {
+      await get('.story').evaluate(
+        (el, y) => scrollBy(0, el.getBoundingClientRect().top - innerHeight * y),
+        top,
+      )
+      await page.waitForFunction(
+        () =>
+          parseFloat(document.querySelector('.flight mask path').getAttribute('stroke-dashoffset')) < 0.02,
+      )
+      await (await get('.memory').elementHandle()).waitForElementState('stable')
+      return page.locator('.memory').evaluateAll((shots) => shots.map((s) => getComputedStyle(s).transform))
+    }
+    const settled = await storyPose(0.1)
+    assert.equal(settled.length, 4)
+    assert.deepEqual(await storyPose(-0.05), settled, 'story should settle before filling the viewport')
+    await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await check('[aria-label="暂停长卷"]')
+    const [upper, lower] = await sampleRibbon(page)
+    assert(upper.dx < -1 && lower.dx > 1, 'opposite directions without wheel input')
+    await button('暂停长卷')
+    await check('[aria-label="播放长卷"]')
+    assert(
+      (await sampleRibbon(page, 64)).every(({ dx }) => Math.abs(dx) < 1),
+      'vertical scrolling should not advance a paused ribbon',
+    )
+    await button('播放长卷')
+    await check('[aria-label="暂停长卷"]')
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(start)
     await check('.hero')
+    await page.evaluate(() => scrollTo(0, 0))
     assert(
       await get('.frames .live img').evaluate(async (img) => {
         await img.decode()
@@ -75,16 +135,23 @@ try {
     await button('下一对照片')
     assert.equal(await get('.duet-legend strong').innerText(), '雨天的小红帽')
     assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
-    const ribbonPosition = () => get('.ribbon-strip').evaluate((el) => el.scrollLeft)
-    const startX = await ribbonPosition()
-    await button('长卷向后翻')
-    assert((await ribbonPosition()) > startX)
-    const photo = page.locator('.ribbon-shot').nth(7)
+    await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await check('[aria-label="播放长卷"]')
+    const paused = await sampleRibbon(page)
+    assert(
+      paused.every(({ dx }) => Math.abs(dx) < 1),
+      'reduced motion starts paused',
+    )
+    const photo = page.locator('.ribbon-strip').last().locator('.ribbon-shot').nth(paused[1].index)
     await photo.click()
     await check('.pv')
     assert.equal(await get('.pv-heading strong').innerText(), await photo.locator('img').getAttribute('alt'))
     await button('关闭')
     await get('.pv').waitFor({ state: 'detached' })
+    await click('.ribbon a[href="#/dates"]')
+    await check('.ar-stream')
+    await page.goBack()
+    await check('.ribbon')
     await jump('teacher')
     await check('.reel')
     await button('下一张作品')

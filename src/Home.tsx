@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan, MailOpen, ChevronDown } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Title } from './Marks'
 import { Diptychs, collectPairs } from './Diptychs'
 import { PhotoRibbon } from './PhotoRibbon'
+import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
 gsap.registerPlugin(ScrollTrigger)
 const pad = (i: number) => String(i).padStart(2, '0')
@@ -135,17 +136,19 @@ function Flight() {
     move(0.995)
     match.add('(prefers-reduced-motion: no-preference)', () => {
       const state = { progress: 0.01 }
+      move(state.progress)
       gsap.to(state, {
         progress: 0.995,
-        ease: 'none',
+        duration: 0.92,
+        ease: 'sine.inOut',
         onUpdate: () => move(state.progress),
         scrollTrigger: {
           trigger: svg,
-          start: 'top 97%',
-          end: 'bottom 42%',
-          scrub: 0.6,
+          start: 'center 98%',
+          toggleActions: 'play none none reverse',
         },
       })
+      return () => move(0.995)
     })
     return () => match.revert()
   }, [])
@@ -183,11 +186,12 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const ribbon = photos
     .filter((p) => !featured.has(p))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-12)
+    .slice(-24)
   const wrapper = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (reduced() || !photos.length) return
-    const ctx = gsap.context(() => {
+    if (!photos.length) return
+    const media = gsap.matchMedia(wrapper)
+    media.add('(prefers-reduced-motion: no-preference)', () => {
       gsap.to('.frames', {
         yPercent: 23,
         scale: 1.06,
@@ -200,20 +204,25 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         rotation: -6,
         scrollTrigger: { trigger: '.hero', start: 'top top', end: '55% top', scrub: true },
       })
+      // Finish the entrance before the story reaches the header. Its resting
+      // layout also works without JS animations or with reduced motion.
       gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
         const side = i % 2 ? 1 : -1
-        gsap.fromTo(
-          el,
-          { xPercent: side * 50, yPercent: 25, rotation: side * 15, rotationY: side * 35 },
-          {
-            xPercent: side * -22,
-            yPercent: -35,
-            rotation: side * -9,
-            rotationY: -side * 12,
-            ease: 'none',
-            scrollTrigger: { trigger: '.story', start: 'top bottom', end: 'bottom top', scrub: 0.65 },
+        const high = i === 0 || i === 3
+        gsap.from(el, {
+          xPercent: side * (high ? 65 : 48),
+          yPercent: high ? 20 : 12,
+          z: high ? -210 : -100,
+          rotation: side * 16,
+          rotationY: side * 42,
+          ease: 'power1.out',
+          scrollTrigger: {
+            trigger: '.story',
+            start: high ? 'top 95%' : 'top 63%',
+            end: high ? 'top 24%' : 'top 16%',
+            scrub: 0.24,
           },
-        )
+        })
       })
       gsap.utils.toArray<HTMLElement>('.gate img').forEach((el) =>
         gsap.fromTo(
@@ -231,26 +240,37 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           },
         ),
       )
-    }, wrapper)
-    return () => ctx.revert()
+    })
+    return () => media.revert()
   }, [coverKey, pairs.length])
   const picks = ['p3', 'p1', 'k5', 'p5'].map((id, i) => photos.find((p) => p.id === id) || photos[i])
   return (
     <div ref={wrapper}>
       <Hero key={coverKey} photos={covers} open={open} />
       <section className="story">
-        <Flight />
+        <Sunlight />
         {picks.map(
           (p, i) =>
             p && (
-              <button className={'memory m' + i} key={i} onClick={() => open(photos, photos.indexOf(p))}>
-                <img src={p.thumb} loading="lazy" alt={p.title} />
+              <button
+                className={'memory m' + i}
+                key={i}
+                style={{ '--ratio': p.width / p.height } as CSSProperties}
+                onClick={() => open(photos, photos.indexOf(p))}
+              >
+                <img
+                  src={p.thumb}
+                  srcSet={p.src.startsWith('blob:') ? undefined : p.src + ' 2x'}
+                  loading="lazy"
+                  alt={p.title}
+                />
               </button>
             ),
         )}
-        <div>
+        <div className="story-note">
           <em>Childhood in Light</em>
           <p>{settings.intro}</p>
+          <Flight />
         </div>
       </section>
       <Diptychs pairs={pairs} open={open} />
