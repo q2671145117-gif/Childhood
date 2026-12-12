@@ -1,0 +1,45 @@
+.cil-sound {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.cil-sound svg {
+  transition: transform 0.35s ease;
+}
+.cil-sound:hover svg {
+  transform: scale(1.1);
+}
+.cil-sound[aria-pressed='true'] line {
+  transform-origin: center;
+  animation: cil-music 1.45s ease-in-out infinite;
+}
+@keyframes cil-music {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  22% {
+    transform: scaleY(1.14);
+  }
+  42% {
+    transform: scaleY(0.66);
+  }
+  68% {
+    transform: scaleY(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cil-sound[aria-pressed='true'] line {
+    animation: none;
+    stroke-width: 2.4;
+  }
+  .cil-sound:hover svg {
+    transform: none;
+  }
+}
