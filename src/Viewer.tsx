@@ -97,8 +97,8 @@ function Exposure({ photo, active }: { photo: Photo; active: boolean }) {
     <>
       <img src={photo.thumb} alt="" draggable="false" />
       <img
-        src={photo.src}
-        alt={photo.title}
+        src={photo.originalSrc || photo.src}
+        alt={typeof photo.metadata?.alt === 'string' && photo.metadata.alt ? photo.metadata.alt : photo.title}
         draggable="false"
         fetchPriority={active ? 'high' : 'low'}
         onLoad={(e) => {
@@ -127,6 +127,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
   const photo = list[index]
+  const byline = photo.cloud ? photo.photographerLabel : photo.child
+  const download = photo.cloud ? photo.downloadAllowed && photo.downloadSrc : photo.src
   const many = list.length > 1
   const wrap = (n: number) => (n + list.length) % list.length
   const show = awake || details
@@ -444,14 +446,19 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
         <aside className="pv-info">
           <p>
             {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
-            {photo.child && '　/　' + photo.child}
+            {byline && '　/　' + byline}
           </p>
           <h2>{photo.title}</h2>
           <time dateTime={photo.date}>{photo.date.replaceAll('-', '.')}</time>
           {photo.caption && <p>{photo.caption}</p>}
-          <a href={photo.src} target="_blank" rel="noopener noreferrer">
-            查看原图　{photo.width} × {photo.height} <ExternalLink size={14} />
-          </a>
+          {photo.creator && <p>作品创作　{photo.creator.name}</p>}
+          {!!photo.subjects?.length && <p>出镜　{photo.subjects.map((person) => person.name).join('、')}</p>}
+          {download && (
+            <a href={download} target="_blank" rel="noopener noreferrer">
+              {photo.cloud ? '下载照片' : '查看原图'}　{photo.width} × {photo.height}{' '}
+              <ExternalLink size={14} />
+            </a>
+          )}
         </aside>
       )}
     </dialog>

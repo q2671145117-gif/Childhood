@@ -11,19 +11,26 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings2,
   Trash2,
   X,
 } from 'lucide-react'
-import { save, useLibrary, type Upload } from './store'
-import type { Photo, Settings } from './types'
+import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './store'
+import type { Person, Photo, Settings, Upload, UploadReport } from './types'
+import AdminImage from './AdminImage'
+import Transfer from './Transfer'
 import './admin.css'
 
 const categories = { teacher: '我的镜头', kids: '小小摄影师' }
 const pageSize = 30
-type Commit = (change: Parameters<typeof save>[0], message: string) => void
+type Commit = (
+  change: Parameters<typeof save>[0],
+  message: string,
+  keepOpen?: (result: Awaited<ReturnType<typeof save>>) => boolean,
+) => Promise<void>
 type FormProps = { busy: boolean; commit: Commit; error: string; close: () => void }
 
 function Sheet({
@@ -72,10 +79,12 @@ function Actions({
   close,
   label = '保存修改',
   disabled = false,
-}: FormProps & { label?: string; disabled?: boolean }) {
+  children,
+}: FormProps & { label?: string; disabled?: boolean; children?: ReactNode }) {
   return (
     <footer>
       {error && <span role="alert">{error}</span>}
+      {children}
       <button type="button" className="adm-btn" onClick={close} disabled={busy}>
         取消
       </button>
@@ -87,7 +96,7 @@ function Actions({
   )
 }
 
-function Classification({
+function LocalClassification({
   category,
   setCategory,
   child,
@@ -137,31 +146,226 @@ function Classification({
   )
 }
 
+type Roles = Pick<Photo, 'photographerId' | 'photographerLabel' | 'subjectIds' | 'creatorId'>
+
+function memberLabel(person: Person, people: Person[]) {
+  const namesakes = people.filter((p) => p.name === person.name)
+  const index = namesakes.length > 1 ? ' · 同名 ' + (namesakes.findIndex((p) => p.id === person.id) + 1) : ''
+  return person.name + index + (person.published ? '' : '（私密）')
+}
+
+function CloudRoles({
+  category,
+  setCategory,
+  roles,
+  setRoles,
+  one,
+  multiple = false,
+  newName,
+  setNewName,
+}: {
+  category: string
+  setCategory: (category: string) => void
+  roles: Roles
+  setRoles: (roles: Roles) => void
+  one?: Photo | null
+  multiple?: boolean
+  newName?: string | null
+  setNewName?: (name: string | null) => void
+}) {
+  const { people } = useLibrary()
+  const adding = newName != null
+  const same = one?.category === category
+  const subjects = roles.subjectIds ?? one?.subjectIds ?? []
+  const options = people.map((p) => (
+    <option key={p.id} value={p.id}>
+      {memberLabel(p, people)}
+    </option>
+  ))
+  const newField = setNewName && (
+    <label>
+      {category === 'kids' ? '新摄影者' : '新出镜人物'} · 仅保存私密昵称
+      <input
+        id="adm-child"
+        value={newName ?? ''}
+        required
+        maxLength={20}
+        onChange={(e) => setNewName(e.target.value)}
+        placeholder="填写化名"
+      />
+      {newName && people.some((p) => p.name === newName.trim()) && (
+        <span role="alert">已有同名档案，请直接选择已有昵称或改用其他化名。</span>
+      )}
+    </label>
+  )
+  return (
+    <>
+      <div className="adm-pair">
+        <label>
+          摄影分类
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value)
+              setNewName?.(null)
+              const { photographerId, photographerLabel, ...other } = roles
+              setRoles(other)
+            }}
+          >
+            {multiple && <option value="">保留原分类</option>}
+            <option value="teacher">{categories.teacher}</option>
+            <option value="kids">{categories.kids}</option>
+          </select>
+        </label>
+        {category === 'teacher' && (
+          <label>
+            摄影者署名
+            <input
+              value={roles.photographerLabel ?? (same ? one?.photographerLabel : '') ?? ''}
+              maxLength={50}
+              placeholder={multiple ? '不改已有署名' : '老师 · 可留空'}
+              onChange={(e) => setRoles({ ...roles, photographerLabel: e.target.value })}
+            />
+          </label>
+        )}
+        {category === 'kids' && (
+          <label>
+            小小摄影师
+            <select
+              value={
+                adding
+                  ? ':new'
+                  : (roles.photographerId ?? ((same && one?.photographerId) || (multiple ? ':keep' : '')))
+              }
+              onChange={(e) => {
+                const id = e.target.value
+                setNewName?.(id === ':new' ? '' : null)
+                const { photographerId, ...other } = roles
+                setRoles(id.startsWith(':') ? other : { ...other, photographerId: id })
+              }}
+            >
+              {multiple && <option value=":keep">保留已有摄影者</option>}
+              <option value="">不署名</option>
+              {options}
+              {setNewName && <option value=":new">＋ 输入新昵称</option>}
+            </select>
+          </label>
+        )}
+      </div>
+      {adding && category === 'kids' && newField}
+      <details className="adm-roles">
+        <summary>
+          出镜人物与作品创作者{subjects.length > 0 && ' · 已选 ' + subjects.length + ' 人出镜'}
+        </summary>
+        <div className="adm-fields">
+          {multiple && (
+            <label className="adm-inline">
+              <input
+                type="checkbox"
+                checked={roles.subjectIds !== undefined}
+                onChange={(e) => {
+                  const { subjectIds, ...other } = roles
+                  setRoles(e.target.checked ? { ...other, subjectIds: [] } : other)
+                }}
+              />
+              替换全部出镜人物
+            </label>
+          )}
+          {(!multiple || roles.subjectIds !== undefined) && (
+            <div>
+              <span className="adm-note">出镜人物 · 可多选{multiple ? '，不选则清空' : ''}</span>
+              <div className="adm-subjects">
+                {people.map((p) => (
+                  <label key={p.id} className="adm-inline">
+                    <input
+                      type="checkbox"
+                      checked={subjects.includes(p.id)}
+                      disabled={adding && category === 'teacher'}
+                      onChange={(e) =>
+                        setRoles({
+                          ...roles,
+                          subjectIds: e.target.checked
+                            ? [...subjects, p.id]
+                            : subjects.filter((id) => id !== p.id),
+                        })
+                      }
+                    />
+                    {memberLabel(p, people)}
+                  </label>
+                ))}
+                {category === 'teacher' && setNewName && !subjects.length && (
+                  <label className="adm-inline">
+                    <input
+                      type="checkbox"
+                      checked={adding}
+                      onChange={(e) => {
+                        setNewName(e.target.checked ? '' : null)
+                        const { subjectIds, ...other } = roles
+                        setRoles(other)
+                      }}
+                    />
+                    输入新昵称
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
+          {category === 'teacher' && adding && newField}
+          <label>
+            作品创作者 · 如画作或手工的作者
+            <select
+              value={roles.creatorId ?? one?.creatorId ?? (multiple ? ':keep' : '')}
+              onChange={(e) => {
+                const { creatorId, ...other } = roles
+                setRoles(e.target.value === ':keep' ? other : { ...other, creatorId: e.target.value })
+              }}
+            >
+              {multiple && <option value=":keep">保留原创作者</option>}
+              <option value="">不关联</option>
+              {options}
+            </select>
+          </label>
+          <p className="adm-note">不同身份可分别关联成长小册。未公开的昵称仅管理员可见。</p>
+        </div>
+      </details>
+    </>
+  )
+}
+
 function PhotoEditor({ items, ...form }: FormProps & { items: Photo[] }) {
+  const { cloud } = useLibrary()
   const one = items.length === 1 ? items[0] : null
   const [title, setTitle] = useState(one?.title ?? '')
   const [caption, setCaption] = useState(one?.caption ?? '')
   const [category, setCategory] = useState<string>(one?.category ?? '')
   const [child, setChild] = useState<string | null>(one?.child ?? null)
   const [date, setDate] = useState(one?.date ?? '')
+  const [roles, setRoles] = useState<Roles>({})
+  const patch = {
+    ...(category && category !== one?.category ? { category: category as Photo['category'] } : {}),
+    ...(date && date !== one?.date ? { date } : {}),
+    ...(!cloud && child !== null ? { child: child.trim() } : {}),
+    ...(one && title !== one.title ? { title: title.trim() } : {}),
+    ...(one && caption !== one.caption ? { caption: caption.trim() } : {}),
+    ...roles,
+  }
+  const live = cloud && items.some((p) => p.published)
+  const move = Object.keys(patch).every((key) => key === 'date' || key === 'category')
   return (
     <Sheet title={one ? '编辑照片' : '批量移动 · ' + items.length + ' 张'} {...form}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          const patch = {
-            ...(category ? { category: category as Photo['category'] } : {}),
-            ...(date ? { date } : {}),
-            ...(child !== null ? { child: child.trim() } : {}),
-            ...(one ? { title: title.trim(), caption: caption.trim() } : {}),
-          }
-          form.commit({ ids: items.map((p) => p.id), patch }, '已保存 ' + items.length + ' 张照片')
+          form.commit(
+            { ids: items.map((p) => p.id), patch },
+            live && !move ? '草稿已保存，重新发布后公开' : '已保存 ' + items.length + ' 张照片',
+          )
         }}
       >
         <div className="adm-body adm-editor">
           {one ? (
             <div className="adm-preview">
-              <img src={one.src} alt={one.title} />
+              <AdminImage photo={one} full alt={one.title} />
               <span>
                 {one.width} × {one.height}
               </span>
@@ -169,7 +373,7 @@ function PhotoEditor({ items, ...form }: FormProps & { items: Photo[] }) {
           ) : (
             <div className="adm-stack">
               {items.map((p) => (
-                <img key={p.id} src={p.thumb} alt={p.title} loading="lazy" />
+                <AdminImage key={p.id} photo={p} alt={p.title} loading="lazy" />
               ))}
             </div>
           )}
@@ -180,7 +384,11 @@ function PhotoEditor({ items, ...form }: FormProps & { items: Photo[] }) {
                 <input required maxLength={50} value={title} onChange={(e) => setTitle(e.target.value)} />
               </label>
             )}
-            <Classification {...{ category, setCategory, child, setChild }} multiple={!one} />
+            {cloud ? (
+              <CloudRoles {...{ category, setCategory, roles, setRoles, one }} multiple={!one} />
+            ) : (
+              <LocalClassification {...{ category, setCategory, child, setChild }} multiple={!one} />
+            )}
             <label>
               拍摄日期{!one && ' · 留空保留原日期'}
               <input
@@ -203,9 +411,16 @@ function PhotoEditor({ items, ...form }: FormProps & { items: Photo[] }) {
                 />
               </label>
             )}
+            {live && (
+              <p className="adm-note">
+                {move
+                  ? '单独调整分类或日期，会同步更新新旧网站上的公开照片。'
+                  : '文字或身份修改先存入草稿。重新发布前，访客仍会看到原来的版本。'}
+              </p>
+            )}
           </div>
         </div>
-        <Actions {...form} disabled={one ? !title.trim() : !date && !category && child === null} />
+        <Actions {...form} disabled={(!!one && !title.trim()) || !Object.keys(patch).length} />
       </form>
     </Sheet>
   )
@@ -271,17 +486,45 @@ async function prepare(file: File): Promise<Upload> {
 
 type Pending = Upload & { preview: string }
 function UploadPhotos(form: FormProps) {
+  const { cloud, people } = useLibrary()
   const input = useRef<HTMLInputElement>(null)
   const previews = useRef(new Set<string>())
   const [files, setFiles] = useState<Pending[]>([])
   const [category, setCategory] = useState('teacher')
   const [child, setChild] = useState<string | null>('')
+  const [roles, setRoles] = useState<Roles>({})
+  const [newName, setNewName] = useState<string | null>(null)
+  const [createdName, setCreatedName] = useState('')
+  const [result, setResult] = useState<UploadReport>()
+  const invalidName =
+    cloud && newName != null && (!newName.trim() || people.some((p) => p.name === newName.trim()))
   const [date, setDate] = useState('')
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
   const busy = form.busy || !!progress
   const missing = files.filter((f) => !f.date).length
+
+  // The successful part of a batch can already have created its private nickname.
+  // Retry remaining files with that exact ID instead of creating a second booklet.
+  useEffect(() => {
+    if (!createdName) return
+    const matches = people.filter((p) => p.name === createdName)
+    if (
+      matches.length === 1 &&
+      matches[0].managed &&
+      !matches[0].published &&
+      newName?.trim() === createdName
+    ) {
+      const id = matches[0].id
+      setRoles((previous) => ({
+        ...previous,
+        ...(category === 'kids' ? { photographerId: id } : { subjectIds: [id] }),
+      }))
+      setNewName(null)
+    }
+    setCreatedName('')
+  }, [createdName, people, category, newName])
 
   useEffect(() => {
     const urls = previews.current
@@ -292,6 +535,7 @@ function UploadPhotos(form: FormProps) {
 
   async function read(selected: File[]) {
     if (busy) return
+    setResult(undefined)
     const errors: string[] = []
     for (let i = 0; i < selected.length; i++) {
       setProgress('读取照片 ' + (i + 1) + ' / ' + selected.length)
@@ -299,7 +543,7 @@ function UploadPhotos(form: FormProps) {
         const item = await prepare(selected[i])
         const preview = URL.createObjectURL(item.thumb)
         previews.current.add(preview)
-        setFiles((old) => [...old, { ...item, preview }])
+        setFiles((old) => [...old, { ...item, preview, title: cloud ? '' : item.title }])
       } catch {
         errors.push(selected[i].name)
       }
@@ -313,17 +557,45 @@ function UploadPhotos(form: FormProps) {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (!files.length || busy || (missing && !date)) return
-          const uploads = files.map(({ preview, ...f }) => ({
+          if (!files.length || busy || invalidName || (missing && !date)) return
+          const uploads = files.map(({ preview, ...f }, i) => ({
             ...f,
             date: f.date || date,
-            child: child?.trim() ?? '',
+            child: (cloud ? newName : child)?.trim() ?? '',
+            title: f.title.trim() || (f.date || date) + ' · ' + String(i + 1).padStart(2, '0'),
             category: category as Photo['category'],
+            ...roles,
           }))
-          form.commit({ uploads }, '已在本机保存 ' + uploads.length + ' 张照片')
+          if (!cloud) {
+            form.commit({ uploads }, '已在本机保存 ' + uploads.length + ' 张照片')
+            return
+          }
+          setProgress('正在保存私密草稿')
+          form
+            .commit(
+              { uploads, onProgress: (done, total) => setProgress('云端保存 ' + done + ' / ' + total) },
+              '已保存 ' + uploads.length + ' 张私密草稿',
+              (report) => {
+                if (!report || (!report.failed.length && !report.duplicates.length)) return false
+                setResult(report)
+                if (report.saved && newName) setCreatedName(newName.trim())
+                const failedIds = new Set(report.failed.map((issue) => issue.id))
+                // Keep failed files and edits in memory, including the title from the first attempt.
+                setFiles(
+                  files.flatMap((f, i) => {
+                    if (failedIds.has(f.id)) return [{ ...f, title: uploads[i].title }]
+                    URL.revokeObjectURL(f.preview)
+                    previews.current.delete(f.preview)
+                    return []
+                  }),
+                )
+                return true
+              },
+            )
+            .finally(() => setProgress(''))
         }}
       >
-        <div className="adm-body adm-fields">
+        <div className="adm-body adm-fields" inert={form.busy}>
           <input
             ref={input}
             type="file"
@@ -360,12 +632,29 @@ function UploadPhotos(form: FormProps) {
               <>
                 <ImagePlus />
                 {files.length ? '继续添加照片' : '点击选择或拖入多张照片'}
-                <small>JPG / PNG / WebP · 仅保存在本机，请使用示例素材</small>
+                <small>
+                  JPG / PNG / WebP · {cloud ? '自动压缩查重 · 私密草稿' : '仅保存在本机，请使用示例素材'}
+                </small>
               </>
             )}
           </button>
-          {failed.length > 0 && <span role="alert">以下文件无法读取，已跳过：{failed.join('、')}</span>}
-          <Classification {...{ category, setCategory, child, setChild }} />
+          {failed.length > 0 && <span role="alert">已跳过无法读取的文件 {failed.join('、')}</span>}
+          {result && (
+            <div className="adm-report" aria-live="polite">
+              <b>
+                已保存 {result.saved} 张 · 重复 {result.duplicates.length} 张 · 失败 {result.failed.length} 张
+              </b>
+              {result.duplicates.map((message, i) => (
+                <p key={i}>{message}</p>
+              ))}
+              {result.failed.length > 0 && <p role="alert">失败的照片仍在下方，可直接重试。</p>}
+            </div>
+          )}
+          {cloud ? (
+            <CloudRoles {...{ category, setCategory, roles, setRoles, newName, setNewName }} />
+          ) : (
+            <LocalClassification {...{ category, setCategory, child, setChild }} />
+          )}
           {files.length > 0 && (
             <>
               <div className="adm-between">
@@ -385,15 +674,41 @@ function UploadPhotos(form: FormProps) {
                 )}
               </div>
               <div>
-                {files.map((f) => (
+                {files.map((f, i) => (
                   <div key={f.id} className="adm-file">
                     <img alt="" src={f.preview} loading="lazy" />
-                    <span>{f.title}</span>
+                    {cloud ? (
+                      <div className="adm-upload-title">
+                        <input
+                          aria-label={'第 ' + (i + 1) + ' 张照片标题'}
+                          maxLength={50}
+                          disabled={busy}
+                          placeholder={
+                            (f.date || date || '拍摄日期') + ' · ' + String(i + 1).padStart(2, '0')
+                          }
+                          value={f.title}
+                          onChange={(e) =>
+                            setFiles(files.map((x) => (x.id === f.id ? { ...f, title: e.target.value } : x)))
+                          }
+                        />
+                        <small>{f.src.name}</small>
+                        {result?.failed.map((issue) =>
+                          issue.id === f.id ? (
+                            <p role="alert" key={issue.id}>
+                              {issue.message}
+                            </p>
+                          ) : null,
+                        )}
+                      </div>
+                    ) : (
+                      <span>{f.title}</span>
+                    )}
                     <input
                       type="date"
                       min="0001-01-01"
                       max="9999-12-31"
-                      aria-label={f.title + ' 的拍摄日期'}
+                      disabled={busy}
+                      aria-label={(f.title || f.src.name) + ' 的拍摄日期'}
                       value={f.date || date}
                       onChange={(e) =>
                         setFiles(
@@ -403,7 +718,7 @@ function UploadPhotos(form: FormProps) {
                     />
                     <button
                       type="button"
-                      aria-label={'移除 ' + f.title}
+                      aria-label={'移除 ' + (f.title || f.src.name)}
                       disabled={busy}
                       onClick={() => {
                         URL.revokeObjectURL(f.preview)
@@ -419,15 +734,31 @@ function UploadPhotos(form: FormProps) {
             </>
           )}
         </div>
-        <Actions
-          {...form}
-          busy={busy}
-          disabled={!files.length}
-          label={'保存到照片库' + (files.length ? ' · ' + files.length : '')}
-        />
+        {result && !files.length ? (
+          <footer>
+            <button type="button" className="adm-btn adm-primary" onClick={form.close}>
+              完成
+            </button>
+          </footer>
+        ) : (
+          <Actions
+            {...form}
+            busy={busy}
+            disabled={!files.length || invalidName}
+            label={
+              (cloud ? (result?.failed.length ? '重试失败项' : '保存为私密草稿') : '保存到照片库') +
+              (files.length ? ' · ' + files.length : '')
+            }
+          />
+        )}
       </form>
     </Sheet>
   )
+}
+
+function statusOf(photo: Photo) {
+  if (!photo.published) return '私密草稿'
+  return photo.pending ? '修改待发布' : '已公开'
 }
 
 function Catalogue({
@@ -443,7 +774,9 @@ function Catalogue({
   onOpen: (p: Photo) => void
   selecting?: boolean
 }) {
+  const { cloud } = useLibrary()
   const [q, setQ] = useState('')
+  const [status, setStatus] = useState('')
   const [date, setDate] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(0)
@@ -455,10 +788,24 @@ function Catalogue({
         (p) =>
           (!category || p.category === category) &&
           (!date || date === p.date) &&
-          (!term || [p.title, p.caption, p.child, p.date].join(' ').toLowerCase().includes(term)),
+          (!status || statusOf(p) === status) &&
+          (!term ||
+            [
+              p.title,
+              p.caption,
+              p.child,
+              p.date,
+              p.photographerLabel,
+              p.photographer?.name,
+              p.creator?.name,
+              ...(p.subjects ?? []).map((person) => person.name),
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(term)),
       )
       .sort((a, b) => b.date.localeCompare(a.date))
-  }, [photos, category, date, q])
+  }, [photos, category, date, q, status])
   const pages = Math.ceil(results.length / pageSize)
   const current = Math.min(page, Math.max(0, pages - 1))
   const shown = results.slice(current * pageSize, (current + 1) * pageSize)
@@ -520,12 +867,28 @@ function Catalogue({
             go(0)
           }}
         />
-        {(date || q || category) && (
+        {cloud && !photos[0]?.deleted && (
+          <select
+            aria-label="筛选公开状态"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value)
+              go(0)
+            }}
+          >
+            <option value="">全部状态</option>
+            <option>私密草稿</option>
+            <option>已公开</option>
+            <option>修改待发布</option>
+          </select>
+        )}
+        {(date || q || category || status) && (
           <button
             type="button"
             onClick={() => {
               setDate('')
               setQ('')
+              setStatus('')
               setCategory('')
               go(0)
             }}
@@ -556,7 +919,10 @@ function Catalogue({
               aria-label={(selecting ? '选择' : p.deleted ? '恢复' : '编辑') + ' ' + p.title}
               onClick={() => onOpen(p)}
             >
-              <img src={p.thumb} loading="lazy" alt={p.title} />
+              <AdminImage photo={p} loading="lazy" alt={p.title} />
+              {cloud && !p.deleted && (
+                <span className={'adm-state' + (p.published ? ' live' : '')}>{statusOf(p)}</span>
+              )}
               <strong>{p.title}</strong>
               <small>
                 <time dateTime={p.date}>{p.date.replaceAll('-', '.')}</time>
@@ -591,15 +957,57 @@ function Catalogue({
 }
 
 function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]; settings: Settings }) {
+  const { cloud, settingsAvailable, settingsPending, settingsPublished } = useLibrary()
   const [covers, setCovers] = useState(settings.covers)
   const [intro, setIntro] = useState(settings.intro)
   const [letter, setLetter] = useState(settings.letter)
   const [select, setSelect] = useState<number | null>(null)
+  const [confirm, setConfirm] = useState<'publish' | 'unpublish' | null>(null)
+  const [saved, setSaved] = useState(false)
+  const canPublish = covers.every((id) => photos.some((p) => p.id === id && p.published && !p.pending))
+  const changed =
+    intro.trim() !== settings.intro ||
+    letter.trim() !== settings.letter ||
+    JSON.stringify(covers) !== JSON.stringify(settings.covers)
   const choices = photos.filter((p) => !covers.includes(p.id))
   function move(index: number, target: number) {
     const ordered = [...covers]
     ordered.splice(target, 0, ordered.splice(index, 1)[0])
     setCovers(ordered)
+  }
+  if (confirm) {
+    const publishing = confirm === 'publish'
+    return (
+      <ReleaseSheet
+        {...form}
+        title={publishing ? '确认发布首页' : '确认撤回首页'}
+        close={() => setConfirm(null)}
+        onConfirm={() =>
+          form.commit({ siteAction: confirm }, publishing ? '新版首页已发布' : '新版首页已撤回')
+        }
+        consent={publishing ? '我已核对封面、简介与信件，确认可以在新版网站公开。' : undefined}
+      >
+        {publishing ? (
+          <>
+            <p>此操作只更新新版首页和信件，不会发布照片草稿。</p>
+            <div className="adm-stack">
+              {covers.map((id) => {
+                const photo = photos.find((p) => p.id === id)
+                return photo && <AdminImage key={id} photo={photo} alt={photo.title} />
+              })}
+            </div>
+            <div className="adm-review-text">
+              <b>简介</b>
+              <p>{intro}</p>
+              <b>写给未来</b>
+              <p>{letter}</p>
+            </div>
+          </>
+        ) : (
+          <p>新版网站将恢复默认开场与文案。已公开的展厅照片和旧版网站的策展设置保持原样。</p>
+        )}
+      </ReleaseSheet>
+    )
   }
   if (select !== null)
     return (
@@ -633,10 +1041,25 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
           form.commit(
             { settings: { covers, intro: intro.trim(), letter: letter.trim() } },
             '封面与文案已更新',
+            cloud
+              ? () => {
+                  setIntro(intro.trim())
+                  setLetter(letter.trim())
+                  setSaved(true)
+                  return true
+                }
+              : undefined,
           )
         }}
       >
         <div className="adm-body adm-fields">
+          {cloud && (
+            <p className="adm-note">
+              {settingsPublished ? '新版首页已公开。' : '新版首页尚未发布。'}
+              {settingsPending ? '有待发布的草稿。' : ''}
+              普通上传不会改变封面。留空使用默认开场。
+            </p>
+          )}
           <div className="adm-between">
             <b>首页封面 · {covers.length} 张</b>
             <button
@@ -653,40 +1076,39 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
             {covers.map((id, i) => {
               const p = photos.find((photo) => photo.id === id)
               return (
-                p && (
-                  <div key={id}>
-                    <img src={p.thumb} alt={p.title} />
-                    <div className="adm-between">
-                      <button
-                        type="button"
-                        disabled={i === 0}
-                        aria-label={'前移 ' + p.title}
-                        onClick={() => move(i, i - 1)}
-                      >
-                        <ChevronLeft />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={i === covers.length - 1}
-                        aria-label={'后移 ' + p.title}
-                        onClick={() => move(i, i + 1)}
-                      >
-                        <ChevronRight />
-                      </button>
-                      <button type="button" disabled={!choices.length} onClick={() => setSelect(i)}>
-                        更换
-                      </button>
-                      <button
-                        type="button"
-                        disabled={covers.length <= 1}
-                        aria-label={'移除封面 ' + p.title}
-                        onClick={() => setCovers(covers.filter((v) => v !== id))}
-                      >
-                        <X />
-                      </button>
-                    </div>
+                <div key={id}>
+                  {p ? <AdminImage photo={p} alt={p.title} /> : <span>照片已不可用</span>}
+                  {cloud && p && <span className="adm-note">{statusOf(p)}</span>}
+                  <div className="adm-between">
+                    <button
+                      type="button"
+                      disabled={i === 0}
+                      aria-label={'前移 ' + (p?.title ?? '失效封面')}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={i === covers.length - 1}
+                      aria-label={'后移 ' + (p?.title ?? '失效封面')}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      <ChevronRight />
+                    </button>
+                    <button type="button" disabled={!choices.length} onClick={() => setSelect(i)}>
+                      更换
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!cloud && covers.length <= 1}
+                      aria-label={'移除封面 ' + (p?.title ?? '失效封面')}
+                      onClick={() => setCovers(covers.filter((v) => v !== id))}
+                    >
+                      <X />
+                    </button>
                   </div>
-                )
+                </div>
               )
             })}
           </div>
@@ -699,15 +1121,176 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
             <textarea value={letter} rows={9} onChange={(e) => setLetter(e.target.value)} />
           </label>
         </div>
-        <Actions {...form} />
+        {cloud ? (
+          <Actions {...form} label="保存草稿" disabled={!settingsAvailable || !changed}>
+            {saved && !changed && <span className="adm-note">草稿已保存</span>}
+            {!canPublish && <span className="adm-note">请先发布选中的照片，或移除不可用的封面。</span>}
+            {settingsPublished && (
+              <button
+                type="button"
+                className="adm-btn"
+                disabled={form.busy || changed}
+                onClick={() => setConfirm('unpublish')}
+              >
+                撤回首页
+              </button>
+            )}
+            <button
+              type="button"
+              className="adm-btn"
+              disabled={form.busy || changed || !canPublish || !settingsPending}
+              onClick={() => setConfirm('publish')}
+            >
+              发布首页
+            </button>
+          </Actions>
+        ) : (
+          <Actions {...form} />
+        )}
       </form>
     </Sheet>
   )
 }
 
-type Modal = 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset'
+function ReleaseSheet({
+  title,
+  children,
+  consent,
+  onConfirm,
+  ...form
+}: FormProps & { title: string; children: ReactNode; consent?: string; onConfirm: () => void }) {
+  const [agreed, setAgreed] = useState(false)
+  return (
+    <Sheet title={title} {...form}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!form.busy && (!consent || agreed)) onConfirm()
+        }}
+      >
+        <div className="adm-body adm-fields">
+          {children}
+          {consent && (
+            <label className="adm-inline">
+              <input
+                type="checkbox"
+                required
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+              />
+              {consent}
+            </label>
+          )}
+        </div>
+        <Actions {...form} label={title} disabled={!!consent && !agreed} />
+      </form>
+    </Sheet>
+  )
+}
+
+function PhotoReview({ photo }: { photo: Photo }) {
+  const { people } = useLibrary()
+  const visible = (p?: Person) => (p?.published ? memberLabel(p, people) : '')
+  const author = photo.category === 'teacher' ? photo.photographerLabel : visible(photo.photographer)
+  const subjects = photo.subjects?.map(visible).filter(Boolean).join('、')
+  const creator = visible(photo.creator)
+  const extras = ['alt', 'category', 'activity', 'theme', 'themes'].flatMap((key) => {
+    const field = photo.metadata?.[key]
+    return (Array.isArray(field) ? field : [field]).filter((v) => typeof v === 'string' && v)
+  })
+  return (
+    <div className="adm-review">
+      <AdminImage photo={photo} alt={photo.title} loading="lazy" />
+      <div>
+        <b>{photo.title}</b>
+        <p className="adm-note">
+          {photo.date} · {categories[photo.category]} · {author || '未署名'}
+          {subjects && ' · 出镜 ' + subjects}
+          {creator && ' · 作品创作 ' + creator}
+        </p>
+        {photo.caption && <p>{photo.caption}</p>}
+        {!!extras.length && <small>{extras.join(' · ')}</small>}
+        {photo.downloadAllowed && <p className="adm-note">允许下载</p>}
+      </div>
+    </div>
+  )
+}
+
+function PeopleEditor(form: FormProps) {
+  const { people } = useLibrary()
+  const [name, setName] = useState('')
+  const [selected, setSelected] = useState<Person | null>(null)
+  const exists = people.some((p) => p.name === name.trim())
+  if (selected) {
+    const publish = !selected.published
+    return (
+      <ReleaseSheet
+        {...form}
+        title={publish ? '确认公开昵称' : '确认撤回昵称'}
+        close={() => setSelected(null)}
+        consent={publish ? '我已取得公开此昵称及关联关系的授权。' : '我确认同时撤回所有关联公开照片。'}
+        onConfirm={() =>
+          form.commit(
+            { personId: selected.id, action: publish ? 'publish' : 'unpublish' },
+            publish ? '昵称已公开' : '昵称和关联照片已撤回',
+          )
+        }
+      >
+        <b>{memberLabel(selected, people)}</b>
+        <p>
+          {publish
+            ? '新旧网站的访客将可以查看此昵称和成长小册，并从已公开照片中查到相关署名和出镜信息。私密照片仍需另行发布。'
+            : '新旧网站将同时撤回此昵称和所有与其关联的公开照片，包括摄影、出镜和作品创作。照片会保留在云端，之后需逐一或批量重新授权发布。'}
+        </p>
+      </ReleaseSheet>
+    )
+  }
+  return (
+    <Sheet {...form} title="昵称管理" compact>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!form.busy && name.trim() && !exists)
+            form.commit({ newPerson: name.trim() }, '已创建私密昵称', () => {
+              setName('')
+              return true
+            })
+        }}
+      >
+        <div className="adm-body adm-fields">
+          <p className="adm-note">
+            请只使用化名。这里仅管理新版创建的空白成长小册。原有档案或含成长文字的档案，请在旧版后台审核授权。
+          </p>
+          <label>
+            新增私密昵称
+            <input
+              value={name}
+              maxLength={20}
+              onChange={(e) => setName(e.target.value)}
+              disabled={form.busy}
+            />
+          </label>
+          {exists && <p role="alert">已有同名档案，请在编辑照片时直接选择或改用其他化名。</p>}
+          {people
+            .filter((p) => p.managed)
+            .map((p) => (
+              <div key={p.id} className="adm-between">
+                <span>{memberLabel(p, people)}</span>
+                <button type="button" className="adm-btn" disabled={form.busy} onClick={() => setSelected(p)}>
+                  {p.published ? '撤回昵称' : '公开昵称'}
+                </button>
+              </div>
+            ))}
+        </div>
+        <Actions {...form} label="添加昵称" disabled={!name.trim() || exists} />
+      </form>
+    </Sheet>
+  )
+}
+
+type Modal = 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset' | 'people' | 'publish' | 'unpublish'
 export default function Admin() {
-  const { photos, trash, settings, ready, writable } = useLibrary()
+  const { photos, trash, settings, ready, writable, cloud, settingsAvailable, warning } = useLibrary()
   const [bin, setBin] = useState(false)
   const [checked, setChecked] = useState<string[]>([])
   const [modal, setModal] = useState<Modal | null>(null)
@@ -723,35 +1306,85 @@ export default function Admin() {
     return () => clearTimeout(timer)
   }, [notice])
   function show(type: Modal, items: Photo[] = []) {
-    if (!writable) return
+    if (!writable || busy) return
     setFocus(items)
     setError('')
     setModal(type)
   }
-  const commit: Commit = async (change, message) => {
+  const commit: Commit = async (change, message, keepOpen) => {
+    if (busy) return
     setBusy(true)
     setError('')
     try {
-      await save(change)
-      setNotice(message)
-      setModal(null)
+      const result = await save(change)
       setChecked([])
       if ('uploads' in change || 'reset' in change) setBin(false)
+      if (keepOpen?.(result)) return
+      setNotice(message)
+      setModal(null)
     } catch (e) {
+      // A failed authorization may have refreshed the record versions underneath
+      // this dialog. Never reuse the previous review or its consent checkbox.
+      if (cloud && ('action' in change || 'siteAction' in change)) {
+        setModal(null)
+        setChecked([])
+        window.scrollTo(0, 0)
+      }
       setError(
-        e instanceof DOMException && e.name === 'QuotaExceededError'
-          ? '本地空间不足，请释放空间后重试。'
-          : '未能保存，请检查本地存储权限和空间。',
+        cloud
+          ? e instanceof Error
+            ? e.message
+            : '云端保存失败，请重试。'
+          : e instanceof DOMException && e.name === 'QuotaExceededError'
+            ? '本地空间不足，请释放空间后重试。'
+            : '未能保存，请检查本地存储权限和空间。',
       )
     } finally {
       setBusy(false)
     }
   }
-  const form = { busy, commit, error, close: () => setModal(null) }
+  async function session(action: 'signOut' | 'refresh') {
+    if (busy) return
+    setBusy(true)
+    setChecked([])
+    setError('')
+    try {
+      if (action === 'signOut') await signOut()
+      else {
+        await refreshAdmin()
+        setNotice('照片库已刷新')
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '操作失败，请重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const form = {
+    busy,
+    commit,
+    error,
+    close: () => {
+      setModal(null)
+      setError('')
+    },
+  }
   const selected = checked.length ? list.filter((p) => checked.includes(p.id)) : []
+  const publish = selected.filter((p) => !p.published || p.pending)
+  const withdraw = selected.filter((p) => p.published)
   const confirmations = {
-    trash: ['移入回收站', '这些照片将暂时从展厅和相册隐藏，可随时恢复。'],
-    restore: ['恢复照片', '照片将回到原来的分类、日期和成长小册。'],
+    trash: [
+      '移入回收站',
+      cloud
+        ? '新旧网站将同时撤回所选照片。原有图片保留在云端，可从回收站恢复为私密草稿。'
+        : '这些照片将暂时从展厅和相册隐藏，可随时恢复。',
+    ],
+    restore: [
+      '恢复照片',
+      cloud
+        ? '原分类、拍摄日期和关联信息会保留。恢复后仅管理员可见，需重新授权才能公开。'
+        : '照片将回到原来的分类、日期和成长小册。',
+    ],
     reset: [
       '重置演示',
       '本浏览器中所有上传的照片和编辑记录都将永久清除，恢复到初始示例内容。此操作无法撤销。',
@@ -766,23 +1399,46 @@ export default function Admin() {
             <ArrowLeft />
             返回网站
           </a>
-          <button className="adm-text" disabled={!writable} onClick={() => show('reset')}>
-            <RotateCcw />
-            重置演示
-          </button>
+          <Transfer cloud={cloud} />
+          {cloud ? (
+            <>
+              <button disabled={!writable || busy} onClick={() => show('people')}>
+                昵称管理
+              </button>
+              <button disabled={busy} onClick={() => session('refresh')}>
+                <RefreshCw />
+                刷新
+              </button>
+              <button disabled={busy} onClick={() => session('signOut')}>
+                退出登录
+              </button>
+            </>
+          ) : (
+            <button className="adm-text" disabled={!writable} onClick={() => show('reset')}>
+              <RotateCcw />
+              重置演示
+            </button>
+          )}
         </div>
         <div className="adm-between adm-heading">
           <h1>照片管理</h1>
-          <button className="adm-btn adm-primary" disabled={!writable} onClick={() => show('upload')}>
+          <button className="adm-btn adm-primary" disabled={!writable || busy} onClick={() => show('upload')}>
             <ArrowUpFromLine />
             批量上传
           </button>
         </div>
         <p className="adm-note">
-          {ready && !writable
-            ? '本地存储不可用，暂时只能浏览。请允许浏览器使用本地存储。'
-            : '本机演示 · 照片和修改仅保存在当前浏览器，清除网站数据后会丢失。请勿上传真实儿童资料。'}
+          {cloud
+            ? '云端照片库 · 上传先存为私密草稿。勾选照片即可发布、撤回或批量移动。新旧网站共享照片状态。'
+            : ready && !writable
+              ? '本地存储不可用，暂时只能浏览。请允许浏览器使用本地存储。'
+              : '本机演示 · 照片和修改仅保存在当前浏览器，清除网站数据后会丢失。请勿上传真实儿童资料。'}
         </p>
+        {cloud && ready && !settingsAvailable && (
+          <p className="adm-note">独立策展尚未启用，安装新版增量 SQL 后即可管理封面与文案。</p>
+        )}
+        {warning && <p role="alert">{warning}</p>}
+        {!modal && error && <p role="alert">{error}</p>}
         <div className="adm-tabs">
           <button
             aria-pressed={!bin}
@@ -804,7 +1460,7 @@ export default function Admin() {
             <Trash2 />
             回收站 <span>{trash.length}</span>
           </button>
-          <button disabled={!writable} onClick={() => show('site')}>
+          <button disabled={!writable || busy || (cloud && !settingsAvailable)} onClick={() => show('site')}>
             <Settings2 />
             封面与文案
           </button>
@@ -818,12 +1474,18 @@ export default function Admin() {
             onOpen={(p) => show(bin ? 'restore' : 'edit', [p])}
           />
         )}
-        {!!selected.length && (
+        {writable && !busy && !!selected.length && (
           <div className="adm-bulk">
             <button aria-label="取消选择" onClick={() => setChecked([])}>
               <X />
             </button>
             <span>已选 {selected.length} 张</span>
+            {cloud && !bin && publish.length > 0 && (
+              <button onClick={() => show('publish', publish)}>发布</button>
+            )}
+            {cloud && !bin && withdraw.length > 0 && (
+              <button onClick={() => show('unpublish', withdraw)}>撤回</button>
+            )}
             {!bin && (
               <button onClick={() => show('edit', selected)}>
                 <Pencil />
@@ -860,6 +1522,29 @@ export default function Admin() {
       {modal === 'edit' && <PhotoEditor {...form} items={focus} />}
       {modal === 'upload' && <UploadPhotos {...form} />}
       {modal === 'site' && <SiteEditor {...form} {...{ photos, settings }} />}
+      {modal === 'people' && <PeopleEditor {...form} />}
+      {(modal === 'publish' || modal === 'unpublish') && (
+        <ReleaseSheet
+          {...form}
+          title={(modal === 'publish' ? '确认发布' : '确认撤回') + ' · ' + focus.length}
+          consent={modal === 'publish' ? '我已核实所选照片、署名和文字的公开授权。' : undefined}
+          onConfirm={() =>
+            commit(
+              { ids: focus.map((p) => p.id), action: modal },
+              focus.length + ' 张照片已' + (modal === 'publish' ? '发布' : '撤回'),
+            )
+          }
+        >
+          <p>
+            {modal === 'publish'
+              ? '以下草稿将在新旧网站同时公开。仅展示已授权的昵称，请核对照片和文字中是否含有隐私信息。'
+              : '新旧网站将同时撤回以下照片。照片仍保留在云端，已被他人保存的副本无法收回。'}
+          </p>
+          {focus.map((p) => (
+            <PhotoReview key={p.id} photo={p} />
+          ))}
+        </ReleaseSheet>
+      )}
       {(modal === 'trash' || modal === 'restore' || modal === 'reset') && (
         <Sheet {...form} compact title={confirmations[modal][0]}>
           <form
@@ -877,7 +1562,7 @@ export default function Admin() {
               {!!focus.length && (
                 <div className="adm-stack">
                   {focus.map((p) => (
-                    <img key={p.id} src={p.thumb} alt={p.title} />
+                    <AdminImage key={p.id} photo={p} alt={p.title} />
                   ))}
                 </div>
               )}

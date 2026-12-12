@@ -9,7 +9,8 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import type { GalleryProps, Photo } from './types'
+import type { GalleryProps, Person, Photo } from './types'
+import { growthBooks, type BookGroup } from './cloud/catalog'
 import './archive.css'
 
 type Props = GalleryProps & { selection: string }
@@ -18,14 +19,20 @@ const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 const dayLabel = (date: string) => '星期' + weekdays[new Date(date + 'T12:00:00').getDay()]
 const formatted = (date: string) => date.replaceAll('-', ' . ')
 const monthText = (date: string) => date.slice(0, 4) + ' 年 ' + date.slice(5, 7) + ' 月'
-const childRoute = (name: string) => '#/growth/' + encodeURIComponent(name)
+const childRoute = (id: string) => '#/growth/' + encodeURIComponent(id)
 // Bundled images are already web-sized. Uploaded originals may be several megabytes.
-const previewUrl = (photo: Photo) => (photo.src.startsWith('blob:') ? photo.thumb : photo.src)
+function preview(photo: Photo, sizes: string) {
+  const srcSet = photo.metadata?.srcSet
+  return {
+    src: photo.src.startsWith('blob:') ? photo.thumb : photo.src,
+    ...(typeof srcSet === 'string' && { srcSet, sizes }),
+  }
+}
 
-function groupBy(photos: Photo[], field: 'child' | 'date') {
+function groupByDay(photos: Photo[]) {
   const groups = new Map<string, Photo[]>()
   for (const photo of photos) {
-    const name = photo[field]
+    const name = photo.date
     if (!name) continue
     if (!groups.has(name)) groups.set(name, [])
     groups.get(name)!.push(photo)
@@ -96,7 +103,9 @@ function Empty({ isDate, detail }: { isDate?: boolean; detail?: boolean }) {
 }
 
 function dateCover(photos: Photo[]) {
+  const coverId = photos[0]?.album?.coverId
   return (
+    photos.find((p) => p.id === coverId) ??
     photos.find((p) => p.width > p.height && p.category === 'teacher') ??
     photos.find((p) => p.width > p.height) ??
     photos[0]
@@ -123,13 +132,18 @@ function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
       onPointerLeave={() => setFrame(0)}
     >
       <span className="ar-frame">
-        <img src={previewUrl(frames[0])} data-photo={frames[0].id} alt="" loading="lazy" />
+        <img
+          {...preview(frames[0], '(max-width: 740px) 88vw, 58vw')}
+          data-photo={frames[0].id}
+          alt=""
+          loading="lazy"
+        />
         {frame > 0 && frames[frame] && (
           <img
             key={frames[frame].id}
             data-photo={frames[frame].id}
             className="ar-skim"
-            src={previewUrl(frames[frame])}
+            {...preview(frames[frame], '(max-width: 740px) 88vw, 58vw')}
             alt=""
           />
         )}
@@ -389,6 +403,7 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
 function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
   const { limit, more } = useView(36)
   if (!photos.length) return <Empty detail isDate />
+  const album = photos[0]?.album
   const index = dates.indexOf(selection)
   const previous = dates[index + 1],
     next = dates[index - 1]
@@ -411,6 +426,8 @@ function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
       </div>
       <header className="ar-day-head">
         <h1>{formatted(selection)}</h1>
+        {typeof album?.title === 'string' && album.title && album.title !== selection && <p>{album.title}</p>}
+        {typeof album?.story === 'string' && album.story && <p>{album.story}</p>}
         <p>
           {dayLabel(selection)}　·　{photos.length} 张照片
         </p>
@@ -425,7 +442,12 @@ function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
               onClick={() => open(photos, i)}
               aria-label={'查看原幅，' + p.title}
             >
-              <img style={{ aspectRatio: ratio }} src={previewUrl(p)} alt={p.title} loading="lazy" />
+              <img
+                style={{ aspectRatio: ratio }}
+                {...preview(p, '(max-width: 740px) 88vw, 42vw')}
+                alt={p.title}
+                loading="lazy"
+              />
             </button>
           )
         })}
@@ -436,7 +458,7 @@ function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
 }
 
 export function Archive({ photos, open, selection }: Props) {
-  const groups = useMemo(() => groupBy(photos, 'date'), [photos])
+  const groups = useMemo(() => groupByDay(photos), [photos])
   const dates = useMemo(() => [...groups.keys()].sort().reverse(), [groups])
   return selection ? (
     <Day
@@ -451,33 +473,52 @@ export function Archive({ photos, open, selection }: Props) {
   )
 }
 
-function Book({ name, photos }: { name: string; photos: Photo[] }) {
-  const first = photos[0],
-    last = photos[photos.length - 1]
+function summary(person: Person, photos: Photo[]) {
+  if (photos.length) return photos.length + ' 张照片'
+  return person.entries?.length ? person.entries.length + ' 则手记' : '成长寄语'
+}
+
+function bookYears(person: Person, photos: Photo[]) {
+  return [...new Set([...photos, ...(person.entries ?? [])].map((p) => p.date.slice(0, 4)))].sort()
+}
+
+function Book({ person, photos }: BookGroup) {
+  const years = bookYears(person, photos)
+  const first = years[0]
+  const last = years.at(-1)
   const portraits = [...photos].reverse().filter((p) => p.category === 'teacher')
-  const cover = portraits.find((p) => p.height > p.width) ?? portraits[0] ?? last
+  const cover =
+    photos.find((p) => p.id === person.coverId) ??
+    portraits.find((p) => p.height > p.width) ??
+    portraits[0] ??
+    photos.at(-1)
   const inside = photos.find((p) => p !== cover)
   return (
-    <a className="ar-book" href={childRoute(name)}>
+    <a className="ar-book" href={childRoute(person.id)}>
       <span className="ar-binding" aria-hidden>
         <span className="ar-paper">{inside && <img loading="lazy" src={inside.thumb} alt="" />}</span>
         <span className="ar-cover">
-          <img loading="lazy" src={previewUrl(cover)} alt="" />
+          {cover ? (
+            <img loading="lazy" {...preview(cover, '(max-width: 740px) 42vw, 24vw')} alt="" />
+          ) : (
+            <span className="ar-book-title">{person.entries?.length ? '手记' : '寄语'}</span>
+          )}
         </span>
       </span>
-      <span className="ar-book-title">{name}</span>
+      <span className="ar-book-title">{person.name}</span>
       <span className="ar-years">
-        {first.date.slice(0, 4)}
-        {first.date.slice(0, 4) !== last.date.slice(0, 4) && ' — ' + last.date.slice(0, 4)}　/　
-        {photos.length} 张
+        {first && (first === last ? first : first + ' — ' + last) + '　/　'}
+        {photos.length ? photos.length + ' 张' : summary(person, photos)}
       </span>
     </a>
   )
 }
 
-function Shelf({ groups }: { groups: Map<string, Photo[]> }) {
+function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
   const { limit, more, filter, select } = useView(24)
-  const names = [...groups.keys()].filter((n) => n.toLowerCase().includes(filter.trim().toLowerCase()))
+  const books = [...groups.values()].filter(({ person }) =>
+    person.name.toLowerCase().includes(filter.trim().toLowerCase()),
+  )
   if (!groups.size) return <Empty />
   return (
     <section className="ar ar-shelf">
@@ -498,29 +539,34 @@ function Shelf({ groups }: { groups: Map<string, Photo[]> }) {
         </label>
       </div>
       <div className="ar-books">
-        {names.slice(0, limit).map((name) => (
-          <Book key={name} name={name} photos={groups.get(name)!} />
+        {books.slice(0, limit).map((book) => (
+          <Book key={book.person.id} {...book} />
         ))}
       </div>
-      {!names.length && <p className="ar-missing">没有找到这本小册。</p>}
-      {names.length > limit && <More load={more} />}
+      {!books.length && <p className="ar-missing">没有找到这本小册。</p>}
+      {books.length > limit && <More load={more} />}
     </section>
   )
 }
 
-function Journal({ photos, open, selection }: Props) {
+function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
   const { filter, select, limit, more } = useView(16)
-  const years = [...new Set(photos.map((p) => p.date.slice(0, 4)))]
+  const notes = person.entries ?? []
+  const years = bookYears(person, photos)
   const active = years.includes(filter) ? filter : ''
   const moments = active ? photos.filter((p) => p.date.startsWith(active)) : photos
-  if (!photos.length) return <Empty detail />
+  // Written entries have their own dates; only photo indices belong in the viewer.
+  const pages = [
+    ...moments.map((photo, index) => ({ date: photo.date, photo, index })),
+    ...notes.filter((n) => n.date.startsWith(active)).map((note, index) => ({ ...note, index })),
+  ].sort((a, b) => a.date.localeCompare(b.date))
   return (
     <section className="ar ar-journal">
       <div className="ar-split">
         <aside className="ar-side">
           <Back />
-          <h1>{selection}</h1>
-          <p className="ar-total">{photos.length} 张照片</p>
+          <h1>{person.name}</h1>
+          <p className="ar-total">{summary(person, photos)}</p>
           {years.length > 1 && (
             <div className="ar-chapters" aria-label="成长年份">
               {['', ...years].map((year) => (
@@ -539,35 +585,52 @@ function Journal({ photos, open, selection }: Props) {
           )}
         </aside>
         <div className="ar-pages" key={active}>
-          {moments.slice(0, limit).map((p, i) => (
-            <article key={p.id}>
-              <button onClick={() => open(moments, i)} aria-label={'查看原幅，' + p.title}>
-                <img loading="lazy" src={previewUrl(p)} alt={p.title} width={p.width} height={p.height} />
-              </button>
-              <time dateTime={p.date}>{formatted(p.date)}</time>
-              <h2>{p.title}</h2>
-              {p.caption && <p>{p.caption}</p>}
-            </article>
-          ))}
-          {moments.length > limit && <More load={more} />}
+          {pages.slice(0, limit).map((page) => {
+            if ('text' in page)
+              return (
+                <article key={'note-' + page.index}>
+                  <time dateTime={page.date}>{formatted(page.date)}</time>
+                  <p>{page.text}</p>
+                </article>
+              )
+            const p = page.photo
+            return (
+              <article key={'photo-' + p.id}>
+                <button onClick={() => open(moments, page.index)} aria-label={'查看原幅，' + p.title}>
+                  <img
+                    loading="lazy"
+                    {...preview(p, '(max-width: 740px) 88vw, 56vw')}
+                    alt={p.title}
+                    width={p.width}
+                    height={p.height}
+                  />
+                </button>
+                <time dateTime={p.date}>{formatted(p.date)}</time>
+                <h2>{p.title}</h2>
+                {p.caption && <p>{p.caption}</p>}
+              </article>
+            )
+          })}
+          {pages.length > limit ? (
+            <More load={more} />
+          ) : (
+            !active &&
+            (person.wish || person.letter) && (
+              <article>
+                {person.wish && <h2>{person.wish}</h2>}
+                {person.letter && <p>{person.letter}</p>}
+              </article>
+            )
+          )}
         </div>
       </div>
     </section>
   )
 }
 
-export function Growth({ photos, open, selection }: Props) {
-  const groups = useMemo(
-    () =>
-      groupBy(
-        [...photos].sort((a, b) => a.date.localeCompare(b.date)),
-        'child',
-      ),
-    [photos],
-  )
-  return selection ? (
-    <Journal key={selection} photos={groups.get(selection) ?? []} open={open} selection={selection} />
-  ) : (
-    <Shelf groups={groups} />
-  )
+export function Growth({ photos, open, selection, people }: Props & { people?: Person[] }) {
+  const groups = useMemo(() => growthBooks(photos, people), [photos, people])
+  if (!selection) return <Shelf groups={groups} />
+  const group = groups.get(selection)
+  return group ? <Journal key={selection} {...group} open={open} /> : <Empty detail />
 }

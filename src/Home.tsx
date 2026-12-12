@@ -7,6 +7,9 @@ import { Diptychs, collectPairs } from './Diptychs'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
+import { cloud } from './cloud/environment'
+import { seed, defaults } from './seed'
+const opening = defaults.covers.map((id) => seed.find((p) => p.id === id)!)
 gsap.registerPlugin(ScrollTrigger)
 const pad = (i: number) => String(i).padStart(2, '0')
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,10 +64,14 @@ function Hero({ photos, open }: GalleryProps) {
               key={p.id}
             >
               <picture>
-                {p.id === 'h2' && <source media="(max-aspect-ratio:1/1)" srcSet="./photos/forest.webp" />}
-                {p.id === 'h1' && <source media="(max-aspect-ratio:1/1)" srcSet="./photos/sky.webp" />}
+                {!p.cloud && p.id === 'h2' && (
+                  <source media="(max-aspect-ratio:1/1)" srcSet="./photos/forest.webp" />
+                )}
+                {!p.cloud && p.id === 'h1' && (
+                  <source media="(max-aspect-ratio:1/1)" srcSet="./photos/sky.webp" />
+                )}
                 <img
-                  className={'photo-' + p.id}
+                  className={p.cloud ? undefined : 'photo-' + p.id}
                   src={p.src}
                   alt={i === current ? p.title : ''}
                   draggable="false"
@@ -179,7 +186,7 @@ function Flight() {
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
   const byId = new Map(photos.map((p) => [p.id, p]))
   const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
-  const covers = chosen.length ? chosen : photos.slice(0, 5)
+  const covers = chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
   const coverKey = covers.map((p) => p.id).join(',')
   const pairs = collectPairs(photos)
   const featured = new Set([...covers, ...pairs.flatMap((pair) => [pair.teacher, pair.kids])])
@@ -189,7 +196,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
     .slice(-24)
   const wrapper = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (!photos.length) return
+    if (!covers.length) return
     const media = gsap.matchMedia(wrapper)
     media.add('(prefers-reduced-motion: no-preference)', () => {
       gsap.to('.frames', {
@@ -242,7 +249,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       )
     })
     return () => media.revert()
-  }, [coverKey, pairs.length])
+  }, [coverKey, pairs.length, photos])
   const picks = ['p3', 'p1', 'k5', 'p5'].map((id, i) => photos.find((p) => p.id === id) || photos[i])
   return (
     <div ref={wrapper}>
@@ -285,7 +292,9 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
             <a className="gate" href={'#/' + path} key={path}>
               {photo && (
                 <picture>
-                  {photo.id === 'h2' && <source media="(max-width:650px)" srcSet="./photos/forest.webp" />}
+                  {!photo.cloud && photo.id === 'h2' && (
+                    <source media="(max-width:650px)" srcSet="./photos/forest.webp" />
+                  )}
                   <img src={photo.src} alt="" loading="lazy" />
                 </picture>
               )}
@@ -318,7 +327,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
 }
 export function Future({ letter, photos }: { letter: string; photos: Photo[] }) {
   const [reading, read] = useState(!!history.state?.reading)
-  const back = photos.find((p) => p.id === 'h5') || photos[0]
+  const back = photos.find((p) => p.id === 'h5') || photos[0] || (cloud && seed.find((p) => p.id === 'h5'))
   return (
     <section className={'future ' + (reading ? 'reading' : '')}>
       {back && <img className="sunset" alt="" src={back.src} />}

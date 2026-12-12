@@ -1,154 +1,221 @@
 import { useSyncExternalStore } from 'react'
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import { defaults, seed } from './seed'
-import type { Photo, Settings } from './types'
+import * as local from './local'
+import { cloud } from './cloud/environment'
+import { fetchPublicArchive } from './cloud/catalog'
+import { emptySettings, publicSettings } from './cloud/settings'
+import type { Studio } from './cloud/studio'
+import type { Change, Person, Photo, Progress, Settings, Upload, UploadReport } from './types'
+export type { Upload } from './types'
 
-export type Upload = Omit<Photo, 'src' | 'thumb'> & { src: File; thumb: Blob }
-type RecordPhoto = (Photo | Upload) & { added?: number }
-type Edits = Partial<Pick<Photo, 'category' | 'date' | 'child' | 'title' | 'caption' | 'deleted'>>
-
-interface LibraryDB extends DBSchema {
-  photos: { key: string; value: RecordPhoto }
-  preferences: { key: string; value: Settings }
+type Library = {
+  photos: Photo[]
+  people: Person[]
+  trash: Photo[]
+  settings: Settings
+  cloud: boolean
+  ready: boolean
+  writable: boolean
+  warning?: string
+  settingsAvailable: boolean
+  settingsPending: boolean
+  settingsPublished: boolean
 }
-
-// Only local edits and uploads are persisted. Packaged sample photos remain in the build.
-let db: IDBPDatabase<LibraryDB> | undefined
-let channel: BroadcastChannel | undefined
-let preferences = defaults
-let records = new Map<string, RecordPhoto>()
-const urls = new Map<string, Pick<Photo, 'src' | 'thumb'>>()
-const listeners = new Set<() => void>()
-let state = { photos: seed, settings: defaults, trash: [] as Photo[], ready: false, writable: false }
-
-function present(record: RecordPhoto): Photo {
-  if (typeof record.src === 'string' && typeof record.thumb === 'string') {
-    return { ...record, src: record.src, thumb: record.thumb }
-  }
-  let pair = urls.get(record.id)
-  if (!pair) {
-    pair = {
-      src: URL.createObjectURL(record.src as Blob),
-      thumb: URL.createObjectURL(record.thumb as Blob),
-    }
-    urls.set(record.id, pair)
-  }
-  return { ...record, ...pair }
+const empty: Library = {
+  photos: [],
+  people: [],
+  trash: [],
+  settings: emptySettings,
+  cloud: !!cloud,
+  ready: false,
+  writable: false,
+  settingsAvailable: !cloud,
+  settingsPending: false,
+  settingsPublished: false,
 }
-
-function publish() {
-  for (const [id, pair] of urls) {
-    if (!records.has(id)) {
-      URL.revokeObjectURL(pair.src)
-      URL.revokeObjectURL(pair.thumb)
-      urls.delete(id)
-    }
+function channel() {
+  const listeners = new Set<() => void>()
+  let state = empty
+  const subscribe = (f: () => void) => {
+    listeners.add(f)
+    return () => listeners.delete(f)
   }
-  const uploaded = Array.from(records.values())
-    .filter((p) => p.added)
-    .sort((a, b) => b.added! - a.added!)
-    .map(present)
-  const all = uploaded.concat(seed.map((p) => present(records.get(p.id) ?? p)))
-  const photos = all.filter((p) => !p.deleted)
-  const active = new Set(photos.map((p) => p.id))
-  const settings = { ...preferences, covers: preferences.covers.filter((id) => active.has(id)) }
-  state = { photos, settings, trash: all.filter((p) => p.deleted), ready: true, writable: !!db }
-  listeners.forEach((listener) => listener())
+  const get = () => state
+  return {
+    get,
+    useState: () => useSyncExternalStore(subscribe, get),
+    set(value: Library) {
+      state = value
+      listeners.forEach((f) => f())
+    },
+  }
 }
+const exhibition = channel(),
+  administration = channel()
+export const useLibrary = exhibition.useState
+export const useAdminLibrary = administration.useState
 
-async function readLibrary() {
-  if (!db) return
-  const tx = db.transaction(['photos', 'preferences'])
-  const [items, settings] = await Promise.all([
-    tx.objectStore('photos').getAll(),
-    tx.objectStore('preferences').get('site'),
-    tx.done,
+// Never read a private preview or IndexedDB as a substitute for the live catalog.
+// Photo objects share references to people and albums. Compare each journal once.
+function fingerprint({ photos, people, settings }: Library) {
+  return JSON.stringify([
+    settings,
+    people,
+    photos.map((p) => p.metadata),
+    [...new Map(photos.map((p) => [p.date, p.album])).values()],
   ])
-  records = new Map(items.map((p) => [p.id, p]))
-  preferences = settings ?? defaults
-  publish()
+}
+let revision = 0
+export async function refreshPublic() {
+  if (!cloud) return
+  const request = ++revision
+  try {
+    const [{ photos, people }, settings] = await Promise.all([
+      fetchPublicArchive(cloud.archive),
+      publicSettings().catch(() => emptySettings),
+    ])
+    if (request !== revision) return
+    const ids = new Set(photos.map((p) => p.id))
+    const next = {
+      ...empty,
+      ready: true,
+      photos,
+      people,
+      settings: { ...settings, covers: settings.covers.filter((id) => ids.has(id)) },
+    }
+    // Keep active film strips and scroll effects mounted on a no-change refresh.
+    const previous = exhibition.get()
+    if (!previous.ready || previous.warning || fingerprint(next) !== fingerprint(previous))
+      exhibition.set(next)
+  } catch {
+    if (request === revision)
+      exhibition.set({ ...empty, ready: true, warning: '暂时无法读取公开摄影档案，请检查网络后重试。' })
+  }
 }
 
-async function initialize() {
-  try {
-    db = await openDB<LibraryDB>('childhood-in-light-63-demo', 1, {
-      upgrade(database) {
-        database.createObjectStore('photos', { keyPath: 'id' })
-        database.createObjectStore('preferences')
-      },
+if (!cloud) {
+  local.subscribeLocal(() => {
+    const snapshot = { ...empty, ...local.localState() }
+    exhibition.set(snapshot)
+    administration.set(snapshot)
+  })
+  void local.initialize()
+} else {
+  void refreshPublic()
+  const reload = () => {
+    if (!document.hidden) void refreshPublic()
+  }
+  document.addEventListener('visibilitychange', reload)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) reload()
+  })
+  window.addEventListener('online', reload)
+  window.setInterval(reload, 120000)
+}
+
+// The client and private write protocol are only loaded when entering the studio.
+let studio: Studio | undefined,
+  authGeneration = 0,
+  subscribed = false
+function forget() {
+  authGeneration++
+  studio = undefined
+  administration.set(empty)
+}
+export async function refreshAdmin() {
+  if (!cloud) return
+  const generation = ++authGeneration
+  const { client } = await import('./cloud/client')
+  if (!subscribed) {
+    client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') forget()
     })
-    await readLibrary()
-  } catch {
-    db = undefined
-    publish() // The public galleries also work if local storage is blocked.
+    subscribed = true
+  }
+  const { data, error } = await client.auth.getSession()
+  if (error || !data.session) {
+    forget()
     return
   }
+  const { loadStudio } = await import('./cloud/studio')
   try {
-    channel = new BroadcastChannel('childhood-in-light-63-demo')
-    channel.onmessage = () => {
-      void readLibrary()
+    const snapshot = await loadStudio()
+    if (generation !== authGeneration) return
+    studio = snapshot
+    const { photos, people, trash, site } = snapshot
+    administration.set({
+      ...empty,
+      ready: true,
+      writable: true,
+      photos,
+      people,
+      trash,
+      settings: site?.draft ?? emptySettings,
+      settingsAvailable: !!site,
+      settingsPublished: !!site?.published,
+      settingsPending: !!site?.pending,
+    })
+  } catch (e) {
+    if (generation === authGeneration) {
+      if (studio && !(e instanceof Error && /没有.*权限|登录已过期/.test(e.message))) {
+        administration.set({
+          ...administration.get(),
+          writable: false,
+          warning: '照片库更新失败，请点击刷新重新核对保存结果。',
+        })
+      } else forget()
     }
+    throw e
+  }
+}
+
+export async function signIn(email: string, password: string) {
+  if (!cloud) throw Error('还未启用云端照片库。')
+  const { client, chineseError } = await import('./cloud/client')
+  const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
+  if (error) throw Error(chineseError(error))
+  try {
+    await refreshAdmin()
+    if (!studio) throw Error('请重新登录。')
+  } catch (e) {
+    await signOut()
+    throw e
+  }
+}
+export async function signOut() {
+  if (!cloud) return
+  forget()
+  const { client, authStorageKey } = await import('./cloud/client')
+  // Clear the tab's persistent copy even if the auth server is unreachable.
+  try {
+    const { error } = await client.auth.signOut({ scope: 'local' })
+    if (error) throw error
   } catch {
-    // Synchronization across tabs is optional.
+    sessionStorage.removeItem(authStorageKey)
+    location.reload()
   }
 }
-void initialize()
 
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+async function write<T>(
+  operation: (adapter: typeof import('./cloud/studio'), current: Studio) => Promise<T>,
+  privateBatch = false,
+): Promise<T> {
+  if (privateBatch && studio && !administration.get().writable) await refreshAdmin()
+  if (!studio || !administration.get().writable) throw Error('请先登录管理员账号并刷新照片库。')
+  const current = studio
+  // Never silently replace version stamps in an open review dialog after a
+  // conflict. A new version needs a fresh review. Batches return a partial report.
+  const result = await operation(await import('./cloud/studio'), current)
+  // A failed refresh must not make a confirmed upload look like a failed write.
+  if (studio === current) await refreshAdmin().catch(() => {})
+  if (!privateBatch) await refreshPublic()
+  return result
 }
-export function useLibrary() {
-  return useSyncExternalStore(subscribe, () => state)
+export async function save(change: Change): Promise<UploadReport | void> {
+  if (cloud) return write((adapter, snapshot) => adapter.writeStudio(snapshot, change), 'uploads' in change)
+  if ('action' in change || 'siteAction' in change || 'newPerson' in change)
+    throw Error('还未启用云端照片库。')
+  return local.saveLocal(change)
 }
-
-type Change =
-  { uploads: Upload[] } | { ids: string[]; patch: Edits } | { settings: Partial<Settings> } | { reset: true }
-
-export async function save(change: Change) {
-  if (!db) throw new Error('浏览器未允许本地存储，无法保存。')
-  const tx = db.transaction(['photos', 'preferences'], 'readwrite')
-  const photos = tx.objectStore('photos')
-  const prefs = tx.objectStore('preferences')
-  let items: RecordPhoto[] = []
-  let updated: Settings | undefined
-  try {
-    if ('reset' in change) {
-      await Promise.all([photos.clear(), prefs.clear()])
-      updated = defaults
-    } else if ('settings' in change) {
-      updated = { ...((await prefs.get('site')) ?? defaults), ...change.settings }
-      await prefs.put(updated, 'site')
-    } else {
-      if ('uploads' in change) {
-        const now = Date.now()
-        items = change.uploads.map((p, i) => ({ ...p, added: now - i / change.uploads.length }))
-      } else {
-        items = await Promise.all(
-          change.ids.map(async (id) => {
-            const source = (await photos.get(id)) ?? seed.find((p) => p.id === id)
-            if (!source) throw new Error('照片已移除，请刷新后重试。')
-            return { ...source, ...change.patch }
-          }),
-        )
-      }
-      await Promise.all(items.map((item) => photos.put(item)))
-    }
-    await tx.done
-  } catch (error) {
-    try {
-      tx.abort()
-    } catch {
-      /* already aborted */
-    }
-    await tx.done.catch(() => {})
-    throw error
-  }
-  if ('reset' in change) records.clear()
-  for (const item of items) records.set(item.id, item)
-  if (updated) preferences = updated
-  publish()
-  channel?.postMessage('saved')
+export async function importLocal(uploads: Upload[], settings: Settings | undefined, onProgress: Progress) {
+  return write((adapter, snapshot) => adapter.saveBatch(snapshot, uploads, onProgress, { settings }), true)
 }

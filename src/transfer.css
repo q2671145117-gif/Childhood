@@ -1,0 +1,29 @@
+.admin dialog.adm-transfer {
+  width: min(530px, 94vw);
+  color: var(--ink);
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.adm-transfer section {
+  display: grid;
+  gap: 12px;
+}
+.adm-transfer section + section {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.adm-transfer summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.adm-transfer .adm-inline {
+  cursor: default;
+}
+.adm-transfer footer span {
+  margin-right: auto;
+}
+.adm-transfer footer [role='alert'] {
+  width: 100%;
+}

@@ -5,13 +5,13 @@ import '@fontsource-variable/cormorant-garamond'
 import './style.css'
 import { Camera } from './Marks'
 import Sound from './Sound'
-import { useLibrary } from './store'
+import { useLibrary, refreshPublic } from './store'
 import { Home, Future } from './Home'
 import { Gallery } from './Gallery'
 import { Archive, Growth } from './Archive'
 import Viewer from './Viewer'
 import type { Photo } from './types'
-const Admin = lazy(() => import('./Admin'))
+const Admin = lazy(() => import('./AdminGate'))
 const routes = [
   ['', '首页'],
   ['teacher', '我的镜头'],
@@ -104,7 +104,7 @@ function savePosition() {
     history.replaceState({ ...history.state, y: scrollY }, '')
 }
 function App() {
-  const { photos, settings, ready } = useLibrary()
+  const { photos, settings, ready, cloud, warning, people } = useLibrary()
   const [path, setPath] = useState(href)
   const [, page = '', selection] = path.split('/')
   const [view, setView] = useState<Light | null>(null)
@@ -155,7 +155,20 @@ function App() {
       document.removeEventListener('click', save, true)
     }
   }, [path, ready])
-  if (!ready)
+  useLayoutEffect(() => {
+    if (!cloud || !last.current) return
+    if (!last.current.list.some((p) => p.cloud)) return
+    const visible = new Map(photos.map((p) => [p.id, p]))
+    const updated = last.current.list.flatMap((p) => visible.get(p.id) ?? [])
+    if (updated.length !== last.current.list.length) {
+      last.current = null
+      if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
+    } else {
+      last.current = { ...last.current, list: updated }
+    }
+    setView(history.state?.light ? last.current : null)
+  }, [cloud, photos])
+  if (!ready && !(cloud && page === 'admin'))
     return (
       <div className="empty" role="status" aria-label="正在加载照片">
         <Camera />
@@ -167,6 +180,14 @@ function App() {
         <Admin />
       </Suspense>
     )
+  if (warning)
+    return (
+      <div className="empty" role="alert">
+        <p>{warning}</p>
+        <button onClick={() => void refreshPublic()}>重新加载</button>
+        <a href="#/admin">照片管理</a>
+      </div>
+    )
   const props = { photos, open: show, selection: decode(selection) }
   return (
     <>
@@ -177,7 +198,7 @@ function App() {
         ) : page === 'dates' ? (
           <Archive {...props} />
         ) : page === 'growth' ? (
-          <Growth {...props} />
+          <Growth {...props} people={people} />
         ) : page === 'future' ? (
           <Future letter={settings.letter} photos={photos} />
         ) : (
@@ -187,7 +208,13 @@ function App() {
       {!['teacher', 'kids'].includes(page) && (
         <footer>
           <a href="#/">Childhood in Light</a>
-          <small>AI 生成样片 · 人物与档案均为虚构</small>
+          <small>
+            {!cloud
+              ? 'AI 生成样片 · 人物与档案均为虚构'
+              : !settings.covers.length && page === ''
+                ? '默认封面为 AI 生成样片'
+                : ''}
+          </small>
           <a href="#/admin">照片管理</a>
         </footer>
       )}

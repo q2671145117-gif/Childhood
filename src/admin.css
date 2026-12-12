@@ -76,6 +76,12 @@
 .admin .adm-top svg {
   width: 15px;
 }
+.admin .adm-top {
+  gap: 12px 20px;
+}
+.admin .adm-top a {
+  margin-right: auto;
+}
 .admin .adm-heading {
   margin: 42px 0 9px;
 }
@@ -253,6 +259,20 @@
   display: flex;
   cursor: pointer;
 }
+.admin .adm-state {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--accent);
+  background: #faf9f5ed;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.admin .adm-state.live {
+  color: #34523a;
+}
 .admin .adm-item input {
   box-shadow: 0 1px 8px #0003;
   width: 19px;
@@ -317,12 +337,16 @@
   background: var(--ink);
   border-radius: 10px;
   box-shadow: 0 8px 30px #30271540;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 94vw;
 }
 .admin .adm-bulk {
   bottom: max(env(safe-area-inset-bottom), 25px);
   gap: 15px;
   padding: 12px 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: nowrap;
 }
 .admin .adm-bulk span {
   font-size: 13px;
@@ -470,6 +494,58 @@ body:has(.admin dialog[open]) {
   align-items: end;
   gap: 12px;
 }
+.admin .adm-roles {
+  font-size: 13px;
+}
+.admin .adm-roles summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.admin .adm-roles .adm-fields {
+  padding-top: 12px;
+  gap: 12px;
+}
+.admin .adm-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 6px;
+}
+.admin .adm-review {
+  display: grid;
+  grid-template-columns: min(34%, 160px) 1fr;
+  gap: 16px;
+  align-items: start;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.admin .adm-review img {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  background: #eeece6;
+}
+.admin .adm-review-text p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0 12px;
+}
+.admin .adm-report {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.admin .adm-upload-title small {
+  display: block;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-top: 3px;
+}
 .admin .adm-drop {
   width: 100%;
   display: flex;
@@ -542,6 +618,13 @@ body:has(.admin dialog[open]) {
   }
 }
 @media (max-width: 720px) {
+  .admin .adm-top {
+    gap: 9px 14px;
+  }
+  .admin .adm-state {
+    top: 8px;
+    right: 7px;
+  }
   .admin .adm-shell {
     padding-top: 22px;
   }
@@ -609,6 +692,10 @@ body:has(.admin dialog[open]) {
   }
   .admin dialog :is(header, footer) {
     padding: 12px 16px;
+    gap: 8px;
+  }
+  .admin dialog footer .adm-btn {
+    padding: 8px 11px;
   }
   .admin .adm-body {
     padding: 18px 16px;
@@ -649,6 +736,19 @@ body:has(.admin dialog[open]) {
   }
 }
 @media (max-width: 460px) {
+  .admin .adm-top:has(button:nth-of-type(4)) {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .admin .adm-top:has(button:nth-of-type(4)) button svg {
+    display: none;
+  }
+  .admin .adm-bulk {
+    gap: 4px 6px;
+  }
+  .admin .adm-bulk button:not(:first-child) {
+    padding-left: 6px;
+  }
   .admin .adm-item time {
     display: block;
   }
@@ -670,5 +770,15 @@ body:has(.admin dialog[open]) {
   }
   .admin .adm-covers {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 340px) {
+  .admin .adm-bulk {
+    padding: 8px;
+    font-size: 12px;
+    gap: 4px 5px;
+  }
+  .admin .adm-bulk button:not(:first-child) {
+    padding-left: 5px;
   }
 }

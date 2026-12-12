@@ -8,7 +8,7 @@ import {
   Scan,
   ArrowDown,
 } from 'lucide-react'
-import type { GalleryProps } from './types'
+import type { GalleryProps, Photo } from './types'
 import './gallery.css'
 import PhotoWall from './PhotoWall'
 import Spreads from './Spreads'
@@ -114,7 +114,8 @@ function Reel({ photos, open }: GalleryProps) {
                 alt={p.title}
                 style={{
                   objectFit: !offset && p.width < p.height ? 'contain' : 'cover',
-                  objectPosition: p.id === 'h2' ? '78% 50%' : p.id === 'h1' ? '65% 50%' : '50% 50%',
+                  objectPosition:
+                    !p.cloud && p.id === 'h2' ? '78% 50%' : !p.cloud && p.id === 'h1' ? '65% 50%' : '50% 50%',
                 }}
               />
               {!offset && <Scan size={24} strokeWidth={1.2} />}
@@ -173,6 +174,21 @@ function Index({ photos, open }: GalleryProps) {
     </div>
   )
 }
+const authorKey = (photo: Photo) => (photo.cloud ? photo.photographer?.id : photo.child)
+
+function photographers(photos: Photo[]) {
+  const names = new Map<string, string>()
+  const counts = new Map<string, number>()
+  for (const photo of photos) {
+    const id = authorKey(photo)
+    if (!id || !photo.child || names.has(id)) continue
+    const number = (counts.get(photo.child) ?? 0) + 1
+    counts.set(photo.child, number)
+    names.set(id, number === 1 ? photo.child : photo.child + '（' + number + '）')
+  }
+  return names
+}
+
 export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }) {
   const [grid, setGrid] = useState(!!history.state?.grid)
   const [spread, setSpread] = useState(!kids && !!history.state?.spreadMode)
@@ -183,8 +199,9 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
     window.scrollTo(0, 0)
   }
   const [author, choose] = useState<string>(history.state?.author || '')
-  const names = Array.from(new Set(photos.map((p) => p.child).filter(Boolean)))
-  const list = kids && author ? photos.filter((p) => p.child === author) : photos
+  const names = photographers(kids ? photos : [])
+  const active = names.has(author) ? author : ''
+  const list = active ? photos.filter((p) => authorKey(p) === active) : photos
   return (
     <section className={'gallery ' + (kids ? 'children' : 'mine') + (grid ? ' is-grid' : '')}>
       <div className="gallery-head">
@@ -195,7 +212,7 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
         {kids && (
           <select
             aria-label="选择小小摄影师"
-            value={author}
+            value={active}
             onChange={(e) => {
               const value = e.target.value
               remember({ author: value, wallX: 0, wallY: 0, wallZoom: 1, gridCount: 48 })
@@ -203,8 +220,8 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
             }}
           >
             <option value="">全部作者</option>
-            {names.map((name) => (
-              <option value={name} key={name}>
+            {[...names].map(([id, name]) => (
+              <option value={id} key={id}>
                 {name}
               </option>
             ))}
@@ -237,7 +254,7 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
       ) : grid ? (
         <Index photos={list} open={open} />
       ) : kids ? (
-        <PhotoWall key={author} photos={list} open={open} />
+        <PhotoWall key={active} photos={list} open={open} />
       ) : spread ? (
         <Spreads photos={photos} open={open} />
       ) : (

@@ -1,3 +1,14 @@
+export type Person = {
+  id: string
+  name: string
+  coverId?: string
+  wish?: string
+  letter?: string
+  entries?: { date: string; text: string }[]
+  published?: boolean
+  managed?: boolean
+}
+
 export type Photo = {
   id: string
   src: string
@@ -7,9 +18,54 @@ export type Photo = {
   date: string
   title: string
   category: 'teacher' | 'kids'
+  /** Short display label. Cloud relationships use stable IDs, never this label as a key. */
   child: string
   caption: string
   deleted?: boolean
+  cloud?: boolean
+  photographerId?: string
+  photographerLabel?: string
+  creatorId?: string
+  subjectIds?: string[]
+  creator?: Person
+  photographer?: Person
+  subjects?: Person[]
+  published?: boolean
+  pending?: boolean
+  homeOnly?: boolean
+  mediaKey?: string
+  downloadAllowed?: boolean
+  downloadSrc?: string
+  originalSrc?: string
+  album?: Record<string, unknown>
+  metadata?: Record<string, unknown>
 }
+export type Upload = Omit<Photo, 'src' | 'thumb'> & { src: File; thumb: Blob }
+export type Edits = Partial<
+  Pick<
+    Photo,
+    | 'category'
+    | 'date'
+    | 'child'
+    | 'title'
+    | 'caption'
+    | 'deleted'
+    | 'photographerId'
+    | 'photographerLabel'
+    | 'subjectIds'
+    | 'creatorId'
+  >
+>
+export type UploadReport = { saved: number; duplicates: string[]; failed: { id: string; message: string }[] }
 export type Settings = { covers: string[]; intro: string; letter: string }
 export type GalleryProps = { photos: Photo[]; open: (list: Photo[], index: number) => void }
+export type Progress = (done: number, total: number) => void
+export type Change =
+  | { uploads: Upload[]; onProgress?: Progress }
+  | { ids: string[]; patch: Edits }
+  | { settings: Partial<Settings> }
+  | { reset: true }
+  | { ids: string[]; action: 'publish' | 'unpublish' }
+  | { personId: string; action: 'publish' | 'unpublish' }
+  | { newPerson: string }
+  | { siteAction: 'publish' | 'unpublish' }

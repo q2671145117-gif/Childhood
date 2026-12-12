@@ -4,7 +4,11 @@ import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const base = '/Childhood/'
-const server = await preview({ base, preview: { host: '127.0.0.1', port: 4193, strictPort: true } })
+const server = await preview({
+  mode: 'test',
+  base,
+  preview: { host: '127.0.0.1', port: 4193, strictPort: true },
+})
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
