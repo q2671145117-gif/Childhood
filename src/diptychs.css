@@ -1,0 +1,355 @@
+.duets {
+  --stage-top: 74px;
+  --stage-height: max(580px, 100svh - var(--stage-top));
+  height: calc(var(--stage-height) + var(--steps) * 74svh);
+  position: relative;
+  background: #f3efe7;
+}
+.duet {
+  position: sticky;
+  top: var(--stage-top);
+  height: var(--stage-height);
+  display: grid;
+  grid-template-columns: 58% 42%;
+  overflow: clip;
+  --drift: 0;
+}
+.duet-large {
+  position: relative;
+  cursor: zoom-in;
+  overflow: hidden;
+  isolation: isolate;
+  background: #b7aa91;
+  color: white;
+  text-align: left;
+}
+.duet-large img,
+.duet-large::after {
+  position: absolute;
+  top: -5%;
+  left: 0;
+  width: 100%;
+  height: 110%;
+  object-fit: cover;
+  transform: translateY(calc(var(--drift) * -7%));
+  pointer-events: none;
+}
+.duet-large img {
+  clip-path: inset(0);
+  transition: clip-path 1s cubic-bezier(0.19, 0.73, 0.22, 1);
+}
+.duet-large img.next {
+  clip-path: inset(100% 0 0 0);
+}
+.duet-large .shot-h4 {
+  object-position: 94% 50%;
+}
+.duet-large .shot-h2 {
+  object-position: 88% 50%;
+}
+.duet-large .shot-h3 {
+  object-position: 75% 50%;
+}
+.duet-large .shot-h5 {
+  /* The kite is close to the top edge. Follow the wind sideways here. */
+  height: 100%;
+  top: 0;
+  transform: none;
+  object-position: calc(88% + var(--drift) * 4%) top;
+}
+.duet-large::after {
+  content: '';
+  background: linear-gradient(transparent 58%, #21191385);
+}
+.duet-legend,
+.duet-large svg {
+  position: absolute;
+  bottom: 7%;
+  left: var(--margin);
+  z-index: 1;
+}
+.duet-legend {
+  display: grid;
+  gap: 12px;
+  max-width: 70%;
+  animation: appear 0.65s ease both;
+}
+.duet-legend > span {
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.duet-legend > span::before {
+  content: '';
+  width: 38px;
+  height: 1px;
+  background: currentColor;
+}
+.duet-legend strong,
+.duet-quote small {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.duet-legend strong {
+  font: 400 clamp(28px, 2.8vw, 56px)/1.5 var(--serif);
+  letter-spacing: 0.1em;
+}
+.duet-large svg {
+  left: auto;
+  right: 6%;
+  bottom: 8%;
+  width: 29px;
+  height: 29px;
+  transition: scale 0.35s;
+}
+.duet-large:hover svg {
+  scale: 1.2;
+}
+.duet-notes {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-direction: column;
+  padding: 1.5vh 0 10vh;
+}
+.duet-heading {
+  text-align: center;
+}
+.duet-heading em {
+  font: 400 clamp(26px, 2.5vw, 49px) var(--hand);
+  color: #9f7544;
+  display: block;
+  rotate: -5deg;
+}
+.duet-heading h2 {
+  font: 400 clamp(19px, 1.55vw, 34px) var(--serif);
+  letter-spacing: 0.15em;
+  margin-top: 0.65em;
+}
+.duet-print {
+  width: min(66%, 49svh);
+  position: relative;
+  transform: translateY(calc(var(--drift) * 4%)) rotate(-4deg);
+  perspective: 1000px;
+}
+.duet-print button {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.43;
+  cursor: zoom-in;
+}
+.duet-print button span {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: #fffefa;
+  padding: 2.8%;
+  box-shadow:
+    1px 3px 5px #54311919,
+    2px 12px 28px #54311917;
+  transform-origin: 5% 0;
+  transition:
+    transform 0.95s cubic-bezier(0.18, 0.73, 0.25, 1),
+    opacity 0.6s;
+  pointer-events: none;
+}
+.duet-print .next {
+  opacity: 0;
+  transform: translate3d(40%, 30%, 0) rotate(25deg) rotateY(-65deg);
+}
+.duet-print .past {
+  opacity: 0;
+  transform: translate3d(-10%, -15%, -180px) rotate(-8deg) rotateX(48deg);
+}
+.duet-print img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.duet-print .present {
+  z-index: 1;
+}
+.duet-print button:hover .present {
+  transform: rotate(3deg) translateZ(30px);
+}
+.duet-glint {
+  width: 20%;
+  position: absolute;
+  top: -13%;
+  right: -14%;
+  stroke: #d5a342;
+  z-index: 2;
+  pointer-events: none;
+  stroke-dasharray: 40;
+  animation: glint 0.9s 0.3s both;
+}
+@keyframes glint {
+  from {
+    stroke-dashoffset: 40;
+  }
+}
+.duet-quote {
+  text-align: center;
+  max-width: 86%;
+  animation: appear 0.65s ease both;
+}
+.duet-quote p {
+  font: 400 clamp(17px, 1.3vw, 24px)/1.9 var(--serif);
+  letter-spacing: 0.09em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.duet-quote small {
+  display: block;
+  color: #716f63;
+  letter-spacing: 0.15em;
+  margin-top: 1em;
+  font-size: 13px;
+}
+.duet-steps {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 5%;
+  justify-content: space-between;
+}
+.duet-steps,
+.duet-steps div,
+.duet-steps a,
+.duet-steps button {
+  display: flex;
+  align-items: center;
+}
+.duet-steps a {
+  gap: 8px;
+  letter-spacing: 0.09em;
+  font-size: 13px;
+  min-height: 44px;
+}
+.duet-steps button {
+  width: 42px;
+  height: 44px;
+  justify-content: center;
+}
+.duet-steps svg {
+  stroke-width: 1.35;
+}
+.duet-steps button svg {
+  width: 20px;
+}
+.duet-steps span {
+  font: 500 16px var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.06em;
+}
+.duet-steps i {
+  color: #98958c;
+  margin: 0 6px;
+  font-size: 13px;
+}
+.duet-steps button:disabled {
+  opacity: 0.3;
+}
+.duet-steps button:enabled:hover,
+.duet-steps a:hover {
+  color: #9f7544;
+}
+@media (max-width: 850px) {
+  .duets {
+    --stage-top: 72px;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 680px) {
+  .duets {
+    --stage-height: max(490px, 100svh - var(--stage-top));
+  }
+  .duet {
+    grid-template-columns: auto;
+    grid-template-rows: 48% 52%;
+  }
+  .duet-notes {
+    display: grid;
+    grid-template-columns: 46% 48%;
+    gap: 0 6%;
+    align-content: center;
+    padding: 0 6% 8svh;
+  }
+  .duet-heading,
+  .duet-quote {
+    grid-column: 2;
+    justify-self: center;
+    max-width: 100%;
+  }
+  .duet-heading {
+    align-self: end;
+  }
+  .duet-print {
+    grid-area: 1 / 1 / 3 / 2;
+    width: 100%;
+  }
+  .duet-quote {
+    margin-top: 2svh;
+    align-self: start;
+  }
+  .duet-heading h2 {
+    font-size: clamp(15px, 3vw, 22px);
+    letter-spacing: 0.05em;
+    margin-top: 0.45em;
+  }
+  .duet-quote p {
+    font-size: clamp(13px, 2.7vw, 17px);
+    letter-spacing: 0.03em;
+    -webkit-line-clamp: 3;
+  }
+  .duet-quote small {
+    font-size: 11px;
+    margin-top: 0.7em;
+  }
+  .duet-legend {
+    left: 6%;
+    gap: 6px;
+  }
+  .duet-legend > span {
+    font-size: 11px;
+  }
+  .duet-legend strong {
+    font-size: 24px;
+  }
+  .duet-steps {
+    left: 6%;
+    right: 4%;
+    bottom: 3%;
+  }
+  .duet-steps a {
+    font-size: 12px;
+  }
+  .duet-steps button {
+    width: 35px;
+  }
+}
+@media (max-height: 655px) and (min-aspect-ratio: 1/1) {
+  .duet-notes {
+    padding-bottom: 64px;
+  }
+  .duet-heading em {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce), (max-height: 654px) {
+  .duets {
+    height: auto;
+  }
+  .duet {
+    position: relative;
+    top: 0;
+    --drift: 0 !important;
+  }
+}

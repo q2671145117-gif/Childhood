@@ -25,8 +25,7 @@
   margin-left: 22px;
 }
 .gallery-head button,
-.gallery-head select,
-.wall-caption {
+.gallery-head select {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -173,151 +172,6 @@
   background: #ac7838;
   border: none;
 }
-.wall {
-  overflow: auto;
-  flex: 1;
-  cursor: grab;
-  background-color: #f2efe5;
-  background-image:
-    linear-gradient(#91897814 1px, transparent 1px), linear-gradient(90deg, #91897814 1px, transparent 1px);
-  background-size: 26px 26px;
-  overscroll-behavior: contain;
-}
-.wall:active {
-  cursor: grabbing;
-}
-.tablecloth {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-  width: max-content;
-  min-width: 100%;
-  padding: 7vh 5vw 16vh;
-  gap: clamp(75px, 6vw, 130px) 6vw;
-  justify-items: center;
-  user-select: none;
-}
-.pin {
-  position: relative;
-  width: clamp(224px, 18.2vw, 430px);
-  animation: develop 0.85s both;
-  perspective: 1000px;
-}
-.pin:nth-child(even) {
-  top: 8vh;
-}
-.pin:nth-child(5n) {
-  left: 2.5vw;
-}
-@keyframes develop {
-  from {
-    opacity: 0;
-    transform: translateY(35px) rotate(12deg);
-  }
-}
-.instant {
-  --tape: #a5beb6a8;
-  width: 100%;
-  background: #fffefa;
-  padding: 5%;
-  text-align: left;
-  rotate: var(--tilt);
-  box-shadow:
-    2px 4px 5px #584a3224,
-    1px 15px 28px #584a3215;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 15px 8px;
-  transition:
-    scale 0.45s,
-    rotate 0.5s,
-    box-shadow 0.6s;
-  cursor: zoom-in;
-  animation: pinned 7s var(--delay) ease-in-out infinite;
-  transform-origin: 50% 0;
-}
-@keyframes pinned {
-  0%,
-  100% {
-    transform: rotateX(0deg) rotateZ(-1.2deg);
-  }
-  50% {
-    transform: rotateX(6deg) rotateZ(1deg);
-  }
-}
-.pin:nth-child(3n + 1) .instant {
-  --tape: #eac473bf;
-}
-.pin:nth-child(3n + 2) .instant {
-  --tape: #d29983a1;
-}
-.instant::before {
-  content: '';
-  position: absolute;
-  background: var(--tape);
-  width: 33%;
-  height: 10%;
-  top: -5%;
-  left: 33%;
-  rotate: 3deg;
-  clip-path: polygon(
-    0 0,
-    99% 0,
-    98% 15%,
-    100% 30%,
-    98% 42%,
-    100% 62%,
-    98% 78%,
-    100% 100%,
-    0 100%,
-    2% 80%,
-    0 60%,
-    1% 40%
-  );
-}
-.instant img {
-  grid-column: 1/-1;
-  width: 100%;
-  aspect-ratio: 1.35;
-  object-fit: cover;
-}
-.instant span,
-.instant small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: 15px var(--serif);
-  letter-spacing: 0.05em;
-}
-.instant small {
-  color: #856e56;
-  font: 12px sans-serif;
-  max-width: 65px;
-}
-.instant:hover {
-  scale: 1.065;
-  rotate: 0deg;
-  box-shadow: 3px 25px 36px #584a3226;
-}
-.doodle {
-  position: absolute;
-  width: 28%;
-  pointer-events: none;
-  top: -10%;
-  right: -17%;
-  rotate: 12deg;
-}
-.pin:nth-child(even) .doodle {
-  top: 86%;
-  right: 87%;
-  rotate: -15deg;
-}
-.wall-caption {
-  justify-content: center;
-  padding: 18px;
-  color: #756c5c;
-  font-size: 12px;
-}
 .gallery.is-grid {
   height: auto;
 }
@@ -373,14 +227,6 @@
   .contact {
     grid-template-columns: repeat(2, 1fr);
     gap: 24px 12px;
-  }
-  .tablecloth {
-    column-gap: 54px;
-    padding-left: 10vw;
-    padding-bottom: 130px;
-  }
-  .pin {
-    width: 204px;
   }
   .exposure {
     width: 84vw;
@@ -443,5 +289,50 @@
   .exposure[aria-hidden='true'] img,
   .rail:not(.portrait) img {
     object-fit: cover !important;
+  }
+}
+.gallery-modes {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 2.2vw, 48px);
+}
+.gallery-modes button {
+  position: relative;
+  color: #74766e;
+  gap: 8px;
+  min-height: 42px;
+  transition: color 0.35s;
+}
+.gallery-modes button:hover,
+.gallery-modes button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.gallery-modes button::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 100%;
+  background: #cf933d;
+  transform: rotate(-2deg) scaleX(0);
+  transition: transform 0.4s;
+}
+.gallery-modes button[aria-pressed='true']::after {
+  transform: rotate(-2deg);
+}
+@media (max-width: 640px) {
+  .gallery-modes {
+    gap: clamp(12px, 4.5vw, 24px);
+  }
+  .gallery-modes button {
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    min-width: 29px;
+    justify-content: center;
+  }
+  .gallery-modes svg {
+    display: none;
   }
 }

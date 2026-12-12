@@ -1,7 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, LayoutGrid, GalleryHorizontal, Move, Scan, ArrowDown } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  LayoutGrid,
+  GalleryHorizontal,
+  PanelsTopLeft,
+  Scan,
+  ArrowDown,
+} from 'lucide-react'
 import type { GalleryProps } from './types'
 import './gallery.css'
+import PhotoWall from './PhotoWall'
+import Spreads from './Spreads'
 
 function remember(values: object) {
   history.replaceState({ ...history.state, ...values }, '')
@@ -139,104 +149,6 @@ function Reel({ photos, open }: GalleryProps) {
     </div>
   )
 }
-function Doodle({ kind }: { kind: number }) {
-  return (
-    <svg
-      className="doodle"
-      viewBox="0 0 100 100"
-      fill="none"
-      strokeWidth="4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {kind === 0 ? (
-        <g stroke="#edaa32">
-          <path d="M49 24C15 18 14 79 50 75C84 73 81 22 49 24M47 13L46 2M73 18L81 8M84 41L96 38M80 67L90 74M64 83L69 95M36 85L32 96M16 71L6 77M13 48L2 45M21 22L10 14M39 43v4M59 42v4M40 57q10 12 19-1" />
-        </g>
-      ) : kind === 1 ? (
-        <path stroke="#799cc3" d="M5 46L95 10L65 85L45 57L33 74L31 51L95 10L45 57M31 51L5 46M33 74L45 57" />
-      ) : (
-        <path
-          stroke="#ce8163"
-          d="M45 86C27 67 3 50 12 29C20 9 46 19 48 39C55 16 86 9 89 32C94 54 63 67 45 86"
-        />
-      )}
-    </svg>
-  )
-}
-function Wall({ photos, open }: GalleryProps) {
-  const wall = useRef<HTMLDivElement>(null)
-  const grip = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
-  const moved = useRef(false)
-  const [count, show] = useState<number>(history.state?.wallCount || 24)
-  useLayoutEffect(() => {
-    const el = wall.current!
-    el.scrollLeft = history.state?.wallX || 0
-    el.scrollTop = history.state?.wallY || 0
-  }, [])
-  return (
-    <div
-      className="wall"
-      ref={wall}
-      onScroll={(e) => {
-        const el = e.currentTarget
-        if (el.scrollTop + el.clientHeight > el.scrollHeight - 400 && count < photos.length) {
-          show(count + 24)
-          remember({ wallCount: count + 24 })
-        }
-        remember({ wallY: el.scrollTop, wallX: el.scrollLeft })
-      }}
-      onPointerDown={(e) => {
-        moved.current = false
-        if (e.pointerType !== 'mouse' || e.button !== 0) return
-        const el = e.currentTarget
-        grip.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
-        ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={(e) => {
-        const g = grip.current
-        if (!g) return
-        const dx = e.clientX - g.x,
-          dy = e.clientY - g.y
-        if (Math.hypot(dx, dy) > 4) moved.current = true
-        e.currentTarget.scrollTo(g.left - dx, g.top - dy)
-      }}
-      onPointerUp={() => (grip.current = null)}
-      onPointerCancel={() => (grip.current = null)}
-    >
-      <div
-        className="tablecloth"
-        style={{ '--cols': Math.min(5, Math.max(3, Math.ceil(photos.length / 3))) } as CSSProperties}
-      >
-        {photos.slice(0, count).map((p, i) => (
-          <div
-            className="pin"
-            key={p.id}
-            style={
-              {
-                '--tilt': [-7, 5, -4, 9, -3, 7, -6, 4][i % 8] + 'deg',
-                '--delay': -(i % 5) * 1.3 + 's',
-              } as CSSProperties
-            }
-          >
-            <button
-              className="instant"
-              onClick={(e) => {
-                if (!e.detail || !moved.current) open(photos, i)
-              }}
-            >
-              <img loading="lazy" draggable="false" src={p.thumb} alt="" />
-              <span>{p.title}</span>
-              <small>{p.child}</small>
-            </button>
-            {i % 3 === 0 && <Doodle kind={(i / 3) % 3} />}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 function Index({ photos, open }: GalleryProps) {
   const [count, more] = useState<number>(history.state?.gridCount || 48)
   return (
@@ -263,6 +175,13 @@ function Index({ photos, open }: GalleryProps) {
 }
 export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }) {
   const [grid, setGrid] = useState(!!history.state?.grid)
+  const [spread, setSpread] = useState(!kids && !!history.state?.spreadMode)
+  function setView(mode: 'reel' | 'spread' | 'grid') {
+    setGrid(mode === 'grid')
+    setSpread(mode === 'spread')
+    remember({ grid: mode === 'grid', spreadMode: mode === 'spread' })
+    window.scrollTo(0, 0)
+  }
   const [author, choose] = useState<string>(history.state?.author || '')
   const names = Array.from(new Set(photos.map((p) => p.child).filter(Boolean)))
   const list = kids && author ? photos.filter((p) => p.child === author) : photos
@@ -279,7 +198,7 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
             value={author}
             onChange={(e) => {
               const value = e.target.value
-              remember({ author: value, wallX: 0, wallY: 0 })
+              remember({ author: value, wallX: 0, wallY: 0, wallZoom: 1, gridCount: 48 })
               choose(value)
             }}
           >
@@ -291,29 +210,36 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
             ))}
           </select>
         )}
-        <button
-          onClick={() => {
-            setGrid(!grid)
-            remember({ grid: !grid })
-            window.scrollTo(0, 0)
-          }}
-          aria-label={grid ? '返回展厅' : '全部作品'}
-        >
-          {grid ? <GalleryHorizontal /> : <LayoutGrid />}
-          <span>{grid ? '返回展厅' : '全部作品'}</span>
-        </button>
+        {kids ? (
+          <button onClick={() => setView(grid ? 'reel' : 'grid')} aria-label={grid ? '返回展厅' : '全部作品'}>
+            {grid ? <GalleryHorizontal /> : <LayoutGrid />}
+            <span>{grid ? '返回展厅' : '全部作品'}</span>
+          </button>
+        ) : (
+          <div className="gallery-modes" role="group" aria-label="浏览方式">
+            <button aria-pressed={!spread && !grid} onClick={() => setView('reel')}>
+              <GalleryHorizontal />
+              单幅
+            </button>
+            <button aria-label="组照" aria-pressed={spread} onClick={() => setView('spread')}>
+              <PanelsTopLeft />
+              组照
+            </button>
+            <button aria-label="全部作品" aria-pressed={grid} onClick={() => setView('grid')}>
+              <LayoutGrid />
+              总览
+            </button>
+          </div>
+        )}
       </div>
       {!list.length ? (
         <p className="empty">还没有作品</p>
       ) : grid ? (
         <Index photos={list} open={open} />
       ) : kids ? (
-        <>
-          <Wall key={author} photos={list} open={open} />
-          <div className="wall-caption">
-            <Move size={16} /> 拖动画布 · 轻触看原幅
-          </div>
-        </>
+        <PhotoWall key={author} photos={list} open={open} />
+      ) : spread ? (
+        <Spreads photos={photos} open={open} />
       ) : (
         <Reel photos={photos} open={open} />
       )}

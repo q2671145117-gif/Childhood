@@ -93,8 +93,141 @@
   top: 120px;
   padding-top: 10px;
 }
+.ar-dates {
+  --ar-numbers: var(--roman);
+}
+.ar-dates .ar-side {
+  padding-top: 0;
+  top: 96px;
+}
+.ar-dates .ar-kicker {
+  font: 400 25px/1 var(--hand);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+}
+.ar-dates h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+}
+.ar-dates .ar-clock {
+  width: 1.06em;
+  stroke-width: 2;
+  color: var(--ar-accent);
+  transform: rotate(8deg);
+}
+.ar-hand,
+.ar-bell {
+  stroke: var(--sun);
+  stroke-width: 2.6;
+}
+.ar-hand {
+  transform-origin: center;
+}
+.ar-period {
+  margin-top: clamp(14px, 3vh, 42px);
+}
+.ar-year-list {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: -4px;
+}
+.ar-year-list button {
+  position: relative;
+  color: var(--ar-muted);
+  font: 500 21px/1 var(--roman);
+  letter-spacing: 0.03em;
+  padding-inline: 4px;
+  min-height: 40px;
+}
+.ar-year-list button:first-child {
+  font: 13px/1 var(--serif);
+}
+.ar-year-list button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.ar-year-list button svg {
+  position: absolute;
+  width: 100%;
+  bottom: 1px;
+  left: 0;
+  color: var(--sun);
+  stroke-width: 2.7;
+}
+.ar-year-select {
+  position: relative;
+  height: 40px;
+  width: 30px;
+  display: grid;
+  place-items: center;
+}
+.ar-month-strip {
+  display: grid;
+  gap: 7px;
+  margin-top: 16px;
+}
+.ar-month-strip button {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ar-muted);
+  min-width: 0;
+  line-height: 1.5;
+}
+.ar-month-strip img {
+  aspect-ratio: 1.35;
+  height: auto;
+  margin-bottom: 6px;
+  transition: transform 0.35s;
+}
+.ar-month-strip [aria-pressed='true'] img {
+  outline: 1px solid var(--ar-accent);
+  outline-offset: 2px;
+}
+.ar-month-strip [aria-pressed='true'] {
+  color: var(--ar-accent);
+}
+.ar-month-strip button:hover img {
+  transform: translateY(-3px);
+}
+.ar-dates [data-photo='h1'] {
+  object-position: 78% 50%;
+}
+.ar-dates [data-photo='h2'] {
+  object-position: 90% 50%;
+}
+@keyframes ar-ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ar-wind {
+  from {
+    transform: rotate(-230deg);
+  }
+  78% {
+    transform: rotate(10deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ar-clock path:first-child,
+  .ar-year-list path {
+    stroke-dasharray: 1;
+    animation: ar-ink 0.64s ease-out;
+  }
+  .ar-hand {
+    animation: ar-wind 1.15s cubic-bezier(0.28, 0.7, 0.33, 0.99);
+  }
+}
 .ar-calendar {
-  margin-top: clamp(45px, 6vh, 88px);
+  margin-top: 22px;
 }
 .ar-switch,
 .ar-month {
@@ -110,7 +243,8 @@
   letter-spacing: 0.05em;
   font-family: var(--serif);
 }
-.ar-month select {
+.ar-month select,
+.ar-year-select select {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -120,7 +254,8 @@
   font-family: inherit;
   font-size: 16px;
 }
-.ar-month:focus-within {
+.ar-month:focus-within,
+.ar-year-select:focus-within {
   outline: 2px solid var(--ar-accent);
 }
 .ar-switch button {
@@ -136,10 +271,10 @@
 .ar-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px 0;
+  gap: 2px 0;
   border-block: 1px solid var(--ar-rule);
-  padding: 14px 0;
-  margin: 5px 0 12px;
+  padding: 10px 0;
+  margin: 5px 0;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   letter-spacing: 0;
@@ -148,7 +283,7 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  width: min(100%, 36px);
+  width: min(100%, 32px);
   margin: auto;
 }
 .ar-days span {
@@ -159,9 +294,9 @@
 }
 .ar-days a {
   font-weight: 500;
-  border-radius: 50%;
-  color: white;
-  background: var(--ar-accent);
+  color: var(--ink);
+  background: #f3c65e;
+  border-radius: 56% 44% 53% 47% / 50% 53% 47% 50%;
   transition: background 0.25s;
 }
 .ar-days a:hover {
@@ -169,9 +304,16 @@
   color: white;
 }
 .ar-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--ar-muted);
   font-size: 12px;
   line-height: 36px;
+}
+.ar-filter button {
+  justify-content: center;
+  width: 36px;
 }
 .ar-stream {
   display: grid;
@@ -201,7 +343,25 @@
   margin-top: 16px;
   gap: 14px;
 }
-.ar-date-info time,
+.ar-date-info time {
+  font: 500 clamp(20px, 1.7vw, 30px)/1.1 var(--roman);
+  letter-spacing: 0.025em;
+}
+.ar-date-info > span {
+  font-size: 12px;
+  color: var(--ar-muted);
+}
+.ar-preview:not(:nth-child(3n + 1)) .ar-date-info > span {
+  display: none;
+}
+@media (min-width: 921px) {
+  .ar-preview:nth-child(3n + 3) {
+    margin-top: 10%;
+  }
+  .ar-preview:nth-child(3n + 2) .ar-frame {
+    aspect-ratio: 0.99;
+  }
+}
 .ar-pages time {
   font: clamp(17px, 1.52vw, 26px) var(--ar-numbers);
   letter-spacing: 0.035em;
@@ -523,6 +683,28 @@
     position: static;
   }
 }
+@media (min-width: 741px) and (max-height: 830px) {
+  .ar-dates .ar-side {
+    position: sticky;
+    max-height: calc(100svh - 112px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 0 6px;
+  }
+  .ar-dates .ar-kicker {
+    display: none;
+  }
+  .ar-period,
+  .ar-calendar {
+    margin-top: 8px;
+  }
+  .ar-month-strip {
+    margin-top: 9px;
+  }
+  .ar-days > * {
+    width: min(100%, 29px);
+  }
+}
 @media (max-width: 1100px) {
   .ar {
     padding-inline: 5vw;
@@ -534,7 +716,7 @@
     gap: 8px;
   }
   .ar-date-info time {
-    font-size: 16px;
+    font-size: 20px;
   }
   .ar-books {
     column-gap: 3.5vw;
@@ -574,8 +756,23 @@
     padding-top: 0;
     margin-bottom: 30px;
   }
+  .ar-dates .ar-kicker {
+    font-size: 21px;
+  }
+  .ar-dates .ar-side {
+    margin-bottom: 22px;
+  }
+  .ar-period {
+    margin-top: 12px;
+  }
+  .ar-month-strip {
+    margin-top: 12px;
+  }
+  .ar-month-strip img {
+    aspect-ratio: 1.55;
+  }
   .ar-calendar {
-    margin-top: 25px;
+    margin-top: 15px;
     border-block: 1px solid var(--ar-rule);
   }
   .ar-switch .ar-expand {
@@ -613,14 +810,16 @@
     display: none;
   }
   .ar-filter:has(button) {
-    display: block;
-    margin-top: 8px;
+    display: flex;
+    margin-top: 4px;
   }
   .ar-date-info {
     margin-top: 12px;
     gap: 12px;
   }
-  .ar-date-info time,
+  .ar-date-info time {
+    font-size: 22px;
+  }
   .ar-pages time {
     font-size: 17px;
   }

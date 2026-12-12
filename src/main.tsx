@@ -99,6 +99,10 @@ function Header({ page }: { page: string }) {
   )
 }
 type Light = { list: Photo[]; index: number }
+function savePosition() {
+  if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
+    history.replaceState({ ...history.state, y: scrollY }, '')
+}
 function App() {
   const { photos, settings, ready } = useLibrary()
   const [path, setPath] = useState(href)
@@ -106,6 +110,7 @@ function App() {
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
   const show = (list: Photo[], index: number) => {
+    savePosition()
     history.pushState({ ...history.state, light: true }, '', location.href)
     last.current = { list, index }
     setView(last.current)
@@ -129,11 +134,26 @@ function App() {
       ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
+    // Long scroll sequences can exhaust WebKit's History API rate limit.
+    // Persist at rest and immediately before following a link or opening a photo.
+    let timer: number | undefined
     const save = () => {
-      if (path === href() && !history.state?.light) history.replaceState({ ...history.state, y: scrollY }, '')
+      clearTimeout(timer)
+      if (path === href()) savePosition()
     }
-    window.addEventListener('scroll', save, { passive: true })
-    return () => window.removeEventListener('scroll', save)
+    const schedule = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(save, 140)
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('pagehide', save)
+    document.addEventListener('click', save, true)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('click', save, true)
+    }
   }, [path, ready])
   if (!ready)
     return (

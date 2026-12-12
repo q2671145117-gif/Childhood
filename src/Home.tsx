@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Scan, MailOpen, ChevronDown } from
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Title } from './Marks'
+import { Diptychs, collectPairs } from './Diptychs'
+import { PhotoRibbon } from './PhotoRibbon'
 import type { Photo, GalleryProps, Settings } from './types'
 gsap.registerPlugin(ScrollTrigger)
 const pad = (i: number) => String(i).padStart(2, '0')
@@ -113,11 +115,75 @@ function Hero({ photos, open }: GalleryProps) {
     </section>
   )
 }
+function Flight() {
+  const flight = useRef<SVGSVGElement>(null)
+  const trail = 'M0 101 C127 165 295 103 271 45 C246 -12 171 53 239 91 S437 148 603 17'
+  useLayoutEffect(() => {
+    const svg = flight.current!
+    const path = svg.querySelector<SVGPathElement>('mask path')!
+    const plane = svg.querySelector('g')!
+    const length = path.getTotalLength()
+    const move = (progress: number) => {
+      const distance = progress * length
+      const { x, y } = path.getPointAtLength(distance)
+      const ahead = path.getPointAtLength(distance + 1)
+      const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI
+      plane.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')')
+      path.setAttribute('stroke-dashoffset', String(1 - progress))
+    }
+    const match = gsap.matchMedia()
+    move(0.995)
+    match.add('(prefers-reduced-motion: no-preference)', () => {
+      const state = { progress: 0.01 }
+      gsap.to(state, {
+        progress: 0.995,
+        ease: 'none',
+        onUpdate: () => move(state.progress),
+        scrollTrigger: {
+          trigger: svg,
+          start: 'top 97%',
+          end: 'bottom 42%',
+          scrub: 0.6,
+        },
+      })
+    })
+    return () => match.revert()
+  }, [])
+  return (
+    <svg className="flight" viewBox="-25 -20 680 178" ref={flight} aria-hidden="true" fill="none">
+      <defs>
+        <mask id="flight-ink">
+          <path pathLength="1" strokeDasharray="1" d={trail} stroke="white" strokeWidth="6" />
+        </mask>
+      </defs>
+      <path
+        mask="url(#flight-ink)"
+        d={trail}
+        stroke="#728e9f"
+        strokeWidth="1.7"
+        strokeDasharray="5 9"
+        strokeLinecap="round"
+      />
+      <g stroke="#5481a1" strokeWidth="2" strokeLinejoin="round">
+        <path d="M-16 -23L37 0L-16 23L-8 4L-15 0L-7 -5Z" fill="#fff" />
+        <path d="M-8 4L37 0L-7 -5L-15 0Z" fill="#f8d584" />
+        <path d="M-15 0L37 0" />
+      </g>
+    </svg>
+  )
+}
+
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
   const byId = new Map(photos.map((p) => [p.id, p]))
   const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
   const covers = chosen.length ? chosen : photos.slice(0, 5)
   const coverKey = covers.map((p) => p.id).join(',')
+  const pairs = collectPairs(photos)
+  const featured = new Set([...covers, ...pairs.flatMap((pair) => [pair.teacher, pair.kids])])
+  const ribbon = photos
+    .filter((p) => !featured.has(p))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-12)
   const wrapper = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (reduced() || !photos.length) return
@@ -149,32 +215,31 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           },
         )
       })
-      gsap.utils
-        .toArray<HTMLElement>('.gate img')
-        .forEach((el) =>
-          gsap.fromTo(
-            el,
-            { yPercent: -13 },
-            {
-              yPercent: 0,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: el.closest('.gate'),
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: true,
-              },
+      gsap.utils.toArray<HTMLElement>('.gate img').forEach((el) =>
+        gsap.fromTo(
+          el,
+          { yPercent: -13 },
+          {
+            yPercent: 0,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: el.closest('.gate'),
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: true,
             },
-          ),
-        )
+          },
+        ),
+      )
     }, wrapper)
     return () => ctx.revert()
-  }, [coverKey])
+  }, [coverKey, pairs.length])
   const picks = ['p3', 'p1', 'k5', 'p5'].map((id, i) => photos.find((p) => p.id === id) || photos[i])
   return (
     <div ref={wrapper}>
       <Hero key={coverKey} photos={covers} open={open} />
       <section className="story">
+        <Flight />
         {picks.map(
           (p, i) =>
             p && (
@@ -188,6 +253,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           <p>{settings.intro}</p>
         </div>
       </section>
+      <Diptychs pairs={pairs} open={open} />
       <section className="gates">
         {[
           ['teacher', '我的镜头', 'Through my eyes', 'h2'],
@@ -213,9 +279,10 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           )
         })}
       </section>
+      <PhotoRibbon photos={ribbon} open={open} />
       <section className="indexes">
         {[
-          ['dates', '时光相册', 'Photographic diary'],
+          ...(ribbon.length < 4 ? [['dates', '时光相册', 'Photographic diary']] : []),
           ['growth', '成长小册', 'Growing up'],
           ['future', '写给未来', 'Dear future'],
         ].map(([path, label, en]) => (

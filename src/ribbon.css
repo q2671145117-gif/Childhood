@@ -1,0 +1,168 @@
+.ribbon {
+  padding-top: 12vh;
+}
+.ribbon-head {
+  margin: 0 12%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ribbon-head a {
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  font: 400 clamp(20px, 2vw, 42px)/1.5 var(--serif);
+  letter-spacing: 0.14em;
+  transition: color 0.3s;
+}
+.ribbon-head a em {
+  font: 400 1em var(--hand);
+  letter-spacing: 0;
+  color: #7d8277;
+}
+.ribbon-head svg {
+  stroke-width: 1.25;
+}
+.ribbon-head a:hover {
+  color: #5487a8;
+}
+.ribbon-head div {
+  display: flex;
+  gap: 10px;
+}
+.ribbon-head button {
+  border: 1px solid #bbbcb5;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  transition: background 0.3s;
+}
+.ribbon-head button:enabled:hover {
+  background: #e9e8e1;
+}
+.ribbon-head button:disabled {
+  opacity: 0.35;
+}
+.ribbon-head button svg {
+  width: 20px;
+}
+.ribbon-strip {
+  --height: clamp(175px, 19vw, 390px);
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 1.95vw, 48px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  cursor: grab;
+  scrollbar-width: none;
+  user-select: none;
+  padding: calc(6vw + 60px) 8vw 62px;
+  overscroll-behavior-x: contain;
+}
+.ribbon-strip::-webkit-scrollbar {
+  display: none;
+}
+.ribbon-shot {
+  height: var(--height);
+  width: calc(var(--height) * var(--aspect));
+  flex: none;
+  cursor: zoom-in;
+  position: relative;
+}
+.ribbon-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.6s cubic-bezier(0.19, 0.79, 0.21, 1);
+  pointer-events: none;
+}
+.ribbon-shot time {
+  font: 14px var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.12em;
+  display: block;
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 0;
+  right: 0;
+  color: #62675d;
+  pointer-events: none;
+}
+.ribbon-shot:is(:focus-visible, :hover) img {
+  scale: 1.04;
+}
+.ribbon-strip:active,
+.ribbon-shot:active {
+  cursor: grabbing;
+}
+.ribbon + .indexes {
+  padding-top: 5vh;
+}
+.ribbon + .indexes a:first-child {
+  border-top: 1px solid #0002;
+}
+@media (max-width: 720px) {
+  .ribbon {
+    padding-top: max(9svh, 82px);
+  }
+  .ribbon-head {
+    margin: 0 6%;
+  }
+  .ribbon-head a em {
+    font-size: 18px;
+  }
+  .ribbon-head a svg {
+    width: 18px;
+  }
+  .ribbon-head div {
+    gap: 6px;
+  }
+  .ribbon-head button {
+    width: 36px;
+    height: 36px;
+  }
+  .ribbon-strip {
+    padding-top: 72px;
+  }
+  .ribbon-shot time {
+    font-size: 12px;
+  }
+  .ribbon + .indexes {
+    padding-top: 3vh;
+  }
+}
+@media (max-width: 368px) {
+  .ribbon-head a em {
+    display: none;
+  }
+}
+.flight {
+  width: min(33vw, 600px);
+  bottom: 6%;
+  left: 32%;
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+@media (max-width: 850px) {
+  .flight {
+    width: 38%;
+    left: 31%;
+    bottom: 12%;
+  }
+}
+@media (max-width: 600px) {
+  .flight {
+    width: 46%;
+    left: 26%;
+    bottom: 24%;
+  }
+}
+@media (max-height: 620px) {
+  .flight {
+    display: none;
+  }
+}

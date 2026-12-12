@@ -95,13 +95,18 @@ function Empty({ isDate, detail }: { isDate?: boolean; detail?: boolean }) {
   )
 }
 
+function dateCover(photos: Photo[]) {
+  return (
+    photos.find((p) => p.width > p.height && p.category === 'teacher') ??
+    photos.find((p) => p.width > p.height) ??
+    photos[0]
+  )
+}
+
 function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
   const [frame, setFrame] = useState(0)
   const frames = useMemo(() => {
-    const cover =
-      photos.find((p) => p.width > p.height && p.category === 'teacher') ??
-      photos.find((p) => p.width > p.height) ??
-      photos[0]
+    const cover = dateCover(photos)
     return [cover, ...photos.slice(0, 8).filter((p) => p !== cover)].slice(0, 8)
   }, [photos])
   const count = frames.length
@@ -118,9 +123,15 @@ function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
       onPointerLeave={() => setFrame(0)}
     >
       <span className="ar-frame">
-        <img src={previewUrl(frames[0])} alt="" loading="lazy" />
+        <img src={previewUrl(frames[0])} data-photo={frames[0].id} alt="" loading="lazy" />
         {frame > 0 && frames[frame] && (
-          <img key={frames[frame].id} className="ar-skim" src={previewUrl(frames[frame])} alt="" />
+          <img
+            key={frames[frame].id}
+            data-photo={frames[frame].id}
+            className="ar-skim"
+            src={previewUrl(frames[frame])}
+            alt=""
+          />
         )}
         {count > 1 && (
           <span className="ar-meter" aria-hidden>
@@ -132,6 +143,7 @@ function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
       </span>
       <span className="ar-date-info">
         <time dateTime={date}>{formatted(date)}</time>
+        <span>{dayLabel(date)}</span>
         <small>{photos.length} 张</small>
         <ArrowRight size={17} />
       </span>
@@ -139,9 +151,98 @@ function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
   )
 }
 
+function Clock() {
+  return (
+    <svg
+      className="ar-clock"
+      viewBox="0 0 52 52"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path pathLength="1" d="M36 9C23 1 7 11 6 26S21 50 34 44C54 34 45 5 26 7" />
+      <path d="M25 11l.3 3M40 25l-3 .3M27 40l-.2-2.5M11 27l2.5-.2" />
+      <path className="ar-hand" d="M26 26l7-12" />
+      <path d="M26 26l-8-4" />
+      <path className="ar-bell" d="M6 15Q0 7 12 3M40 5Q49 4 49 15M14 44l-3 5M38 43l5 5" />
+    </svg>
+  )
+}
+
+function MonthStrip({
+  entries,
+  filter,
+  select,
+}: {
+  entries: Map<string, Photo>
+  filter: string
+  select: (period: string) => void
+}) {
+  const months = [...entries.keys()]
+  const years = [...new Set(months.map((month) => month.slice(0, 4)))]
+  const year = filter.slice(0, 4)
+  const first = Math.max(0, Math.min(years.length - 3, years.indexOf(year) - 1))
+  const strip = year ? months.filter((m) => m.startsWith(year)) : months.slice(0, 4)
+  return (
+    <div className="ar-period">
+      <div className="ar-year-list" role="group" aria-label="按年份查看">
+        {['', ...years.slice(first, first + 3)].map((y) => (
+          <button key={y} aria-pressed={year === y} onClick={() => select(y)}>
+            {y || '全部'}
+            {year === y && (
+              <svg viewBox="0 0 52 7" aria-hidden>
+                <path
+                  pathLength="1"
+                  d="M2 5Q23 1 50 3L17 5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
+          </button>
+        ))}
+        {years.length > 3 && (
+          <label className="ar-year-select">
+            <ChevronDown size={17} />
+            <select aria-label="跳至年份" value={year} onChange={(e) => select(e.target.value)}>
+              <option value="">全部年份</option>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y} 年
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div
+        className="ar-month-strip"
+        role="group"
+        aria-label={year ? year + ' 年的拍摄月份' : '最近的拍摄月份'}
+        style={{ gridTemplateColumns: 'repeat(' + Math.min(6, Math.max(4, strip.length)) + ', 1fr)' }}
+      >
+        {strip.map((month) => (
+          <button
+            key={month}
+            aria-label={monthText(month)}
+            aria-pressed={filter === month}
+            onClick={() => select(month)}
+          >
+            <img src={entries.get(month)!.thumb} data-photo={entries.get(month)!.id} alt="" loading="lazy" />
+            <span>{year ? Number(month.slice(5)) + '月' : month.replace('-', '.')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Calendar({
   months,
   filter,
+  month,
   groups,
   select,
   expanded,
@@ -149,12 +250,12 @@ function Calendar({
 }: {
   months: string[]
   filter: string
+  month: string
   groups: Map<string, Photo[]>
   select: (month: string) => void
   expanded?: boolean
   toggle: () => void
 }) {
-  const month = filter || months[0]
   const index = months.indexOf(month)
   const [year, number] = month.split('-').map(Number)
   const start = new Date(year, number - 1, 1).getDay()
@@ -166,10 +267,10 @@ function Calendar({
           <CalendarDays size={20} />
         </button>
         <label className="ar-month">
-          {!expanded && !filter ? (
+          {!expanded && filter.length !== 7 ? (
             <>
               <span className="ar-current">{monthText(month)}</span>
-              <span className="ar-all">全部月份</span>
+              <span className="ar-all">{filter ? filter + ' 年 · 全年' : '按月查找'}</span>
             </>
           ) : (
             monthText(month)
@@ -177,6 +278,7 @@ function Calendar({
           <ChevronDown size={16} />
           <select value={filter} aria-label="按月份查找" onChange={(e) => select(e.target.value)}>
             <option value="">全部日期</option>
+            {filter.length === 4 && <option value={filter}>{filter} 年 · 全年</option>}
             {months.map((key) => (
               <option value={key} key={key}>
                 {monthText(key)}
@@ -224,44 +326,55 @@ function Calendar({
 
 function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: string[] }) {
   const { filter, limit, select, more, expanded, toggle } = useView(12)
-  const months = [...new Set(dates.map((d) => d.slice(0, 7)))]
-  const month = months.includes(filter) ? filter : ''
-  const visible = month ? dates.filter((d) => d.startsWith(month)) : dates
+  const entries = useMemo(() => {
+    const byMonth = new Map<string, Photo>()
+    for (const day of dates) {
+      const key = day.slice(0, 7)
+      if (!byMonth.has(key)) byMonth.set(key, dateCover(groups.get(day)!))
+    }
+    return byMonth
+  }, [dates, groups])
+  const months = [...entries.keys()]
+  const active = months.some((m) => m.startsWith(filter)) ? filter : ''
+  const visible = active ? dates.filter((d) => d.startsWith(active)) : dates
+  function choose(period: string) {
+    select(period)
+    window.scrollTo(0, 0)
+  }
   if (!dates.length) return <Empty isDate />
   return (
-    <section className="ar">
+    <section className="ar ar-dates">
       <div className="ar-split">
         <aside className="ar-side">
           <p className="ar-kicker">Time archive</p>
-          <h1>时光相册</h1>
+          <h1>
+            时光相册
+            <Clock key={active} />
+          </h1>
+          <MonthStrip entries={entries} filter={active} select={choose} />
           <Calendar
             months={months}
-            filter={month}
+            filter={active}
+            month={visible[0].slice(0, 7)}
             groups={groups}
             expanded={expanded}
             toggle={toggle}
-            select={(next) => {
-              select(next)
-              window.scrollTo(0, 0)
-            }}
+            select={choose}
           />
           <div className="ar-filter">
-            {month ? (
-              <button
-                onClick={() => {
-                  select('')
-                  window.scrollTo(0, 0)
-                }}
-              >
-                查看全部日期 <X size={13} />
+            <span aria-live="polite">
+              {active.length === 4 ? active + ' 年' : active ? monthText(active) : '全部日期'}　·　
+              {visible.length} 个拍摄日
+            </span>
+            {active && (
+              <button aria-label="查看全部日期" onClick={() => choose('')}>
+                <X size={15} />
               </button>
-            ) : (
-              <span>全部日期　·　{dates.length} 个拍摄日</span>
             )}
           </div>
         </aside>
         <div>
-          <div className="ar-stream" key={month}>
+          <div className="ar-stream" key={active}>
             {visible.slice(0, limit).map((day) => (
               <DatePreview key={day} date={day} photos={groups.get(day)!} />
             ))}
@@ -324,7 +437,7 @@ function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
 
 export function Archive({ photos, open, selection }: Props) {
   const groups = useMemo(() => groupBy(photos, 'date'), [photos])
-  const dates = [...groups.keys()].sort().reverse()
+  const dates = useMemo(() => [...groups.keys()].sort().reverse(), [groups])
   return selection ? (
     <Day
       key={selection}
