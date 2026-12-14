@@ -15,6 +15,11 @@ const browser = await chromium.launch({
 })
 const errors = []
 
+const isSharp = (el) => {
+  const style = getComputedStyle(el)
+  return style.opacity === '1' && style.filter === 'none'
+}
+
 async function checkRibbonEntrance(page) {
   const ribbon = page.locator('.ribbon')
   assert.equal(await ribbon.getAttribute('data-phase'), 'waiting')
@@ -33,6 +38,11 @@ async function checkRibbonEntrance(page) {
   })
   await ribbon.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   try {
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.ribbon-head a > *')].some((el) =>
+        getComputedStyle(el).filter.includes('blur('),
+      ),
+    )
     await page.waitForTimeout(250)
     assert.equal(await ribbon.getAttribute('data-phase'), 'waiting', 'wait for the first visible photos')
   } finally {
@@ -67,6 +77,7 @@ async function checkRibbonEntrance(page) {
   const clear = frames.at(-1)
   assert.equal(clear.phase, 'ready')
   assert(clear.blur < 0.1 && clear.opacity > 0.99, 'clear images before playback')
+  assert(await page.locator('.ribbon-head a span').evaluate(isSharp), 'title settles before playback')
 }
 
 // Measure adjacent image edges, including the seam where a repeated row wraps.
@@ -164,6 +175,14 @@ try {
     const start = 'http://127.0.0.1:4193' + base
     await page.goto(start)
     await check('.story')
+    const lastLink = get('.indexes a:last-child')
+    await lastLink.evaluate((link) => {
+      link.focus({ preventScroll: true })
+      link.blur()
+    })
+    assert(await lastLink.locator('span').evaluate(isSharp), 'keyboard navigation skips the entrance')
+    const intro = get('.story-note em')
+    assert.equal(await intro.evaluate(isSharp), false)
     const storyPose = async (top) => {
       await get('.story').evaluate(
         (el, y) => scrollBy(0, el.getBoundingClientRect().top - innerHeight * y),
@@ -178,6 +197,7 @@ try {
     }
     const settled = await storyPose(0.1)
     assert.equal(settled.length, 4)
+    await page.waitForFunction(isSharp, await intro.elementHandle())
     assert.deepEqual(await storyPose(-0.05), settled, 'story should settle before filling the viewport')
     await checkRibbonEntrance(page)
     await check('[aria-label="暂停长卷"]')
@@ -196,6 +216,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(start)
     await check('.hero')
+    assert(await intro.evaluate(isSharp), 'no text blur when reduced motion is enabled')
     await page.evaluate(() => scrollTo(0, 0))
     assert(
       await get('.frames .live img').evaluate(async (img) => {

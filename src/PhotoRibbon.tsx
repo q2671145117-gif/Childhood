@@ -248,7 +248,7 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
       <Sunlight />
       <div className="ribbon-head">
         <a href="#/dates">
-          时光相册 <em>Photographic diary</em>
+          <span>时光相册</span> <em>Photographic diary</em>
           <ArrowUpRight />
         </a>
         <button

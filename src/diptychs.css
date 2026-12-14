@@ -141,7 +141,7 @@
   font: 400 clamp(13px, 1vw, 20px)/1.6 var(--serif);
   letter-spacing: 0.09em;
   color: #65675b;
-  animation: appear 0.7s both;
+  animation: ink-focus 0.55s ease-out backwards;
 }
 .duet-legend em,
 .duet-quote em {
@@ -157,8 +157,7 @@
 .duet-heading {
   grid-area: title;
   text-align: center;
-  transform: translateY(calc(var(--arrival) * 10svh));
-  opacity: calc(1 - var(--arrival));
+  transform: translateY(calc(var(--arrival) * 6svh));
 }
 .duet-heading em {
   display: block;

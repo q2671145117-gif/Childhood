@@ -421,10 +421,13 @@ img {
   min-width: 0;
 }
 .story em {
+  display: inline-block;
   color: #5388ab;
 }
+.story p span {
+  display: block;
+}
 .story p {
-  white-space: pre-line;
   overflow-wrap: anywhere;
   font: 400 clamp(16px, 1.36vw, 28px)/2.5 var(--serif);
   letter-spacing: 0.13em;
@@ -495,6 +498,44 @@ img {
 }
 .home {
   overflow-x: clip;
+}
+/* Use the same focus pull as the photographs, with a much shorter travel
+   for type. Release the filter completely at rest to keep small strokes crisp. */
+@keyframes ink-focus {
+  from {
+    opacity: 0;
+    filter: blur(min(0.32em, 10px));
+    translate: 0 0.42em;
+  }
+  48% {
+    opacity: 0.78;
+    filter: blur(0.075em);
+    translate: 0 0.09em;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home [data-ink='waiting'] {
+    opacity: 0;
+  }
+  .home [data-ink='revealing'] {
+    animation: ink-focus 0.86s cubic-bezier(0.35, 0.12, 0.21, 1) var(--ink-delay, 0s) backwards;
+  }
+  .story-note p span {
+    --ink-delay: calc(0.12s + 0.115s * var(--line));
+  }
+  .duet-heading h2,
+  .ribbon-head a em,
+  .indexes a:last-child span {
+    --ink-delay: 0.12s;
+  }
+  .ribbon-head a svg {
+    --ink-delay: 0.19s;
+  }
 }
 .gates {
   width: min(86%, 1800px);

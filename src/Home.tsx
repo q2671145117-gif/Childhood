@@ -185,6 +185,49 @@ function Flight() {
   )
 }
 
+// Pull focus once as the type reaches the frame. After that, the reader can
+// stop, reverse direction or return from an album without losing the text.
+function observeHomeText(root: HTMLElement) {
+  const preference = matchMedia('(prefers-reduced-motion: reduce)')
+  if (preference.matches) return
+  const observer = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !target.hasAttribute('data-ink')) continue
+      observer.unobserve(target)
+      target.setAttribute('data-ink', 'revealing')
+    }
+  })
+  const restoredY = history.state?.y || 0
+  const text = root.querySelectorAll(
+    '.story-note > em, .story-note p span, .duet-heading > *, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .indexes a span',
+  )
+  for (const el of text) {
+    if (restoredY && el.getBoundingClientRect().top + scrollY < restoredY + innerHeight) continue
+    el.setAttribute('data-ink', 'waiting')
+    observer.observe(el)
+  }
+  // Tab can move to a link before it scrolls into view. Keep its label
+  // legible immediately, even after focus moves to the next control.
+  function onFocus(event: FocusEvent) {
+    const link = (event.target as Element).closest('a')
+    if (!link) return
+    for (const el of text) {
+      if (!link.contains(el) && !el.contains(link)) continue
+      observer.unobserve(el)
+      el.removeAttribute('data-ink')
+    }
+  }
+  function clear() {
+    observer.disconnect()
+    root.removeEventListener('focusin', onFocus)
+    preference.removeEventListener('change', clear)
+    text.forEach((el) => el.removeAttribute('data-ink'))
+  }
+  root.addEventListener('focusin', onFocus)
+  preference.addEventListener('change', clear)
+  return clear
+}
+
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
   const byId = new Map(photos.map((p) => [p.id, p]))
   const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
@@ -192,6 +235,9 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const coverKey = covers.map((p) => p.id).join(',')
   const { pairs, picks, ribbon } = useMemo(() => sequence(photos, settings.covers), [photos, settings.covers])
   const wrapper = useRef<HTMLDivElement>(null)
+  const hasPair = pairs.length > 0
+  const hasRibbon = ribbon.length >= 4
+  useLayoutEffect(() => observeHomeText(wrapper.current!), [hasPair, hasRibbon])
   useLayoutEffect(() => {
     if (!covers.length) return
     const media = gsap.matchMedia(wrapper)
@@ -271,12 +317,18 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         )}
         <div className="story-note">
           <em>Childhood in Light</em>
-          <p>{settings.intro}</p>
+          <p>
+            {settings.intro.split(/\r?\n/).map((line, i) => (
+              <span key={i} style={{ '--line': Math.min(i, 3) } as CSSProperties}>
+                {line || <br />}
+              </span>
+            ))}
+          </p>
           <Flight />
         </div>
       </section>
       <Diptychs pairs={pairs} open={open} />
-      {!pairs.length && (
+      {!hasPair && (
         <section className="gates">
           {[
             ['teacher', '我的镜头', 'Through my eyes', 'h2'],
@@ -304,7 +356,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         </section>
       )}
       <PhotoRibbon photos={ribbon} open={open} />
-      <HomeLinks showDates={ribbon.length < 4} />
+      <HomeLinks showDates={!hasRibbon} />
     </div>
   )
 }
