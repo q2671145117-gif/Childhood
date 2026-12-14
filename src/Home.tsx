@@ -17,19 +17,70 @@ const pad = (i: number) => String(i).padStart(2, '0')
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function Hero({ photos, open }: GalleryProps) {
-  const [frame, setFrame] = useState({
+  const [frame, setFrame] = useState(() => ({
     current: Math.min(history.state?.slide || 0, photos.length - 1),
     last: -1,
     dir: 1,
-  })
-  const { last, current, dir } = frame
+    ready: false,
+  }))
+  const { last, current, dir, ready } = frame
+  const [request, setRequest] = useState({ index: current, direction: 1 })
+  const [retries, setRetries] = useState<Record<number, number>>({})
+  const firstPhoto = useRef(photos[current]).current
+  const [failed, setFailed] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const target = useRef<HTMLImageElement>(null)
   const gesture = useRef([0, 0])
-  const photo = photos[current] || photos[0]
+  const photo = photos[current]
+  const visible = ready || preview
+  const pending = !ready || request.index !== current
+
+  // Decode the browser's actual <picture> choice, including the portrait crop.
+  // A later click cancels this handoff, leaving the displayed slide untouched.
+  useLayoutEffect(() => {
+    const img = target.current
+    if (!pending || !img) return
+    let active = true
+    const fail = () => {
+      if (active) setFailed(true)
+    }
+    async function develop() {
+      if (!img) return
+      const source = img.currentSrc
+      try {
+        await img.decode()
+      } catch {
+        // A viewport change can replace the resource during decode.
+        if (!img.complete || source !== img.currentSrc) return
+        if (!img.naturalWidth) return fail()
+      }
+      if (!active || !img.naturalWidth || source !== img.currentSrc) return
+      const { index, direction } = request
+      if (index !== current && !history.state?.light)
+        history.replaceState({ ...history.state, slide: index }, '')
+      setFailed(false)
+      setFrame({ current: index, last: ready ? current : -1, dir: direction, ready: true })
+    }
+    img.addEventListener('load', develop)
+    img.addEventListener('error', fail)
+    if (img.complete) {
+      if (img.naturalWidth) void develop()
+      else if (img.currentSrc) fail()
+    }
+    return () => {
+      active = false
+      img.removeEventListener('load', develop)
+      img.removeEventListener('error', fail)
+    }
+  }, [request, pending, current, ready, retries])
+
   function move(d: number) {
     if (photos.length < 2) return
-    const next = (current + d + photos.length) % photos.length
-    history.replaceState({ ...history.state, slide: next }, '')
-    setFrame({ last: current, current: next, dir: d })
+    setFailed(false)
+    setRequest((prev) => {
+      const from = failed && prev.direction !== d ? current : prev.index
+      return { index: (from + d + photos.length) % photos.length, direction: d }
+    })
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,6 +94,8 @@ function Hero({ photos, open }: GalleryProps) {
   return (
     <section
       className="hero"
+      data-phase={ready ? 'ready' : preview ? 'preview' : 'waiting'}
+      aria-busy={pending && !failed}
       aria-label="封面影展"
       onTouchStart={(e) => {
         gesture.current = [e.touches[0].clientX, e.touches[0].clientY]
@@ -54,16 +107,30 @@ function Hero({ photos, open }: GalleryProps) {
       }}
     >
       <div className={'frames ' + (dir > 0 ? 'forward' : 'reverse')}>
+        {last < 0 && firstPhoto.cloud && firstPhoto.thumb !== firstPhoto.src && (!ready || preview) && (
+          <img
+            className="cover-proof"
+            src={firstPhoto.thumb}
+            alt=""
+            fetchPriority="high"
+            draggable={false}
+            onLoad={() => setPreview(true)}
+          />
+        )}
         {photos.map((p, i) =>
           i === last ||
           i === current ||
-          i === (current + 1) % photos.length ||
-          i === (current + photos.length - 1) % photos.length ? (
+          i === request.index ||
+          (ready &&
+            (i === (current + 1) % photos.length || i === (current + photos.length - 1) % photos.length)) ? (
             <div
               className={
                 i === current ? 'live ' + (last < 0 ? 'first' : '') : i === last ? 'after' : 'standby'
               }
               key={p.id}
+              onAnimationEnd={(event) => {
+                if (event.animationName === 'focus-cover') setPreview(false)
+              }}
             >
               <picture>
                 {!p.cloud && p.id === 'h2' && (
@@ -73,20 +140,34 @@ function Hero({ photos, open }: GalleryProps) {
                   <source media="(max-aspect-ratio:1/1)" srcSet="./photos/sky.webp" />
                 )}
                 <img
+                  key={retries[i] || 0}
+                  ref={i === request.index ? target : null}
                   className={p.cloud ? undefined : 'photo-' + p.id}
                   src={p.src}
+                  srcSet={p.cloud && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                  sizes={'max(100vw, ' + Math.ceil((100 * p.width) / p.height) + 'vh)'}
+                  decoding="async"
                   alt={i === current ? p.title : ''}
                   draggable="false"
-                  fetchPriority={i === current ? 'high' : 'low'}
+                  fetchPriority={i === request.index ? 'high' : 'low'}
                 />
               </picture>
             </div>
           ) : null,
         )}
       </div>
-      <div className="mast-layer">
-        <Title />
-      </div>
+      <div className="mast-layer">{visible && <Title />}</div>
+      {failed && (
+        <button
+          className="retry-cover"
+          onClick={() => {
+            setFailed(false)
+            setRetries((prev) => ({ ...prev, [request.index]: (prev[request.index] || 0) + 1 }))
+          }}
+        >
+          封面未能载入，点击重试
+        </button>
+      )}
       {photos.length > 1 && (
         <div className="switch">
           <button aria-label="上一张封面" onClick={() => move(-1)}>

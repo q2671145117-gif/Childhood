@@ -154,7 +154,7 @@ img {
   isolation: isolate;
   color: white;
   --low: max(5.8vh, 32px);
-  background: #6895b9;
+  background: var(--darkroom);
   touch-action: pan-y pinch-zoom;
 }
 .frames,
@@ -186,6 +186,44 @@ img {
     rgba(8, 25, 28, 0.28)
   );
 }
+/* The public catalog, a small print and the full exposure arrive separately.
+   Keep a single dark field under them. Only decoded pixels start the dissolve. */
+.opening-wait {
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--darkroom);
+}
+main:has(.hero)::before,
+.opening-wait::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: 50svh;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  z-index: 1;
+  background: #ffda82;
+  box-shadow: 0 0 16px 2px #ffc97180;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.opening-wait::before,
+main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
+  opacity: 1;
+  animation: light-meter 1.8s ease-in-out infinite alternate;
+}
+@keyframes light-meter {
+  from {
+    transform: scale(0.48);
+    filter: blur(0);
+  }
+  to {
+    transform: scale(1.6);
+    filter: blur(3px);
+  }
+}
 .frames .standby {
   visibility: hidden;
 }
@@ -193,16 +231,78 @@ img {
   z-index: 2;
   animation: iris 1.3s cubic-bezier(0.39, 0.01, 0.12, 1) both;
 }
-.frames .live.first {
-  animation: none;
-}
 .frames img {
   object-fit: cover;
   object-position: 65% 46%;
   user-select: none;
 }
-.frames .live img {
+.frames .cover-proof {
+  /* Blur a small surface and enlarge it to bleed past all four edges. */
+  width: 25%;
+  height: 25%;
+  left: 37.5%;
+  top: 37.5%;
+  transform: scale(4.45);
+  filter: blur(5px);
+}
+.hero[data-phase='waiting'] .frames,
+.hero[data-phase='waiting']::after,
+.hero:not([data-phase='ready']) .live.first {
+  opacity: 0;
+  animation: none;
+}
+.hero:not([data-phase='waiting']) .frames,
+.hero:not([data-phase='waiting'])::after {
+  animation: exposure 2.5s cubic-bezier(0.34, 0.09, 0.29, 1) backwards;
+}
+@keyframes exposure {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.frames .live.first {
+  animation: focus-cover 2.1s cubic-bezier(0.32, 0.12, 0.15, 1) backwards;
+}
+.frames .cover-proof ~ .live.first {
+  --defocus: 10px;
+}
+@keyframes focus-cover {
+  from {
+    opacity: 0;
+    filter: blur(var(--defocus, clamp(12px, 1.65vw, 26px)));
+    transform: scale(1.09);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+.hero[data-phase='ready'] .live img {
   animation: inhale 16s ease-out both;
+}
+.hero[data-phase='waiting'][aria-busy='true'] :is(.switch, .frame-info, .scroll):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+.hero :is(.switch, .frame-info, .scroll) {
+  transition: opacity 0.85s 0.34s;
+}
+.hero :is(.switch, .frame-info, .scroll):focus-within {
+  transition: none;
+}
+.retry-cover {
+  position: absolute;
+  inset: auto 0 calc(var(--low) + 74px);
+  margin: auto;
+  width: fit-content;
+  padding: 10px 16px;
+  background: #141817b3;
+  font-size: 14px;
+  letter-spacing: 0.08em;
 }
 .frames .after img {
   transform: scale(1.035);
@@ -239,6 +339,7 @@ img {
   user-select: none;
   pointer-events: none;
   filter: drop-shadow(0 2px 8px #21436312);
+  animation: exposure 0.95s ease-out backwards;
 }
 .mast > svg {
   width: 100%;

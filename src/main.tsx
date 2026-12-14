@@ -168,6 +168,13 @@ function App() {
     }
     setView(history.state?.light ? last.current : null)
   }, [cloud, photos])
+  if (!ready && page === '')
+    return (
+      <>
+        <Header page="" />
+        <main key={path} className="opening-wait" role="status" aria-label="正在加载封面" />
+      </>
+    )
   if (!ready && !(cloud && page === 'admin'))
     return (
       <div className="empty" role="status" aria-label="正在加载照片">

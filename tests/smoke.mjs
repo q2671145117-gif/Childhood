@@ -20,6 +20,57 @@ const isSharp = (el) => {
   return style.opacity === '1' && style.filter === 'none'
 }
 
+async function checkOpening(page, start, mobile) {
+  async function hold(file) {
+    const { promise, resolve } = Promise.withResolvers()
+    await page.route(
+      '**/photos/' + file,
+      async (route) => {
+        await promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    return resolve
+  }
+  const first = await hold(mobile ? 'sky.webp' : 'h1.webp')
+  const next = await hold(mobile ? 'forest.webp' : 'h2.webp')
+  const hero = page.locator('.hero')
+  const current = hero.locator('.live')
+  const number = hero.locator('.switch span').first()
+  try {
+    await page.goto(start, { waitUntil: 'domcontentloaded' })
+    await hero.waitFor()
+    assert.equal(await hero.getAttribute('data-phase'), 'waiting')
+    assert.equal(await hero.locator('.mast').count(), 0, 'title waits for the photograph')
+    first()
+    await page.waitForFunction(() => {
+      const item = document.querySelector('.frames .live')
+      const frame = getComputedStyle(item)
+      const alpha = Number(frame.opacity) * Number(getComputedStyle(item.parentElement).opacity)
+      return (
+        item.querySelector('img').naturalWidth > 0 &&
+        alpha > 0.02 &&
+        alpha < 0.95 &&
+        frame.filter.includes('blur(')
+      )
+    })
+    await hero.locator('.mast').waitFor()
+    await page.waitForFunction(isSharp, await current.elementHandle())
+    await page.getByRole('button', { name: '下一张封面' }).click()
+    assert.equal(await hero.getAttribute('aria-busy'), 'true')
+    assert.equal(await number.innerText(), '01', 'keep the current caption until the next frame is ready')
+    assert(await current.evaluate(isSharp))
+    next()
+    await hero.locator('.switch span', { hasText: '02' }).waitFor()
+    await page.getByRole('button', { name: '上一张封面' }).click()
+    await hero.locator('.switch span', { hasText: '01' }).waitFor()
+  } finally {
+    first()
+    next()
+  }
+}
+
 async function checkRibbonEntrance(page) {
   const ribbon = page.locator('.ribbon')
   assert.equal(await ribbon.getAttribute('data-phase'), 'waiting')
@@ -173,7 +224,7 @@ try {
       )
     }
     const start = 'http://127.0.0.1:4193' + base
-    await page.goto(start)
+    await checkOpening(page, start, mobile)
     await check('.story')
     const lastLink = get('.indexes a:last-child')
     await lastLink.evaluate((link) => {
@@ -225,6 +276,8 @@ try {
       }),
     )
     await button('下一张封面')
+    await check('.hero[aria-busy="false"] .switch')
+    assert.equal(await get('.switch span').innerText(), '02')
     await click('.frame-info')
     await check('.pv')
     await page.keyboard.press('ArrowRight')
