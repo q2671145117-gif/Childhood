@@ -72,7 +72,7 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
           warm.unobserve(entry.target)
         }
       },
-      { rootMargin: '480px 200px' },
+      { rootMargin: innerHeight + 'px 200px' },
     )
     belt.querySelectorAll('button').forEach((button) => warm.observe(button))
     const resize = new ResizeObserver(measure)
@@ -182,15 +182,42 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
   useLayoutEffect(() => {
     const viewport = windowRef.current
     if (!viewport || phase !== 'waiting') return
-    // Start when the film itself arrives, not when its heading touches the fold.
+    let generation = 0
+    let deadline = 0
+    function cancel() {
+      generation++
+      clearTimeout(deadline)
+    }
+    // A quick jump can beat native lazy loading. Decode the first visible
+    // frames together before pulling focus; a stalled request can't block the strip.
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.08) setPhase('focusing')
+        cancel()
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.08) return
+        const current = generation
+        const reveal = () => {
+          if (current === generation) setPhase('focusing')
+        }
+        const visible = Array.from(viewport.querySelectorAll('img')).filter((img) => {
+          const { left, right } = img.getBoundingClientRect()
+          return right > 0 && left < innerWidth
+        })
+        deadline = window.setTimeout(reveal, 2500)
+        Promise.allSettled(
+          visible.map((img) => {
+            img.fetchPriority = 'high'
+            img.loading = 'eager'
+            return img.decode()
+          }),
+        ).then(reveal)
       },
       { threshold: 0.08 },
     )
     observer.observe(viewport)
-    return () => observer.disconnect()
+    return () => {
+      cancel()
+      observer.disconnect()
+    }
   }, [phase, hasRows])
   useLayoutEffect(() => {
     const preference = matchMedia(reducedMotion)

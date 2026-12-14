@@ -18,7 +18,26 @@ const errors = []
 async function checkRibbonEntrance(page) {
   const ribbon = page.locator('.ribbon')
   assert.equal(await ribbon.getAttribute('data-phase'), 'waiting')
+  // Simulate a late image on a cold visit without delaying the whole site.
+  let release
+  const pending = new Promise((resolve) => (release = resolve))
+  const slow = page.locator('.ribbon-shot img').first()
+  const original = await slow.evaluate((img) => img.src)
+  await page.route('**/slow-frame.webp', async (route) => {
+    await pending
+    await route.continue({ url: original })
+  })
+  await slow.evaluate((img) => {
+    img.removeAttribute('srcset')
+    img.src = './slow-frame.webp'
+  })
   await ribbon.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  try {
+    await page.waitForTimeout(250)
+    assert.equal(await ribbon.getAttribute('data-phase'), 'waiting', 'wait for the first visible photos')
+  } finally {
+    release()
+  }
   await page.locator('.ribbon[data-phase="focusing"]').waitFor()
   const frames = await ribbon.evaluate(async (el) => {
     const viewport = el.querySelector('.ribbon-window')
