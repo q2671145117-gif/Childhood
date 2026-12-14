@@ -5,6 +5,8 @@ import type { GalleryProps } from './types'
 import './ribbon.css'
 
 const wrap = (x: number, span: number) => ((x % span) + span) % span
+const reducedMotion = '(prefers-reduced-motion: reduce)'
+type Phase = 'waiting' | 'focusing' | 'ready'
 type RowProps = GalleryProps & {
   start: number
   row: number
@@ -14,77 +16,82 @@ type RowProps = GalleryProps & {
 
 function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
   const items = row === 0 ? photos.slice(0, start) : photos.slice(start)
-  const selection = items.map((p) => p.id).join(',')
+  const selection = items.map((p) => [p.id, p.width, p.height].join(':')).join(',')
   const track = useRef<HTMLDivElement>(null)
-  const [copies, setCopies] = useState(1)
+  const [copies, setCopies] = useState(2)
   const dragging = useRef<{ id: number; x: number; initial: number } | null>(null)
   const moved = useRef(false)
   const advance = useRef<(delta: number) => void>(() => {})
-  const reading = useRef(false)
+  const [focus, setFocus] = useState(-1)
 
   useLayoutEffect(() => {
     const el = track.current!
-    const prints = Array.from(el.querySelectorAll('button'))
-    let centers: number[] = []
+    const belt = el.firstElementChild as HTMLElement
+    const group = belt.firstElementChild as HTMLElement
     let span = 0
     let width = 0
-    let margin = 0
     let handle = 0
     let last = 0
-    // Work in fractions of one set of photos so a resize doesn't lose our place.
+    let running = 0
+    // One transform for the entire row. Include the trailing gutter in each
+    // measured repeat, retaining fractional pixels all the way around the seam.
     function render(delta: number) {
       if (!span) return
-      const phase = wrap(positions[row] + delta / span, copies)
-      positions[row] = phase
-      const distance = phase * span
-      const radius = Math.max(width / 2, 360)
-      for (const [i, button] of prints.entries()) {
-        const x = wrap(centers[i] - distance + margin, copies * span) - margin
-        // Recycle each photograph only when fully past the edge. The shallow
-        // curve stays fixed in the viewport while the prints travel along it.
-        const d = Math.max(-1.35, Math.min(1.35, (x - width / 2) / radius))
-        const y = -d * d * Math.min(30, radius * 0.036)
-        button.style.transform =
-          'translate3d(' + (x - centers[i]) + 'px,' + y + 'px,0) rotate(' + -d * 4.0 + 'deg)'
-      }
+      positions[row] = wrap(positions[row] + delta / span, 1)
+      belt.style.transform = 'translate3d(' + -positions[row] * span + 'px,0,0)'
     }
     advance.current = render
     function measure() {
       width = el.clientWidth
-      centers = prints.map((p) => p.offsetLeft + p.offsetWidth / 2)
-      const gap = parseFloat(getComputedStyle(el).columnGap)
-      const end = prints[items.length - 1]
-      span = end.offsetLeft + end.offsetWidth + gap
-      margin = Math.max(...prints.map((p) => p.offsetWidth)) / 2 + 24
-      // Only very short rows need extra copies to cover the viewport.
-      if (span) setCopies(Math.ceil((width + margin * 2) / span))
+      span = group.getBoundingClientRect().width
+      if (span) setCopies(1 + Math.ceil(width / span))
       render(0)
     }
     function tick(now: number) {
       const seconds = last ? Math.min(0.064, (now - last) / 1000) : 0
       last = now
-      if (!reading.current && !dragging.current && !document.querySelector('dialog[open],.top.expanded')) {
-        const speed = Math.min(47, Math.max(24, width * 0.025))
-        render(seconds * speed * (row ? -0.88 : 1))
+      if (!dragging.current && !document.querySelector('dialog[open],.top.expanded')) {
+        running = Math.min(1, running + seconds / 1.1)
+        const ease = running * (2 - running)
+        const speed = Math.min(46, Math.max(22, width * 0.023))
+        render(seconds * speed * ease * (row ? -0.91 : 1))
       }
       handle = requestAnimationFrame(tick)
     }
+    // The same exposure can cross the viewport twice in one wrap. Prepare
+    // only its twins near the viewport so the browser doesn't defer a twin
+    // until the first frame on the other side of the seam.
+    const warm = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          const index = (entry.target as HTMLElement).dataset.index
+          for (const img of belt.querySelectorAll<HTMLImageElement>('[data-index="' + index + '"] img')) {
+            if (!img.complete) img.loading = 'eager'
+          }
+          warm.unobserve(entry.target)
+        }
+      },
+      { rootMargin: '480px 200px' },
+    )
+    belt.querySelectorAll('button').forEach((button) => warm.observe(button))
     const resize = new ResizeObserver(measure)
     resize.observe(el)
-    resize.observe(prints[0])
+    resize.observe(group)
     const visibility = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(handle)
       last = 0
       if (entry.isIntersecting) handle = requestAnimationFrame(tick)
     })
-    if (playing) visibility.observe(el)
+    if (playing && focus === -1) visibility.observe(el)
     measure()
     return () => {
+      warm.disconnect()
       resize.disconnect()
       visibility.disconnect()
       cancelAnimationFrame(handle)
     }
-  }, [copies, items.length, selection, row, positions, playing])
+  }, [copies, selection, row, positions, playing, focus])
 
   return (
     <div
@@ -93,7 +100,7 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
       onPointerDown={(e) => {
         if (!e.isPrimary || e.button !== 0) return
         moved.current = false
-        reading.current = false
+        setFocus(-1)
         dragging.current = { id: e.pointerId, x: e.clientX, initial: e.clientX }
         ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
       }}
@@ -109,12 +116,10 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
       onLostPointerCapture={(e) => {
         if (e.pointerId === dragging.current?.id) dragging.current = null
       }}
-      onBlur={() => {
-        reading.current = false
-      }}
+      onBlur={() => setFocus(-1)}
       onFocus={(e) => {
         if (!e.target.matches(':focus-visible') || dragging.current) return
-        reading.current = true
+        setFocus(Number(e.target.dataset.index))
         const bounds = e.target.getBoundingClientRect()
         advance.current(bounds.left + bounds.width / 2 - e.currentTarget.clientWidth / 2)
       }}
@@ -128,47 +133,78 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
         buttons[wrap(index + (e.key === 'ArrowLeft' ? -1 : 1), items.length)].focus({ preventScroll: true })
       }}
     >
-      {Array.from({ length: copies }, (_, n) =>
-        items.map((p, i) => (
-          <button
-            key={p.id + '-' + n}
-            className="ribbon-shot"
-            style={{ '--aspect': Math.min(1.66, Math.max(0.79, p.width / p.height)) } as CSSProperties}
-            aria-hidden={n ? true : undefined}
-            tabIndex={n ? -1 : 0}
-            draggable={false}
-            onClick={(e) => {
-              if (moved.current && e.detail) return
-              open(photos, row ? start + i : i)
-            }}
-          >
-            <img
-              loading="lazy"
-              src={p.thumb}
-              srcSet={p.src.startsWith('blob:') ? undefined : p.src + ' 2x'}
-              alt={p.title}
-              draggable={false}
-            />
-            <time dateTime={p.date}>{p.date.replaceAll('-', ' . ')}</time>
-          </button>
-        )),
-      )}
+      <div className="ribbon-belt">
+        {Array.from({ length: copies }, (_, n) => (
+          <div key={n} className="ribbon-set">
+            {items.map((p, i) => (
+              <button
+                key={p.id}
+                className={'ribbon-shot' + (focus === i ? ' focused' : '')}
+                data-index={i}
+                style={{ '--aspect': p.width / p.height } as CSSProperties}
+                aria-hidden={n ? true : undefined}
+                tabIndex={n ? -1 : 0}
+                draggable={false}
+                onClick={(e) => {
+                  if (moved.current && e.detail) return
+                  open(photos, row ? start + i : i)
+                }}
+              >
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={p.src.startsWith('blob:') ? p.thumb : p.src}
+                  srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                  sizes={Math.ceil((34 * p.width) / p.height) + 'vh'}
+                  alt={p.title}
+                  draggable={false}
+                />
+                <time dateTime={p.date}>{p.date.replaceAll('-', ' . ')}</time>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
 export function PhotoRibbon({ photos, open }: GalleryProps) {
   const [playing, setPlaying] = useState(
-    () => !matchMedia('(prefers-reduced-motion: reduce)').matches && history.state?.ribbonPaused !== true,
+    () => !matchMedia(reducedMotion).matches && history.state?.ribbonPaused !== true,
   )
-  const positions = useRef<number[]>(history.state?.ribbonRows ?? [0.054, 0.31])
+  const positions = useRef<number[]>(history.state?.ribbonRows ?? [0.062, 0.32])
+  const windowRef = useRef<HTMLDivElement>(null)
+  const [phase, setPhase] = useState<Phase>(() =>
+    matchMedia(reducedMotion).matches || history.state?.ribbonSeen ? 'ready' : 'waiting',
+  )
+  const hasRows = photos.length >= 4
   useLayoutEffect(() => {
-    const preference = matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = () => setPlaying(!preference.matches && !history.state?.ribbonPaused)
+    const viewport = windowRef.current
+    if (!viewport || phase !== 'waiting') return
+    // Start when the film itself arrives, not when its heading touches the fold.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.08) setPhase('focusing')
+      },
+      { threshold: 0.08 },
+    )
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [phase, hasRows])
+  useLayoutEffect(() => {
+    const preference = matchMedia(reducedMotion)
+    const onChange = () => {
+      if (preference.matches) setPhase('ready')
+      setPlaying(!preference.matches && !history.state?.ribbonPaused)
+    }
     const remember = (event: Event) => {
       if (event.type === 'click' && !(event.target as Element).closest('a, .ribbon-shot')) return
       if ((!location.hash || location.hash === '#/') && !history.state?.light)
-        history.replaceState({ ...history.state, ribbonRows: positions.current }, '')
+        history.replaceState(
+          { ...history.state, ribbonRows: positions.current, ribbonSeen: phase === 'ready' },
+          '',
+        )
     }
     preference.addEventListener('change', onChange)
     document.addEventListener('click', remember, true)
@@ -178,10 +214,10 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
       document.removeEventListener('click', remember, true)
       window.removeEventListener('pagehide', remember)
     }
-  }, [])
-  if (photos.length < 4) return null
+  }, [phase])
+  if (!hasRows) return null
   return (
-    <section className="ribbon" aria-label="时光相册选片">
+    <section className="ribbon" aria-label="时光相册选片" data-phase={phase}>
       <Sunlight />
       <div className="ribbon-head">
         <a href="#/dates">
@@ -201,17 +237,28 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
           {playing ? <Pause /> : <Play />}
         </button>
       </div>
-      {[0, 1].map((row) => (
-        <RibbonRow
-          key={row}
-          photos={photos}
-          open={open}
-          row={row}
-          start={Math.ceil(photos.length / 2)}
-          playing={playing}
-          positions={positions.current}
-        />
-      ))}
+      <div
+        className="ribbon-window"
+        ref={windowRef}
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) setPhase('ready')
+        }}
+        onFocus={(e) => {
+          if (e.target.matches(':focus-visible')) setPhase('ready')
+        }}
+      >
+        {[0, 1].map((row) => (
+          <RibbonRow
+            key={row}
+            photos={photos}
+            open={open}
+            row={row}
+            start={Math.ceil(photos.length / 2)}
+            playing={playing && phase === 'ready'}
+            positions={positions.current}
+          />
+        ))}
+      </div>
     </section>
   )
 }

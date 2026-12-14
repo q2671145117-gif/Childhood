@@ -163,3 +163,6 @@
     display: none;
   }
 }
+.story .sunlight {
+  mask-image: linear-gradient(to bottom, transparent, black 17%, black 72%, transparent);
+}

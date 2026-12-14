@@ -1,40 +1,28 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
+import type { Pair } from './homeSequence'
 import './diptychs.css'
 
-type Pair = { teacher: Photo; kids: Photo }
+// A default upload label is already printed as the date below the pair.
+function caption(photo: Photo) {
+  return /^(?:\d{4}-\d{2}-\d{2})(?:\s*[·•]\s*\d+)?$/.test(photo.title.trim()) ? '' : photo.title
+}
 
-// Only pair images which still share a shooting day. Never guess that a child
-// depicted in the first photograph is the author of the second.
-export function collectPairs(photos: Photo[]) {
-  const days = new Map<string, Partial<Pair>>()
-  // Pair the original prints by subject, but give newly added work priority.
-  const prints = new Map([
-    ['h4', 'k8'], // the last ray of sunlight and the box of crayons
-    ['p6', 'k6'], // the butterfly net and the cloud
-    ['h3', 'k3'], // raincoat and reflections in a puddle
-    ['h5', 'k10'], // sunset and long shadows
-  ])
-  const priority = new Set([...prints.keys(), ...prints.values()])
-  const recent = new Set<string>()
-  for (const photo of photos) {
-    if (photo.src.startsWith('blob:')) recent.add(photo.date)
-    const day = days.get(photo.date) ?? {}
-    const previous = day[photo.category]
-    if (!previous || (priority.has(photo.id) && !previous.src.startsWith('blob:'))) {
-      day[photo.category] = photo
-    }
-    days.set(photo.date, day)
+function ExhibitionLink({ kids = false }: { kids?: boolean }) {
+  return (
+    <a className="duet-link" href={kids ? '#/kids' : '#/teacher'}>
+      {kids ? '小小摄影师' : '我的镜头'} <ArrowUpRight aria-hidden="true" />
+    </a>
+  )
+}
+
+function preview(p: Photo, sizes: string) {
+  return {
+    src: p.src.startsWith('blob:') ? p.thumb : p.src,
+    srcSet: typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined,
+    sizes,
   }
-  const rank = (pair: Pair) =>
-    recent.has(pair.teacher.date) ? 0 : prints.get(pair.teacher.id) === pair.kids.id ? 1 : 2
-  const newest = (a: Pair, b: Pair) => b.teacher.date.localeCompare(a.teacher.date)
-  return Array.from(days.values())
-    .filter((day): day is Pair => !!day.teacher && !!day.kids)
-    .sort((a, b) => rank(a) - rank(b) || newest(a, b))
-    .slice(0, 4)
-    .sort(newest)
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -47,23 +35,34 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
   const length = pairs.length
   const current = Math.min(index, length - 1)
   const pair = pairs[current]
+  const scrollSteps = length > 1 && pairs[0].teacher.date !== pairs[1].teacher.date ? length - 1 : 0
   const date = pair?.teacher.date
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-  const firstStep = 0.2
+  const firstStep = 0.25
 
   useLayoutEffect(() => {
     const el = root.current
     const frame = stage.current
-    if (!el || !frame || length < 2) return
+    if (!el || !frame) return
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => {
       const rect = el.getBoundingClientRect()
-      if (rect.top > innerHeight || rect.bottom < 0 || preference.matches) return
-      const range = rect.height - frame.offsetHeight
+      if (preference.matches) {
+        frame.style.removeProperty('--arrival')
+        frame.style.removeProperty('--drift')
+        return
+      }
+      if (rect.top > innerHeight || rect.bottom < 0) return
+      // The prints settle onto the same paper as the introduction. Use a
+      // separate entrance from the date changes so it also works with one pair.
+      const reveal = clamp((innerHeight - rect.top) / (innerHeight * 0.76))
+      frame.style.setProperty('--arrival', String((1 - reveal) ** 2))
+      if (!scrollSteps) return
+      const range = el.offsetHeight - frame.offsetHeight
       if (range <= 0) return
       const fraction = clamp((parseFloat(getComputedStyle(frame).top) - rect.top) / range)
       const position = fraction * (length - 1 + 2 * firstStep) - firstStep
-      const active = Math.max(0, Math.round(position))
+      const active = Math.min(length - 1, Math.max(0, Math.round(position)))
       setIndex(active)
       // Keep the horizon continuous through the cut between two pictures.
       frame.style.setProperty('--drift', String(0.5 * Math.sin(position * Math.PI)))
@@ -79,12 +78,12 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
       window.removeEventListener('scroll', update)
       preference.removeEventListener('change', update)
     }
-  }, [length])
+  }, [length, scrollSteps])
   function select(next: number) {
     const el = root.current!,
       frame = stage.current!
     const range = el.offsetHeight - frame.offsetHeight
-    if (reduced() || range <= 0) {
+    if (reduced() || !scrollSteps || range <= 0) {
       history.replaceState({ ...history.state, duet: next }, '')
       setIndex(next)
       return
@@ -95,87 +94,110 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
   }
   if (!pair) return null
 
+  const { teacher, kids } = pair
+  const pose = (i: number) => (i < current ? 'past' : i === current ? 'present' : 'next')
+  const childNote = kids.caption || caption(kids)
   return (
     <section
       ref={root}
       className="duets"
-      style={{ '--steps': length - 1 } as CSSProperties}
+      style={{ '--steps': scrollSteps } as CSSProperties}
       aria-label="同一天，两种目光"
     >
       <div className="duet" ref={stage}>
-        <button
-          className="duet-large"
-          onClick={() => open(collection, current * 2)}
-          aria-label={'查看原幅 ' + pair.teacher.title}
-        >
+        <div className="duet-light" aria-hidden="true">
           {pairs.map(({ teacher }, i) => (
-            <img
-              key={teacher.id}
-              draggable="false"
-              loading="lazy"
-              decoding="async"
-              src={teacher.src.startsWith('blob:') ? teacher.thumb : teacher.src}
-              className={
-                (i < current ? 'past ' : i === current ? 'present ' : 'next ') + 'shot-' + teacher.id
-              }
-              alt={i === current ? teacher.title : ''}
-            />
+            <img key={teacher.id} alt="" src={teacher.thumb} loading="lazy" className={pose(i)} />
           ))}
-          <span className="duet-legend" key={date}>
-            <span>老师的镜头</span>
-            <strong>{pair.teacher.title}</strong>
-          </span>
-          <Scan strokeWidth={1.2} />
-        </button>
-        <div className="duet-notes">
+        </div>
+        <div
+          className="duet-layout"
+          style={
+            {
+              '--lead-ratio': teacher.width / teacher.height,
+              '--print-ratio': kids.width / kids.height,
+            } as CSSProperties
+          }
+        >
           <div className="duet-heading">
             <em>Side by side</em>
             <h2>同一天，两种目光</h2>
           </div>
-          <div className="duet-print">
+          <figure className="duet-lead">
             <button
-              onClick={() => open(collection, current * 2 + 1)}
-              aria-label={'查看原幅 ' + pair.kids.title}
+              className="duet-large"
+              onClick={() => open(collection, current * 2)}
+              aria-label={'查看原幅 ' + teacher.title}
             >
-              {pairs.map(({ kids }, i) => (
-                <span key={kids.id} className={i < current ? 'past' : i === current ? 'present' : 'next'}>
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    draggable="false"
-                    src={kids.thumb}
-                    alt={i === current ? kids.title : ''}
-                  />
-                </span>
+              {pairs.map(({ teacher }, i) => (
+                <img
+                  key={teacher.id}
+                  draggable="false"
+                  loading="lazy"
+                  decoding="async"
+                  {...preview(teacher, '(max-width: 780px) 90vw, 55vw')}
+                  className={pose(i)}
+                  alt={i === current ? teacher.title : ''}
+                />
               ))}
+              <Scan aria-hidden="true" />
             </button>
-            <svg
-              aria-hidden="true"
-              className="duet-glint"
-              key={date}
-              viewBox="0 0 82 80"
-              strokeWidth="3"
-              strokeLinecap="round"
-              fill="none"
-            >
-              <path d="M8 30 Q11 21 10 10 M27 42 Q36 27 51 15 M38 61 Q52 56 64 57" />
-            </svg>
-          </div>
-          <div className="duet-quote" key={date}>
-            <p>「{pair.kids.caption || pair.kids.title}」</p>
-            <small>{pair.kids.child || '小小摄影师'} 的镜头</small>
-          </div>
+            <figcaption className="duet-legend">
+              <ExhibitionLink />
+              <strong key={teacher.id}>{caption(teacher) || <em>Through my eyes</em>}</strong>
+            </figcaption>
+          </figure>
+          <figure className="duet-child">
+            <div className="duet-print">
+              <button onClick={() => open(collection, current * 2 + 1)} aria-label={'查看原幅 ' + kids.title}>
+                {pairs.map(({ kids }, i) => (
+                  <span key={kids.id} className={pose(i)}>
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      draggable="false"
+                      {...preview(kids, '(max-width: 780px) 46vw, 29vw')}
+                      alt={i === current ? kids.title : ''}
+                    />
+                  </span>
+                ))}
+              </button>
+              <svg
+                aria-hidden="true"
+                className="duet-glint"
+                key={kids.id}
+                viewBox="0 0 82 80"
+                strokeWidth="3.3"
+                strokeLinecap="round"
+                fill="none"
+              >
+                <path d="M8 30 Q11 21 10 10 M27 42 Q36 27 51 15 M38 61 Q52 56 64 57" />
+              </svg>
+            </div>
+            <figcaption className="duet-credit">
+              <ExhibitionLink kids />
+              <div key={kids.id} className="duet-quote">
+                {!childNote && !kids.child && <em>Through their eyes</em>}
+                {childNote && <p>{kids.caption ? '「' + childNote + '」' : childNote}</p>}
+                {kids.child && <small>{kids.child} 摄</small>}
+              </div>
+            </figcaption>
+          </figure>
           <div className="duet-steps">
             <a href={'#/dates/' + date} aria-label={'查看 ' + date + ' 的相册'}>
               {date.replaceAll('-', ' . ')} <ArrowUpRight size={15} />
             </a>
             {length > 1 && (
-              <div role="group" aria-label="按日期切换组图">
+              <div role="group" aria-label={scrollSteps ? '按日期切换组图' : '切换同日组图'}>
                 <button disabled={current === 0} aria-label="上一对照片" onClick={() => select(current - 1)}>
                   <ArrowLeft />
                 </button>
                 <span aria-live="polite">
-                  {String(current + 1).padStart(2, '0')} <i>/</i> {String(length).padStart(2, '0')}
+                  {String(current + 1).padStart(2, '0')}
+                  <i>
+                    <b style={{ transform: 'scaleX(' + (current + 1) / length + ')' }} />
+                  </i>
+                  {String(length).padStart(2, '0')}
                 </span>
                 <button
                   disabled={current === length - 1}

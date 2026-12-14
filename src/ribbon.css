@@ -2,10 +2,12 @@
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding: max(100px, 12svh) 0 5svh;
+  padding: clamp(92px, 13svh, 172px) 0 clamp(36px, 6svh, 84px);
+  --gutter: clamp(4px, 0.4vw, 9px);
+  --height: clamp(172px, min(24vw, 32.5svh), 560px);
 }
 .ribbon .sunlight {
-  mask-image: linear-gradient(black 82%, transparent);
+  mask-image: linear-gradient(transparent, black 25%, black 75%, transparent);
   transform: scaleX(-1);
 }
 .ribbon .bough {
@@ -15,8 +17,16 @@
 .ribbon .bough.near {
   top: auto;
 }
+.ribbon .wind-seed {
+  top: 9%;
+  left: 35%;
+}
+.ribbon .wind-seed:last-child {
+  top: 14%;
+  left: 31%;
+}
 .ribbon-head {
-  margin: 0 12% clamp(32px, 5svh, 80px);
+  margin: 0 8% clamp(24px, 4.5svh, 78px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -24,15 +34,16 @@
 .ribbon-head a {
   display: flex;
   align-items: center;
-  gap: 3vw;
-  font: 400 clamp(20px, 2vw, 42px)/1.5 var(--serif);
+  gap: 2vw;
+  font: 400 clamp(21px, 2vw, 42px)/1.5 var(--serif);
   letter-spacing: 0.14em;
   transition: color 0.3s;
 }
 .ribbon-head a em {
-  font: 400 1em var(--hand);
+  font: 400 1.12em var(--hand);
   letter-spacing: 0;
-  color: #74796c;
+  color: #64889a;
+  rotate: -3deg;
 }
 .ribbon-head svg {
   stroke-width: 1.3;
@@ -56,68 +67,109 @@
 .ribbon-head button svg {
   width: 18px;
 }
+.ribbon-window {
+  display: grid;
+  row-gap: var(--gutter);
+  overflow: clip;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ribbon[data-phase='waiting'] .ribbon-window {
+  opacity: 0;
+}
+.ribbon[data-phase='focusing'] .ribbon-window {
+  animation: ribbon-focus 1.15s cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+@keyframes ribbon-focus {
+  0% {
+    opacity: 0;
+    filter: blur(19px) brightness(1.2);
+  }
+  38% {
+    opacity: 0.73;
+    filter: blur(8px) brightness(1.1);
+  }
+  90%,
+  100% {
+    opacity: 1;
+    filter: blur(0) brightness(1);
+  }
+}
 .ribbon-strip {
-  --height: clamp(170px, min(17.5vw, 26svh), 380px);
-  display: flex;
-  gap: clamp(14px, 1.4vw, 36px);
-  padding: clamp(32px, 3.45vw, 78px) 0 42px;
   position: relative;
+  height: var(--height);
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
 }
+.ribbon-set,
+.ribbon-belt {
+  display: flex;
+  width: max-content;
+  height: 100%;
+}
+.ribbon-set {
+  padding-inline-end: var(--gutter);
+  gap: var(--gutter);
+}
 .ribbon-shot {
-  height: var(--height);
+  height: 100%;
   width: calc(var(--height) * var(--aspect));
   flex: none;
   position: relative;
   cursor: zoom-in;
+  overflow: clip;
+  outline-offset: -4px;
 }
 .ribbon-shot img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition:
-    scale 0.6s cubic-bezier(0.19, 0.79, 0.21, 1),
-    box-shadow 0.6s;
   pointer-events: none;
 }
 .ribbon-shot time {
-  font: 14px var(--roman);
+  font: 500 clamp(14px, 1.1vw, 22px) var(--roman);
   font-variant-numeric: lining-nums;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.13em;
   display: block;
   position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  right: 0;
-  color: #62675d;
+  inset: auto 0 0;
+  padding: 2.8em 1.1em 1em;
+  text-align: left;
+  color: white;
+  background: linear-gradient(transparent, #171a1870);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
 }
-.ribbon-shot:is(:focus-visible, :hover) img {
-  scale: 1.028;
-  box-shadow: 0 6px 15px #42290524;
+.ribbon-shot.focused {
+  outline: 2px solid white;
+}
+.ribbon-shot.focused time {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ribbon-shot:hover time {
+    opacity: 1;
+  }
 }
 .ribbon-strip:active,
 .ribbon-shot:active {
   cursor: grabbing;
 }
-.ribbon + .indexes {
-  padding-top: 4vh;
-}
-.ribbon + .indexes a:first-child {
-  border-top: 1px solid #0002;
-}
 @media (max-width: 720px) {
   .ribbon {
-    padding-top: max(9svh, 86px);
+    --height: clamp(146px, min(54vw, 28svh), 280px);
+    padding-top: max(10svh, 78px);
   }
   .ribbon-head {
-    margin: 0 6% 22px;
+    margin: 0 6% 24px;
+  }
+  .ribbon-head a {
+    gap: 3.5vw;
   }
   .ribbon-head a em {
-    font-size: 18px;
+    font-size: clamp(15px, 4.7vw, 23px);
   }
   .ribbon-head a svg {
     width: 18px;
@@ -125,20 +177,5 @@
   .ribbon-head button {
     width: 40px;
     height: 40px;
-  }
-  .ribbon-strip {
-    --height: clamp(144px, 23svh, 187px);
-    padding-block: 20px 34px;
-  }
-  .ribbon-shot time {
-    font-size: 12px;
-  }
-  .ribbon + .indexes {
-    padding-top: 3vh;
-  }
-}
-@media (max-width: 350px) {
-  .ribbon-head a em {
-    font-size: 15px;
   }
 }

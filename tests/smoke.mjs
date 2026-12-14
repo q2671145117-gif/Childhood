@@ -15,6 +15,73 @@ const browser = await chromium.launch({
 })
 const errors = []
 
+async function checkRibbonEntrance(page) {
+  const ribbon = page.locator('.ribbon')
+  assert.equal(await ribbon.getAttribute('data-phase'), 'waiting')
+  await ribbon.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.locator('.ribbon[data-phase="focusing"]').waitFor()
+  const frames = await ribbon.evaluate(async (el) => {
+    const viewport = el.querySelector('.ribbon-window')
+    const rows = [...el.querySelectorAll('.ribbon-strip')]
+    const samples = []
+    const deadline = performance.now() + 4000
+    do {
+      await new Promise(requestAnimationFrame)
+      const style = getComputedStyle(viewport)
+      samples.push({
+        phase: el.dataset.phase,
+        blur: Number(style.filter.match(/blur\(([\d.]+)/)?.[1] ?? 0),
+        opacity: Number(style.opacity),
+        left: rows.map((row) => row.querySelector('.ribbon-shot').getBoundingClientRect().left),
+      })
+    } while (el.dataset.phase === 'focusing' && performance.now() < deadline)
+    return samples
+  })
+  const focusing = frames.filter((frame) => frame.phase === 'focusing')
+  assert(focusing.length >= 2 && focusing.some((f) => f.blur > 1 && f.opacity < 0.95), 'blurred fade-in')
+  for (const frame of focusing) {
+    assert(
+      frame.left.every((x, i) => Math.abs(x - focusing[0].left[i]) < 1),
+      'both rows should stay still until the images come into focus',
+    )
+  }
+  const clear = frames.at(-1)
+  assert.equal(clear.phase, 'ready')
+  assert(clear.blur < 0.1 && clear.opacity > 0.99, 'clear images before playback')
+}
+
+// Measure adjacent image edges, including the seam where a repeated row wraps.
+async function checkRibbonLayout(page) {
+  const rows = await page.locator('.ribbon-strip').evaluateAll(async (strips) => {
+    const pictures = strips.map((strip) => [...strip.querySelectorAll('.ribbon-shot img')])
+    const visible = pictures.map((row) =>
+      row.filter((img) => {
+        const { left, right } = img.getBoundingClientRect()
+        return right > 0 && left < innerWidth
+      }),
+    )
+    await Promise.all(visible.flat().map((image) => image.decode()))
+    return visible.map((row) =>
+      row
+        .map((img) => {
+          const { left, right, top, bottom, width, height } = img.getBoundingClientRect()
+          return { left, right, top, bottom, width, height, ratio: img.naturalWidth / img.naturalHeight }
+        })
+        .sort((a, b) => a.left - b.left),
+    )
+  })
+  const gap = (size) => assert(size >= 3 && size <= 10, 'narrow gutter between photos: ' + size)
+  for (const row of rows) {
+    assert(row.length >= 2, 'multiple adjacent images in each row')
+    for (const [i, image] of row.entries()) {
+      assert(Math.abs(image.width - image.height * image.ratio) < 2, 'uncropped image proportions')
+      assert(Math.abs(image.top - row[0].top) < 1 && Math.abs(image.bottom - row[0].bottom) < 1)
+      if (i) gap(image.left - row[i - 1].right)
+    }
+  }
+  gap(rows[1][0].top - rows[0][0].bottom)
+}
+
 // Compare the same photograph across frames, even when a loop swaps in a copy.
 async function sampleRibbon(page, scrollDistance = 0) {
   await page.mouse.move(0, 0)
@@ -93,7 +160,7 @@ try {
     const settled = await storyPose(0.1)
     assert.equal(settled.length, 4)
     assert.deepEqual(await storyPose(-0.05), settled, 'story should settle before filling the viewport')
-    await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await checkRibbonEntrance(page)
     await check('[aria-label="暂停长卷"]')
     const [upper, lower] = await sampleRibbon(page)
     assert(upper.dx < -1 && lower.dx > 1, 'opposite directions without wheel input')
@@ -103,6 +170,7 @@ try {
       (await sampleRibbon(page, 64)).every(({ dx }) => Math.abs(dx) < 1),
       'vertical scrolling should not advance a paused ribbon',
     )
+    await checkRibbonLayout(page)
     await button('播放长卷')
     await check('[aria-label="暂停长卷"]')
 
@@ -141,6 +209,7 @@ try {
     assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
     await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await check('[aria-label="播放长卷"]')
+    assert.equal(await get('.ribbon').getAttribute('data-phase'), 'ready')
     const paused = await sampleRibbon(page)
     assert(
       paused.every(({ dx }) => Math.abs(dx) < 1),

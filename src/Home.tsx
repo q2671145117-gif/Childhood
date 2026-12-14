@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan, MailOpen, ChevronDown } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Title } from './Marks'
-import { Diptychs, collectPairs } from './Diptychs'
+import { HomeLinks } from './HomeLinks'
+import { Diptychs } from './Diptychs'
+import { sequence } from './homeSequence'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
@@ -188,12 +190,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
   const covers = chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
   const coverKey = covers.map((p) => p.id).join(',')
-  const pairs = collectPairs(photos)
-  const featured = new Set([...covers, ...pairs.flatMap((pair) => [pair.teacher, pair.kids])])
-  const ribbon = photos
-    .filter((p) => !featured.has(p))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-24)
+  const { pairs, picks, ribbon } = useMemo(() => sequence(photos, settings.covers), [photos, settings.covers])
   const wrapper = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!covers.length) return
@@ -231,28 +228,26 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           },
         })
       })
-      gsap.utils.toArray<HTMLElement>('.gate img').forEach((el) =>
-        gsap.fromTo(
-          el,
-          { yPercent: -13 },
-          {
-            yPercent: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: el.closest('.gate'),
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
-            },
-          },
-        ),
-      )
+      gsap.to('.hero', {
+        scale: 0.9,
+        transformOrigin: '50% 75%',
+        ease: 'power1.inOut',
+        scrollTrigger: { trigger: '.story', start: 'top 97%', end: 'top 20%', scrub: true },
+      })
+      gsap.from('.indexes a > svg', {
+        rotation: -10,
+        yPercent: 22,
+        opacity: 0,
+        stagger: 0.17,
+        duration: 0.78,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
+      })
     })
     return () => media.revert()
   }, [coverKey, pairs.length, photos])
-  const picks = ['p3', 'p1', 'k5', 'p5'].map((id, i) => photos.find((p) => p.id === id) || photos[i])
   return (
-    <div ref={wrapper}>
+    <div className="home" ref={wrapper}>
       <Hero key={coverKey} photos={covers} open={open} />
       <section className="story">
         <Sunlight />
@@ -281,47 +276,35 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         </div>
       </section>
       <Diptychs pairs={pairs} open={open} />
-      <section className="gates">
-        {[
-          ['teacher', '我的镜头', 'Through my eyes', 'h2'],
-          ['kids', '小小摄影师', 'Through their eyes', 'k1'],
-        ].map(([path, title, en, id]) => {
-          const photo =
-            photos.find((p) => p.id === id && p.category === path) || photos.find((p) => p.category === path)
-          return (
-            <a className="gate" href={'#/' + path} key={path}>
-              {photo && (
-                <picture>
-                  {!photo.cloud && photo.id === 'h2' && (
-                    <source media="(max-width:650px)" srcSet="./photos/forest.webp" />
-                  )}
-                  <img src={photo.src} alt="" loading="lazy" />
-                </picture>
-              )}
-              <div>
-                <em>{en}</em>
-                <h2>
-                  {title} <ArrowUpRight />
-                </h2>
-              </div>
-            </a>
-          )
-        })}
-      </section>
+      {!pairs.length && (
+        <section className="gates">
+          {[
+            ['teacher', '我的镜头', 'Through my eyes', 'h2'],
+            ['kids', '小小摄影师', 'Through their eyes', 'k1'],
+          ].map(([path, title, en, id]) => {
+            const photo =
+              photos.find((p) => p.id === id && p.category === path) ||
+              photos.find((p) => p.category === path)
+            return (
+              <a className="gate" href={'#/' + path} key={path}>
+                {photo && (
+                  <picture>
+                    <img src={photo.src} alt="" loading="lazy" />
+                  </picture>
+                )}
+                <div>
+                  <em>{en}</em>
+                  <h2>
+                    {title} <ArrowUpRight />
+                  </h2>
+                </div>
+              </a>
+            )
+          })}
+        </section>
+      )}
       <PhotoRibbon photos={ribbon} open={open} />
-      <section className="indexes">
-        {[
-          ...(ribbon.length < 4 ? [['dates', '时光相册', 'Photographic diary']] : []),
-          ['growth', '成长小册', 'Growing up'],
-          ['future', '写给未来', 'Dear future'],
-        ].map(([path, label, en]) => (
-          <a key={path} href={'#/' + path}>
-            {label}
-            <em>{en}</em>
-            <ArrowUpRight />
-          </a>
-        ))}
-      </section>
+      <HomeLinks showDates={ribbon.length < 4} />
     </div>
   )
 }

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { sequence } from '../src/homeSequence.ts'
+import { seed } from '../src/seed.ts'
+
+function photo(i: number, day: number, category: 'teacher' | 'kids' = 'kids') {
+  return {
+    ...seed[0],
+    id: 'photo-' + i,
+    cloud: true,
+    category,
+    date: '2026-03-' + String(day).padStart(2, '0'),
+    width: 800,
+    height: 600,
+  }
+}
+
+test('one overlapping date can be explored without repeating either exposure or borrowing another day', () => {
+  const photos = Array.from({ length: 12 }, (_, i) => photo(i, 4, i % 2 ? 'teacher' : 'kids'))
+  photos.unshift(photo(99, 7))
+  const { pairs } = sequence(photos, [])
+  assert.equal(pairs.length, 4)
+  const prints = pairs.flatMap(({ teacher, kids }) => [teacher, kids])
+  assert.equal(new Set(prints).size, 8)
+  assert.ok(prints.every((p) => p.date === '2026-03-04'))
+})
+
+test('the film strips keep distinct dates and rare portraits in a large landscape library', () => {
+  const photos = Array.from({ length: 245 }, (_, i) => photo(i, 1 + (i % 13)))
+  photos[162].width = photos[230].width = 400
+  const { pairs, picks, ribbon } = sequence(photos, [photos[0].id])
+  assert.equal(pairs.length, 0)
+  assert.equal(ribbon.length, 24)
+  assert.equal(new Set(ribbon).size, 24)
+  assert.equal(new Set(ribbon.map((p) => p.date)).size, 13)
+  assert.ok(ribbon.every((p) => !picks.includes(p) && p !== photos[0]))
+  for (const row of [ribbon.slice(0, 12), ribbon.slice(12)]) assert.ok(row.some((p) => p.width < p.height))
+})
+
+test('a small library never invents a date match or adds demo work', () => {
+  assert.deepEqual(sequence([], []).ribbon, [])
+  const photos = [photo(1, 1, 'teacher'), photo(2, 2), photo(3, 2), photo(4, 3)]
+  const { pairs, ribbon } = sequence(photos, [photos[0].id])
+  assert.equal(pairs.length, 0)
+  assert.deepEqual(ribbon, photos)
+})

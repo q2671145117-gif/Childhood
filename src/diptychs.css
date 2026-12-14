@@ -1,170 +1,223 @@
 .duets {
   --stage-top: 74px;
-  --stage-height: max(580px, 100svh - var(--stage-top));
-  height: calc(var(--stage-height) + var(--steps) * 74svh);
+  --stage-height: max(556px, 100svh - var(--stage-top));
+  height: calc(var(--stage-height) + var(--steps) * 65svh);
   position: relative;
-  background: #f3efe7;
+  margin-block-start: -7svh;
+}
+.duets + .ribbon {
+  margin-block-start: -6svh;
 }
 .duet {
   position: sticky;
   top: var(--stage-top);
   height: var(--stage-height);
   display: grid;
-  grid-template-columns: 58% 42%;
-  overflow: clip;
+  place-items: center;
   --drift: 0;
+  --arrival: 0;
+  isolation: isolate;
+}
+/* A translucent reflection from the live photograph spills across the spread.
+   Its soft edges continue past both ends of the sticky scene. */
+.duet-light {
+  position: absolute;
+  pointer-events: none;
+  inset: -18% 0;
+  mask-image: radial-gradient(ellipse 74% 50% at 8% 49%, black, transparent);
+  overflow: clip;
+  z-index: -1;
+}
+.duet-light img {
+  position: absolute;
+  width: 85%;
+  height: 90%;
+  inset: 5% auto auto -10%;
+  object-fit: cover;
+  filter: blur(56px) saturate(0.85);
+  opacity: 0;
+  transition: opacity 1.3s;
+}
+.duet-light .present {
+  opacity: 0.12;
+}
+.duet-layout {
+  --lead-w: min(56vw, 106svh, calc(67svh * var(--lead-ratio)));
+  --side-w: max(294px, min(30vw, 58svh));
+  --print-w: min(26.8vw, 52svh, calc(35svh * var(--print-ratio)));
+  display: grid;
+  grid-template-columns: auto var(--side-w);
+  grid-template-areas: 'teacher title' 'teacher child' 'teacher timeline';
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(16px, 3.6svh, 54px) min(6vw, 12svh);
+  position: relative;
+}
+.duet-lead {
+  grid-area: teacher;
+  width: var(--lead-w);
+  transition: width 0.85s cubic-bezier(0.22, 0.65, 0.23, 1);
+  transform: translateY(calc(var(--arrival) * 8svh + var(--drift) * -1.9svh));
 }
 .duet-large {
-  position: relative;
-  cursor: zoom-in;
-  overflow: hidden;
-  isolation: isolate;
-  background: #b7aa91;
-  color: white;
-  text-align: left;
-}
-.duet-large img,
-.duet-large::after {
-  position: absolute;
-  top: -5%;
-  left: 0;
+  height: calc(var(--lead-w) / var(--lead-ratio));
   width: 100%;
-  height: 110%;
-  object-fit: cover;
-  transform: translateY(calc(var(--drift) * -7%));
-  pointer-events: none;
+  display: block;
+  cursor: zoom-in;
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  transition: height 0.85s cubic-bezier(0.22, 0.65, 0.23, 1);
+  clip-path: inset(calc(var(--arrival) * 14%) calc(var(--arrival) * 10%));
+  opacity: calc(1 - var(--arrival));
 }
 .duet-large img {
-  clip-path: inset(0);
-  transition: clip-path 1s cubic-bezier(0.19, 0.73, 0.22, 1);
-}
-.duet-large img.next {
-  clip-path: inset(100% 0 0 0);
-}
-.duet-large .shot-h4 {
-  object-position: 94% 50%;
-}
-.duet-large .shot-h2 {
-  object-position: 88% 50%;
-}
-.duet-large .shot-h3 {
-  object-position: 75% 50%;
-}
-.duet-large .shot-h5 {
-  /* The kite is close to the top edge. Follow the wind sideways here. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  top: 0;
-  transform: none;
-  object-position: calc(88% + var(--drift) * 4%) top;
+  object-fit: cover;
+  pointer-events: none;
+  transition:
+    opacity 0.5s,
+    transform 0.95s cubic-bezier(0.22, 0.65, 0.23, 1),
+    filter 0.75s;
+  opacity: 0;
+  transform: translateY(3%) scale(1.09);
+  filter: blur(10px);
 }
-.duet-large::after {
-  content: '';
-  background: linear-gradient(transparent 58%, #21191385);
+.duet-large .past {
+  transform: translateY(-3%) scale(1.07);
 }
-.duet-legend,
+.duet-large .present {
+  opacity: 1;
+  filter: none;
+  z-index: 1;
+  transform: scale(calc(1 + var(--arrival) * 0.18));
+}
 .duet-large svg {
   position: absolute;
-  bottom: 7%;
-  left: var(--margin);
-  z-index: 1;
-}
-.duet-legend {
-  display: grid;
-  gap: 12px;
-  max-width: 70%;
-  animation: appear 0.65s ease both;
-}
-.duet-legend > span {
-  font-size: 13px;
-  letter-spacing: 0.24em;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.duet-legend > span::before {
-  content: '';
-  width: 38px;
-  height: 1px;
-  background: currentColor;
-}
-.duet-legend strong,
-.duet-quote small {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.duet-legend strong {
-  font: 400 clamp(28px, 2.8vw, 56px)/1.5 var(--serif);
-  letter-spacing: 0.1em;
-}
-.duet-large svg {
-  left: auto;
-  right: 6%;
-  bottom: 8%;
-  width: 29px;
-  height: 29px;
-  transition: scale 0.35s;
+  z-index: 2;
+  bottom: 5%;
+  right: 4%;
+  width: clamp(23px, 1.7vw, 36px);
+  height: auto;
+  color: white;
+  filter: drop-shadow(0 1px 4px #0006);
+  transition: scale 0.38s;
+  stroke-width: 1.25;
 }
 .duet-large:hover svg {
-  scale: 1.2;
+  scale: 1.16;
 }
-.duet-notes {
-  position: relative;
+.duet-legend,
+.duet-credit {
   display: flex;
   align-items: center;
-  justify-content: space-evenly;
-  flex-direction: column;
-  padding: 1.5vh 0 10vh;
+  justify-content: space-between;
+  gap: 1.2em;
+  margin-top: clamp(10px, 1.6svh, 24px);
+}
+.duet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  white-space: nowrap;
+  font: 400 clamp(18px, 1.48vw, 30px)/1.5 var(--serif);
+  letter-spacing: 0.13em;
+  min-height: 44px;
+}
+.duet-link svg {
+  width: 1em;
+  stroke-width: 1.4;
+  transition: translate 0.42s;
+}
+.duet-link:hover svg {
+  translate: 3px -3px;
+}
+.duet-legend strong,
+.duet-quote {
+  font: 400 clamp(13px, 1vw, 20px)/1.6 var(--serif);
+  letter-spacing: 0.09em;
+  color: #65675b;
+  animation: appear 0.7s both;
+}
+.duet-legend em,
+.duet-quote em {
+  color: #6e8290;
+  font: 400 clamp(19px, 1.57vw, 30px)/1.1 var(--hand);
+  letter-spacing: 0;
+}
+.duet-legend strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .duet-heading {
+  grid-area: title;
   text-align: center;
+  transform: translateY(calc(var(--arrival) * 10svh));
+  opacity: calc(1 - var(--arrival));
 }
 .duet-heading em {
-  font: 400 clamp(26px, 2.5vw, 49px) var(--hand);
-  color: #9f7544;
   display: block;
+  color: #b77e32;
+  font: 400 clamp(32px, 3vw, 72px)/1.12 var(--hand);
   rotate: -5deg;
 }
 .duet-heading h2 {
-  font: 400 clamp(19px, 1.55vw, 34px) var(--serif);
-  letter-spacing: 0.15em;
-  margin-top: 0.65em;
+  font: 400 clamp(20px, 1.75vw, 40px)/1.4 var(--serif);
+  letter-spacing: 0.17em;
+  margin-top: 0.6em;
+}
+.duet-child {
+  grid-area: child;
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: clamp(10px, 2svh, 30px);
+  transform: translateY(calc(var(--arrival) * 14svh + var(--drift) * 2.8svh));
+  opacity: calc(1 - var(--arrival));
 }
 .duet-print {
-  width: min(66%, 49svh);
   position: relative;
-  transform: translateY(calc(var(--drift) * 4%)) rotate(-4deg);
-  perspective: 1000px;
+  width: var(--print-w);
+  margin-top: 1svh;
+  perspective: 1050px;
+  transform: rotate(calc(-4deg + var(--arrival) * 12deg));
+  transition: width 0.85s cubic-bezier(0.22, 0.65, 0.23, 1);
+  --border: clamp(6px, 0.63vw, 16px);
 }
 .duet-print button {
-  position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 1.43;
+  height: calc((var(--print-w) - var(--border) * 2) / var(--print-ratio) + var(--border) * 2);
+  position: relative;
   cursor: zoom-in;
+  transition: height 0.85s cubic-bezier(0.22, 0.65, 0.23, 1);
 }
 .duet-print button span {
-  display: block;
   position: absolute;
   inset: 0;
+  padding: var(--border);
   background: #fffefa;
-  padding: 2.8%;
   box-shadow:
-    1px 3px 5px #54311919,
-    2px 12px 28px #54311917;
-  transform-origin: 5% 0;
+    1px 3px 5px #54311916,
+    2px 13px 27px #54311919;
+  transform-origin: 12% 20%;
   transition:
-    transform 0.95s cubic-bezier(0.18, 0.73, 0.25, 1),
-    opacity 0.6s;
+    transform 1.05s cubic-bezier(0.16, 0.7, 0.2, 1),
+    opacity 0.57s;
   pointer-events: none;
 }
 .duet-print .next {
   opacity: 0;
-  transform: translate3d(40%, 30%, 0) rotate(25deg) rotateY(-65deg);
+  transform: translate3d(11%, 21%, -100px) rotate(12deg) rotateY(-45deg);
 }
 .duet-print .past {
   opacity: 0;
-  transform: translate3d(-10%, -15%, -180px) rotate(-8deg) rotateX(48deg);
+  transform: translate3d(-6%, -18%, -140px) rotate(-10deg) rotateX(36deg);
 }
 .duet-print img {
   width: 100%;
@@ -175,175 +228,159 @@
   z-index: 1;
 }
 .duet-print button:hover .present {
-  transform: rotate(3deg) translateZ(30px);
+  transform: rotate(2deg) translateZ(22px);
 }
 .duet-glint {
-  width: 20%;
   position: absolute;
+  width: min(19%, 7svh);
   top: -13%;
   right: -14%;
-  stroke: #d5a342;
   z-index: 2;
-  pointer-events: none;
+  stroke: #d9a334;
   stroke-dasharray: 40;
-  animation: glint 0.9s 0.3s both;
+  pointer-events: none;
+  animation: glint 0.9s 0.25s both;
 }
 @keyframes glint {
   from {
     stroke-dashoffset: 40;
   }
 }
+.duet-credit {
+  width: 100%;
+}
 .duet-quote {
-  text-align: center;
-  max-width: 86%;
-  animation: appear 0.65s ease both;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .duet-quote p {
-  font: 400 clamp(17px, 1.3vw, 24px)/1.9 var(--serif);
-  letter-spacing: 0.09em;
-  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
 .duet-quote small {
-  display: block;
-  color: #716f63;
-  letter-spacing: 0.15em;
-  margin-top: 1em;
-  font-size: 13px;
+  font-size: 0.83em;
+  letter-spacing: 0.14em;
 }
 .duet-steps {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 5%;
+  grid-area: timeline;
+  width: 100%;
   justify-content: space-between;
+  color: #515851;
 }
 .duet-steps,
 .duet-steps div,
 .duet-steps a,
-.duet-steps button {
+.duet-steps button,
+.duet-steps span {
   display: flex;
   align-items: center;
 }
-.duet-steps a {
-  gap: 8px;
-  letter-spacing: 0.09em;
-  font-size: 13px;
+.duet-steps a,
+.duet-steps span {
+  font: 500 clamp(15px, 1.17vw, 24px)/1.4 var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.08em;
+  gap: 0.55em;
   min-height: 44px;
 }
 .duet-steps button {
-  width: 42px;
+  width: clamp(36px, 3.2vw, 56px);
   height: 44px;
   justify-content: center;
+}
+.duet-steps button:disabled {
+  opacity: 0.28;
+}
+.duet-steps a:hover,
+.duet-link:hover,
+.duet-steps button:enabled:hover {
+  color: #4b809d;
 }
 .duet-steps svg {
   stroke-width: 1.35;
 }
 .duet-steps button svg {
-  width: 20px;
-}
-.duet-steps span {
-  font: 500 16px var(--roman);
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: 0.06em;
+  width: 21px;
 }
 .duet-steps i {
-  color: #98958c;
-  margin: 0 6px;
-  font-size: 13px;
+  display: block;
+  width: clamp(28px, 3vw, 70px);
+  height: 1px;
+  background: #302d2730;
 }
-.duet-steps button:disabled {
-  opacity: 0.3;
-}
-.duet-steps button:enabled:hover,
-.duet-steps a:hover {
-  color: #9f7544;
+.duet-steps b {
+  display: block;
+  height: 100%;
+  background: #af8048;
+  transform-origin: left;
+  transition: transform 0.8s ease;
 }
 @media (max-width: 850px) {
   .duets {
     --stage-top: 72px;
   }
 }
-@media (max-aspect-ratio: 1/1), (max-width: 680px) {
+@media (max-aspect-ratio: 1/1), (max-width: 800px) {
   .duets {
-    --stage-height: max(490px, 100svh - var(--stage-top));
+    --stage-height: max(570px, 100svh - var(--stage-top));
   }
-  .duet {
-    grid-template-columns: auto;
-    grid-template-rows: 48% 52%;
+  .duet-layout {
+    --lead-w: min(88vw, calc(36svh * var(--lead-ratio)));
+    --side-w: min(88vw, 76svh);
+    --print-w: min(43vw, calc(22svh * var(--print-ratio)));
+    grid-template-areas: 'title' 'teacher' 'child' 'timeline';
+    grid-template-columns: var(--side-w);
+    gap: clamp(15px, 3.6svh, 40px);
   }
-  .duet-notes {
-    display: grid;
-    grid-template-columns: 46% 48%;
-    gap: 0 6%;
-    align-content: center;
-    padding: 0 6% 8svh;
-  }
-  .duet-heading,
-  .duet-quote {
-    grid-column: 2;
-    justify-self: center;
-    max-width: 100%;
+  .duet-legend em,
+  .duet-quote em {
+    font-size: clamp(16px, 4.8vw, 26px);
   }
   .duet-heading {
-    align-self: end;
-  }
-  .duet-print {
-    grid-area: 1 / 1 / 3 / 2;
-    width: 100%;
-  }
-  .duet-quote {
-    margin-top: 2svh;
-    align-self: start;
+    display: flex;
+    align-items: center;
+    gap: 4vw;
+    flex-direction: row-reverse;
   }
   .duet-heading h2 {
-    font-size: clamp(15px, 3vw, 22px);
-    letter-spacing: 0.05em;
-    margin-top: 0.45em;
-  }
-  .duet-quote p {
-    font-size: clamp(13px, 2.7vw, 17px);
-    letter-spacing: 0.03em;
-    -webkit-line-clamp: 3;
-  }
-  .duet-quote small {
-    font-size: 11px;
-    margin-top: 0.7em;
-  }
-  .duet-legend {
-    left: 6%;
-    gap: 6px;
-  }
-  .duet-legend > span {
-    font-size: 11px;
-  }
-  .duet-legend strong {
-    font-size: 24px;
-  }
-  .duet-steps {
-    left: 6%;
-    right: 4%;
-    bottom: 3%;
-  }
-  .duet-steps a {
-    font-size: 12px;
-  }
-  .duet-steps button {
-    width: 35px;
-  }
-}
-@media (max-height: 655px) and (min-aspect-ratio: 1/1) {
-  .duet-notes {
-    padding-bottom: 64px;
+    margin: 0;
+    font-size: clamp(17px, 3.1vw, 27px);
+    letter-spacing: 0.1em;
   }
   .duet-heading em {
-    display: none;
+    font-size: clamp(24px, 4.5vw, 36px);
+  }
+  .duet-legend {
+    margin-top: 4px;
+  }
+  .duet-child {
+    grid-template-columns: 54% 44%;
+    gap: 2%;
+  }
+  .duet-credit {
+    display: block;
+    margin: 0;
+    text-align: center;
+  }
+  .duet-quote {
+    text-align: center;
+  }
+  .duet-credit .duet-link {
+    margin-bottom: 3px;
+  }
+  .duet-link {
+    font-size: clamp(16px, 2.5vw, 22px);
+  }
+  .duet-steps button {
+    width: 41px;
+  }
+  .duet-print {
+    margin: 0;
   }
 }
-@media (prefers-reduced-motion: reduce), (max-height: 654px) {
+@media (max-height: 654px), (prefers-reduced-motion: reduce) {
   .duets {
     height: auto;
   }
@@ -351,5 +388,26 @@
     position: relative;
     top: 0;
     --drift: 0 !important;
+    height: auto;
+    min-height: var(--stage-height);
+    padding: 32px 0;
+  }
+}
+@media (max-height: 654px) and (min-width: 801px) {
+  .duet-layout {
+    --side-w: max(295px, 31vw);
+    --lead-w: min(52vw, calc(70svh * var(--lead-ratio)));
+    column-gap: 4vw;
+  }
+}
+@media (max-height: 730px) {
+  .duet-layout {
+    row-gap: 15px;
+  }
+  .duets {
+    margin-block-start: -3svh;
+  }
+  .duets + .ribbon {
+    margin-block-start: -3svh;
   }
 }
