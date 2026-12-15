@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import type { Pair } from './homeSequence'
+import { useApproach } from './useApproach'
 import './diptychs.css'
 
 // A default upload label is already printed as the date below the pair.
@@ -31,6 +32,7 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
   const collection = pairs.flatMap((pair) => [pair.teacher, pair.kids])
   const root = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const near = useApproach(root, pairs.length > 0, 0.78)
   const [index, setIndex] = useState<number>(history.state?.duet ?? 0)
   const length = pairs.length
   const current = Math.min(index, length - 1)
@@ -107,7 +109,13 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
       <div className="duet" ref={stage}>
         <div className="duet-light" aria-hidden="true">
           {pairs.map(({ teacher }, i) => (
-            <img key={teacher.id} alt="" src={teacher.thumb} loading="lazy" className={pose(i)} />
+            <img
+              key={teacher.id}
+              alt=""
+              src={near ? teacher.thumb : undefined}
+              loading="lazy"
+              className={pose(i)}
+            />
           ))}
         </div>
         <div
@@ -135,7 +143,7 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
                   draggable="false"
                   loading="lazy"
                   decoding="async"
-                  {...preview(teacher, '(max-width: 780px) 90vw, 55vw')}
+                  {...(near && preview(teacher, '(max-width: 780px) 90vw, 55vw'))}
                   className={pose(i)}
                   alt={i === current ? teacher.title : ''}
                 />
@@ -156,7 +164,7 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
                       loading="lazy"
                       decoding="async"
                       draggable="false"
-                      {...preview(kids, '(max-width: 780px) 46vw, 29vw')}
+                      {...(near && preview(kids, '(max-width: 780px) 46vw, 29vw'))}
                       alt={i === current ? kids.title : ''}
                     />
                   </span>

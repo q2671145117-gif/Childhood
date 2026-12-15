@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   LayoutGrid,
+  Moon,
+  Sun,
   GalleryHorizontal,
   PanelsTopLeft,
   Scan,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import './gallery.css'
+import { GalleryPrint, ReflectedLight } from './GalleryPrint'
 import PhotoWall from './PhotoWall'
 import Spreads from './Spreads'
 
@@ -21,21 +24,44 @@ function Reel({ photos, open }: GalleryProps) {
   const size = photos.length
   const [position, setPos] = useState<number>(history.state?.position || 0)
   const [shift, drag] = useState(0)
-  const dragStart = useRef<number | null>(null)
+  const [motion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
+  const [seeking, seek] = useState<number | null>(null)
+  const dragStart = useRef<{ x: number; y: number; id: number } | null>(null)
+  const rail = useRef<HTMLDivElement>(null)
   const moved = useRef(false)
-  const wheel = useRef(0)
+  const wheel = useRef(-Infinity)
 
   const wrap = (n: number) => ((n % size) + size) % size
   const index = wrap(position)
   const current = photos[index]
+  const dated = current.title.startsWith(current.date)
+  const link = '#/dates/' + current.date
   function go(d: number) {
-    if (size <= 1) return
+    if (size <= 1 || !d) return
+    if (document.activeElement?.classList.contains('exposure')) {
+      requestAnimationFrame(() =>
+        rail.current
+          ?.querySelector<HTMLButtonElement>('.exposure[tabindex="0"]')
+          ?.focus({ preventScroll: true }),
+      )
+    }
     remember({ position: position + d })
     setPos(position + d)
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector('dialog[open],.expanded') || e.target instanceof HTMLInputElement) return
+      if (
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        document.querySelector('dialog[open],.expanded') ||
+        e.target instanceof HTMLInputElement
+      )
+        return
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        go((e.key === 'Home' ? 0 : size - 1) - index)
+      }
       if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
         e.preventDefault()
         go(['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1)
@@ -56,22 +82,33 @@ function Reel({ photos, open }: GalleryProps) {
         go(Math.sign(distance))
       }}
     >
+      <ReflectedLight photo={current} />
       <div
-        className={'rail ' + (current.width < current.height ? 'portrait ' : '') + (shift ? 'dragging' : '')}
+        ref={rail}
+        className={'rail' + (shift ? ' dragging' : '')}
+        style={{ '--lead': current.width / current.height } as CSSProperties}
         onPointerDown={(e) => {
-          if (e.button !== 0) return
-          dragStart.current = e.clientX
+          if (!e.isPrimary || e.button !== 0) return
+          dragStart.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
           moved.current = false
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
-          if (dragStart.current === null) return
-          const dx = e.clientX - dragStart.current
-          if (Math.abs(dx) > 5) moved.current = true
-          drag(Math.min(0.85, Math.max(-0.85, dx / (innerWidth * 0.64))))
+          const start = dragStart.current
+          if (!start || start.id !== e.pointerId) return
+          const dx = e.clientX - start.x
+          if (Math.hypot(dx, e.clientY - start.y) > 5) moved.current = true
+          if (size > 1 && moved.current && !motion.matches)
+            drag(Math.min(0.85, Math.max(-0.85, dx / (innerWidth * 0.72))))
         }}
-        onPointerUp={() => {
-          if (Math.abs(shift) > 0.08) go(-Math.sign(shift))
+        onPointerUp={(e) => {
+          const start = dragStart.current
+          if (!start || start.id !== e.pointerId) return
+          const dx = e.clientX - start.x
+          if (Math.abs(dx) > Math.max(Math.min(innerWidth * 0.08, 55), Math.abs(e.clientY - start.y))) {
+            moved.current = true
+            go(-Math.sign(dx))
+          }
           dragStart.current = null
           drag(0)
         }}
@@ -85,16 +122,16 @@ function Reel({ photos, open }: GalleryProps) {
           const dx = offset + shift
           const degrees = -Math.min(1, Math.max(-1, dx)) * 28
           const style = {
+            '--ratio': p.width / p.height,
+            '--dx': dx,
             transform:
-              'translate(-50%,-50%) translate3d(' +
-              dx * 122 +
-              '%,0,' +
+              'translate(-50%,-50%) translate3d(calc(var(--dx) * var(--step)),0,' +
               -Math.abs(dx) * 24 +
               'vw) rotateY(' +
               degrees +
               'deg)',
-            opacity: Math.max(0.08, 1 - Math.abs(dx) * 0.48),
-          }
+            opacity: Math.max(0, 1 - Math.abs(dx) * 0.55),
+          } as CSSProperties
           return (
             <button
               key={position + offset}
@@ -108,16 +145,7 @@ function Reel({ photos, open }: GalleryProps) {
                 offset ? go(offset) : open(photos, index)
               }}
             >
-              <img
-                draggable="false"
-                src={Math.abs(offset) > 1 ? p.thumb : p.src}
-                alt={p.title}
-                style={{
-                  objectFit: !offset && p.width < p.height ? 'contain' : 'cover',
-                  objectPosition:
-                    !p.cloud && p.id === 'h2' ? '78% 50%' : !p.cloud && p.id === 'h1' ? '65% 50%' : '50% 50%',
-                }}
-              />
+              <GalleryPrint photo={p} sharp={!offset} sizes="(orientation: portrait) 84vw, 69vw" />
               {!offset && <Scan size={24} strokeWidth={1.2} />}
             </button>
           )
@@ -127,23 +155,42 @@ function Reel({ photos, open }: GalleryProps) {
         <button aria-label="上一张作品" disabled={size < 2} onClick={() => go(-1)}>
           <ArrowLeft strokeWidth={1.2} />
         </button>
-        <div key={position}>
-          <h2>{current.title}</h2>
-          <a href={'#/dates/' + current.date}>{current.date.replaceAll('-', ' . ')}</a>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 key={current.id}>{dated ? <a href={link}>{current.title}</a> : current.title}</h2>
+          {current.caption && current.caption !== current.title && (
+            <p key={current.caption}>{current.caption}</p>
+          )}
+          {!dated && <a href={link}>{current.date.replaceAll('-', ' . ')}</a>}
         </div>
         <button aria-label="下一张作品" disabled={size < 2} onClick={() => go(1)}>
           <ArrowRight strokeWidth={1.2} />
         </button>
       </div>
       <div className="ticks">
-        <span>{pad(index + 1)}</span>
+        <span>{pad((seeking ?? index) + 1)}</span>
         <input
           aria-label="跳至第几张"
+          aria-valuetext={(seeking ?? index) + 1 + ' / ' + size + '，' + photos[seeking ?? index]?.title}
           type="range"
           min="1"
           max={size}
-          value={index + 1}
-          onChange={(e) => go(+e.target.value - 1 - index)}
+          value={(seeking ?? index) + 1}
+          disabled={size < 2}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            seek(index)
+          }}
+          onChange={(e) => {
+            const target = +e.target.value - 1
+            if (seeking === null) go(target - index)
+            else seek(target)
+          }}
+          onPointerUp={(e) => {
+            // Only fetch the selected photo after the ruler is released.
+            seek(null)
+            go(+e.currentTarget.value - 1 - index)
+          }}
+          onPointerCancel={() => seek(null)}
         />
         <span>{pad(size)}</span>
       </div>
@@ -192,7 +239,21 @@ function photographers(photos: Photo[]) {
 export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }) {
   const [grid, setGrid] = useState(!!history.state?.grid)
   const [spread, setSpread] = useState(!kids && !!history.state?.spreadMode)
+  const [dimmed, dim] = useState(!kids && !!history.state?.dimmed)
+  function setLight(value: boolean) {
+    remember({ dimmed: value })
+    dim(value)
+  }
+  useEffect(() => {
+    if (!dimmed) return
+    function exit(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setLight(false)
+    }
+    window.addEventListener('keydown', exit)
+    return () => window.removeEventListener('keydown', exit)
+  }, [dimmed])
   function setView(mode: 'reel' | 'spread' | 'grid') {
+    if (mode === 'grid' && dimmed) setLight(false)
     setGrid(mode === 'grid')
     setSpread(mode === 'spread')
     remember({ grid: mode === 'grid', spreadMode: mode === 'spread' })
@@ -203,7 +264,11 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
   const active = names.has(author) ? author : ''
   const list = active ? photos.filter((p) => authorKey(p) === active) : photos
   return (
-    <section className={'gallery ' + (kids ? 'children' : 'mine') + (grid ? ' is-grid' : '')}>
+    <section
+      className={
+        'gallery ' + (kids ? 'children' : 'mine') + (grid ? ' is-grid' : '') + (dimmed ? ' dimmed' : '')
+      }
+    >
       <div className="gallery-head">
         <h1>
           {kids ? '小小摄影师' : '我的镜头'}
@@ -215,7 +280,14 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
             value={active}
             onChange={(e) => {
               const value = e.target.value
-              remember({ author: value, wallX: 0, wallY: 0, wallZoom: 1, gridCount: 48 })
+              remember({
+                author: value,
+                wallX: 0,
+                wallY: 0,
+                wallZoom: 1,
+                wallTarget: undefined,
+                gridCount: 48,
+              })
               choose(value)
             }}
           >
@@ -246,6 +318,17 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
               <LayoutGrid />
               总览
             </button>
+            {!grid && (
+              <button
+                className="gallery-lamp"
+                aria-label={dimmed ? '开灯' : '熄灯'}
+                title={dimmed ? '开灯，显示导航（Esc）' : '熄灯，专注欣赏'}
+                onClick={() => setLight(!dimmed)}
+              >
+                {dimmed ? <Sun /> : <Moon />}
+                <span>{dimmed ? '开灯' : '熄灯'}</span>
+              </button>
+            )}
           </div>
         )}
       </div>

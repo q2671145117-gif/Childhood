@@ -1,6 +1,16 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type KeyboardEvent,
+} from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, Info, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { Photo } from './types'
+import { canPrefetch } from './network'
 import './viewer.css'
 
 type Props = { list: Photo[]; index: number; onClose: () => void; onIndex: (index: number) => void }
@@ -21,9 +31,8 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const translate = (x: number, y: number) => 'translate3d(' + x + 'px,' + y + 'px,0)'
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-
 // Use native scrolling for inertia, but mount just the visible thumbnails and a buffer.
-function Film({
+const Film = memo(function Film({
   list,
   index,
   select,
@@ -38,7 +47,8 @@ function Film({
   const [width, setWidth] = useState(0)
   const edge = Math.max((width - list.length * step) / 2, Math.min(0.12 * width, 84))
   const centerOffset = (width - step) / 2 - edge
-  const first = Math.max(0, center - 15)
+  const radius = Math.ceil(width / (2 * step)) + 3
+  const first = Math.max(0, center - radius)
   useLayoutEffect(() => {
     const measure = () => setWidth(el.current!.clientWidth)
     const observer = new ResizeObserver(measure)
@@ -53,8 +63,8 @@ function Film({
     const left = index * step - centerOffset
     const animate = Math.abs(strip.scrollLeft - left) < strip.clientWidth && !reducedMotion()
     strip.scrollTo({ left, behavior: animate ? 'smooth' : 'instant' })
-    if (!animate) setCenter(index)
-  }, [index, centerOffset])
+    if (!animate) setCenter(Math.round((strip.scrollLeft + centerOffset) / step))
+  }, [index, centerOffset, width])
   return (
     <div
       ref={el}
@@ -70,44 +80,107 @@ function Film({
       }}
     >
       <div style={{ width: list.length * step + 2 * edge }}>
-        {list.slice(first, center + 16).map((photo, offset) => {
-          const n = first + offset
-          return (
-            <button
-              type="button"
-              key={photo.id}
-              style={{ left: edge + n * step + (step - 44) / 2 }}
-              aria-label={'第 ' + (n + 1) + ' 张，' + photo.title}
-              aria-current={n === index ? 'true' : undefined}
-              tabIndex={n === index ? 0 : -1}
-              onClick={() => select(n)}
-            >
-              <img src={photo.thumb} alt="" draggable="false" />
-            </button>
-          )
-        })}
+        {width > 0 &&
+          list.slice(first, center + radius + 1).map((photo, offset) => {
+            const n = first + offset
+            return (
+              <button
+                type="button"
+                key={photo.id}
+                style={{ left: edge + n * step + (step - 44) / 2 }}
+                aria-label={'第 ' + (n + 1) + ' 张，' + photo.title}
+                aria-current={n === index ? 'true' : undefined}
+                tabIndex={n === index ? 0 : -1}
+                onClick={() => select(n)}
+              >
+                <img src={photo.thumb} alt="" draggable="false" />
+              </button>
+            )
+          })}
       </div>
     </div>
   )
-}
+})
 
-function Exposure({ photo, active }: { photo: Photo; active: boolean }) {
-  const [failed, setFailed] = useState(false)
+// Keep the existing layer in view while a sharper image loads. Only zoom can
+// request an original, and the separate, permissioned download URL stays a link.
+function Exposure({
+  photo,
+  active,
+  zoom,
+  prefetch,
+  onReady,
+}: {
+  photo: Photo
+  active: boolean
+  zoom: Transform
+  prefetch: boolean
+  onReady: (id: string) => void
+}) {
+  const srcSet = typeof photo.metadata?.srcSet === 'string' ? photo.metadata.srcSet : undefined
+  const full = photo.originalSrc || photo.src
+  const [display, setDisplay] = useState<'waiting' | 'ready' | 'error'>('waiting')
+  const [detail, setDetail] = useState<'waiting' | 'ready' | 'error'>('waiting')
+  const requestDetail = (zoom.k > 1 || detail === 'ready') && (full !== photo.src || !!srcSet)
+  const status = requestDetail ? detail : display
+  useEffect(() => {
+    if (active && status === 'ready') onReady(photo.id)
+  }, [active, status, photo.id, onReady])
+
   return (
     <>
-      <img src={photo.thumb} alt="" draggable="false" />
-      <img
-        src={photo.originalSrc || photo.src}
-        alt={typeof photo.metadata?.alt === 'string' && photo.metadata.alt ? photo.metadata.alt : photo.title}
-        draggable="false"
-        fetchPriority={active ? 'high' : 'low'}
-        onLoad={(e) => {
-          e.currentTarget.classList.add('pv-loaded')
-          setFailed(false)
-        }}
-        onError={() => setFailed(true)}
-      />
-      {failed && <span role="status">原图加载失败</span>}
+      <div style={{ transform: translate(zoom.x, zoom.y) + ' scale(' + zoom.k + ')' }}>
+        <img
+          src={photo.thumb}
+          alt={
+            typeof photo.metadata?.alt === 'string' && photo.metadata.alt ? photo.metadata.alt : photo.title
+          }
+          draggable="false"
+        />
+        {display !== 'error' && (active || prefetch || display === 'ready') && (
+          <img
+            alt=""
+            draggable="false"
+            fetchPriority={active ? 'high' : 'low'}
+            decoding="async"
+            sizes={srcSet ? 'min(100vw, ' + (100 * photo.width) / photo.height + 'vh)' : undefined}
+            srcSet={srcSet}
+            src={photo.src}
+            className={display === 'ready' ? 'pv-loaded' : undefined}
+            onLoad={() => setDisplay('ready')}
+            onError={() => setDisplay('error')}
+          />
+        )}
+        {requestDetail && detail !== 'error' && (
+          <img
+            alt=""
+            draggable="false"
+            src={full}
+            decoding="async"
+            className={detail === 'ready' ? 'pv-loaded' : undefined}
+            onLoad={() => setDetail('ready')}
+            onError={() => setDetail('error')}
+          />
+        )}
+      </div>
+      {active && status === 'waiting' && (
+        <span className="pv-loading" role="status">
+          正在加载清晰画面
+        </span>
+      )}
+      {active && status === 'error' && (
+        <button
+          type="button"
+          className="pv-retry"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            if (display === 'error') setDisplay('waiting')
+            if (detail === 'error') setDetail('waiting')
+          }}
+        >
+          <RotateCcw /> 加载失败，重试
+        </button>
+      )}
     </>
   )
 }
@@ -122,6 +195,9 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   const idle = useRef(0)
   const tap = useRef<{ time: number; at: Point; timer: number } | null>(null)
   const view = useRef<Transform>(original)
+  const paint = useRef(0)
+  const bounds = useRef({ width: 0, height: 0 })
+  const [ready, setReady] = useState('')
   const [zoom, setZoom] = useState(original)
   const [dragging, setDragging] = useState(false)
   const [awake, setAwake] = useState(true)
@@ -132,12 +208,13 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   const many = list.length > 1
   const wrap = (n: number) => (n + list.length) % list.length
   const show = awake || details
+  const prefetch = ready === photo.id && canPrefetch()
 
-  function wake() {
+  const wake = useCallback(() => {
     setAwake(true)
     window.clearTimeout(idle.current)
     idle.current = window.setTimeout(() => setAwake(false), 3300)
-  }
+  }, [])
   function clearTap() {
     window.clearTimeout(tap.current?.timer)
     tap.current = null
@@ -145,20 +222,26 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
 
   // Pan limits follow the actual contained photo, excluding its letterbox space.
   function magnify(scale: number, start: Point = original, end = start, base = view.current) {
-    const frame = track.current!
-    const w = frame.clientWidth,
-      h = frame.clientHeight
+    const { width: w, height: h } = bounds.current
     const contain = Math.min(w / photo.width, h / photo.height)
     const k = Math.max(1, Math.min(8, scale))
     const axis = (a: 'x' | 'y', span: number, size: number) =>
       limit(end[a] - ((start[a] - base[a]) * k) / base.k, Math.max(0, (size * contain * k - span) / 2))
     const next = k === 1 ? original : { k, x: axis('x', w, photo.width), y: axis('y', h, photo.height) }
     view.current = next
-    setZoom(next)
+    // A pinch produces two pointer streams. Render only the newest sample per frame.
+    if (!paint.current)
+      paint.current = requestAnimationFrame(() => {
+        paint.current = 0
+        setZoom(view.current)
+      })
   }
   function move(x: number, y: number) {
     spring.current?.cancel()
     track.current!.style.transform = translate(x, y)
+    if (y && !reducedMotion())
+      dialog.current!.style.setProperty('--pv-lift', String(Math.min(1, Math.abs(y) / 110)))
+    else dialog.current!.style.removeProperty('--pv-lift')
   }
   function settle({ x, y }: Point) {
     move(0, 0)
@@ -168,16 +251,20 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
       { duration: 430, easing: 'cubic-bezier(.2,.74,.16,1)' },
     )
   }
-  function select(n: number, dir = Math.sign(n - index), drag = 0) {
-    if (n === index) {
-      settle({ x: drag, y: 0 })
-      return
-    }
-    const stride = track.current!.clientWidth + gap
-    const adjacent = n === wrap(index + dir)
-    pending.current = { x: adjacent ? dir * stride + drag : 0, y: 0 }
-    onIndex(n)
-  }
+  const select = useCallback(
+    (n: number, dir = Math.sign(n - index), drag = 0) => {
+      if (n === index) {
+        settle({ x: drag, y: 0 })
+        return
+      }
+      const stride = track.current!.clientWidth + gap
+      const adjacent = n === wrap(index + dir)
+      pending.current = { x: adjacent ? dir * stride + drag : 0, y: 0 }
+      setZoom(original)
+      onIndex(n)
+    },
+    [index, list.length, onIndex],
+  )
   function step(direction: number, drag = 0) {
     select(wrap(index + direction), direction, drag)
   }
@@ -189,15 +276,9 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
     page.style.overflow = 'hidden'
     modal.showModal()
     modal.focus({ preventScroll: true })
-    function resize() {
-      view.current = original
-      setZoom(original)
-    }
-    window.addEventListener('resize', resize)
     return () => {
       clearTap()
       window.clearTimeout(idle.current)
-      window.removeEventListener('resize', resize)
       page.style.overflow = overflow
       modal.close()
     }
@@ -214,28 +295,56 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
     settle(pending.current ?? original)
     pending.current = null
     const stage = track.current!.parentElement!
+    // Rotation and browser chrome both resize the stage. Keep the same point
+    // of the photo centered, subject to the new letterbox limits.
+    const fit = (width: number, height: number) => Math.min(width / photo.width, height / photo.height)
+    bounds.current = { width: stage.clientWidth, height: stage.clientHeight }
+    const observer = new ResizeObserver(() => {
+      const { width, height } = bounds.current
+      const w = stage.clientWidth,
+        h = stage.clientHeight
+      if (!w || !h || (width === w && height === h)) return
+      clearTap()
+      fingers.current.clear()
+      gesture.current = null
+      setDragging(false)
+      move(0, 0)
+      bounds.current = { width: w, height: h }
+      const { k, x, y } = view.current
+      if (k > 1 && width && height) {
+        const ratio = fit(w, h) / fit(width, height)
+        magnify(k, original, original, { k, x: x * ratio, y: y * ratio })
+      }
+    })
+    observer.observe(stage)
     const wheel = (e: WheelEvent) => {
       if (!e.deltaY) return
       e.preventDefault()
       magnify(view.current.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0025)), point(e))
     }
     stage.addEventListener('wheel', wheel, { passive: false })
-    return () => stage.removeEventListener('wheel', wheel)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(paint.current)
+      paint.current = 0
+      stage.removeEventListener('wheel', wheel)
+    }
   }, [index, photo.id])
 
   function point(e: { clientX: number; clientY: number }) {
-    const rect = dialog.current!.getBoundingClientRect()
-    return { x: e.clientX - rect.left - rect.width / 2, y: e.clientY - rect.top - rect.height / 2 }
+    return { x: e.clientX - bounds.current.width / 2, y: e.clientY - bounds.current.height / 2 }
   }
   function down(e: PointerEvent) {
     const pointers = fingers.current
     if (e.button !== 0 || pointers.size >= 2) return
+    window.clearTimeout(tap.current?.timer)
     e.currentTarget.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, point(e))
     const [a, b] = pointers.values()
     if (b) {
       move(0, 0)
       clearTap()
+      setDragging(true)
     }
     gesture.current = {
       kind: b ? 'pinch' : 'tap',
@@ -257,8 +366,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
       if (Math.hypot(x, y) < 7) return
       g.kind = g.initial.k > 1 ? 'pan' : Math.abs(x) > Math.abs(y) ? 'horizontal' : 'vertical'
       clearTap()
+      setDragging(true)
     }
-    setDragging(true)
     if (g.kind === 'pinch')
       magnify((g.initial.k * distance(a, b)) / g.distance, g.start, between(a, b), g.initial)
     if (g.kind === 'pan') magnify(g.initial.k, g.start, a, g.initial)
@@ -267,7 +376,9 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   }
   function release(e: PointerEvent) {
     const g = gesture.current
-    if (!g || !fingers.current.delete(e.pointerId)) return
+    const last = fingers.current.get(e.pointerId)
+    if (!g || !last) return
+    fingers.current.delete(e.pointerId)
     const [other] = fingers.current.values()
     if (other) {
       gesture.current = { ...g, kind: 'pan', start: other, initial: view.current }
@@ -275,8 +386,9 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
     }
     gesture.current = null
     setDragging(false)
-    const x = point(e).x - g.start.x,
-      y = point(e).y - g.start.y
+    const end = e.type === 'pointerup' ? point(e) : last
+    const x = end.x - g.start.x,
+      y = end.y - g.start.y
     const elapsed = e.timeStamp - g.time
     const released = e.type === 'pointerup'
     if (g.kind === 'horizontal') {
@@ -324,10 +436,10 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
         break
       case '+':
       case '=':
-        magnify(zoom.k * 1.6)
+        magnify(view.current.k * 1.6)
         break
       case '-':
-        magnify(zoom.k / 1.6)
+        magnify(view.current.k / 1.6)
         break
       case '0':
         magnify(1)
@@ -371,6 +483,7 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
         onPointerMove={drag}
         onPointerUp={release}
         onPointerCancel={release}
+        onLostPointerCapture={release}
       >
         <div className="pv-track" ref={track}>
           {(many ? [-1, 0, 1] : [0]).map((slot) => {
@@ -382,19 +495,19 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
                 key={list.length === 2 ? item.id + '/' + slot : item.id}
                 style={{ left: 'calc(' + slot * 100 + '% + ' + slot * gap + 'px)' }}
               >
-                <div
-                  style={{
-                    transform: !slot ? translate(zoom.x, zoom.y) + ' scale(' + zoom.k + ')' : undefined,
-                  }}
-                >
-                  <Exposure photo={item} active={!slot} />
-                </div>
+                <Exposure
+                  photo={item}
+                  active={!slot}
+                  zoom={!slot ? zoom : original}
+                  prefetch={prefetch}
+                  onReady={setReady}
+                />
               </div>
             )
           })}
         </div>
       </div>
-      <div className="pv-controls">
+      <div className="pv-controls" onClick={wake}>
         <div className="pv-bar">
           <div className="pv-heading" aria-live="polite" aria-atomic="true">
             <span>
@@ -406,8 +519,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
             </div>
           </div>
           {zoom.k > 1 && (
-            <button aria-label="恢复原幅" onClick={() => magnify(1)}>
-              <RotateCcw />
+            <button aria-label="恢复原幅" title="恢复原幅" onClick={() => magnify(1)} className="pv-reset">
+              {Number(zoom.k.toFixed(1))}×
             </button>
           )}
           <button aria-label="缩小" disabled={zoom.k === 1} onClick={() => magnify(zoom.k / 1.6)}>
@@ -443,7 +556,7 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
         )}
       </div>
       {details && (
-        <aside className="pv-info">
+        <aside className="pv-info" key={photo.id} aria-label="作品详情">
           <p>
             {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
             {byline && '　/　' + byline}

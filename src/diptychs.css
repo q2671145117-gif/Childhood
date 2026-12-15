@@ -410,3 +410,76 @@
     margin-block-start: -3svh;
   }
 }
+
+/* Short phone screens have more room to compare two photographs side by side.
+   Keep each print, its credit and the date in view together. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 550px) {
+  .duets {
+    --stage-top: var(--compact-header);
+    --stage-height: calc(100svh - var(--stage-top));
+  }
+  .duet {
+    scroll-margin-top: var(--stage-top);
+    padding-block: 3svh;
+  }
+  .duet-layout {
+    --side-w: clamp(246px, 37vw, 338px);
+    --lead-w: min(96vw - var(--side-w) - 5vw, 53vw, (88svh - 100px) * var(--lead-ratio));
+    --print-w: min(27vw, 33svh * var(--print-ratio));
+    grid-template-areas: 'teacher title' 'teacher child' 'teacher timeline';
+    grid-template-columns: auto var(--side-w);
+    gap: 2svh 5vw;
+  }
+  .duet-heading {
+    display: flex;
+    align-items: center;
+    flex-direction: row-reverse;
+    gap: 2vw;
+  }
+  .duet-heading h2 {
+    font-size: clamp(15px, 2.1vw, 19px);
+    margin: 0;
+    letter-spacing: 0.07em;
+  }
+  .duet-heading em {
+    font-size: clamp(21px, 3vw, 27px);
+  }
+  .duet-child {
+    grid-template-columns: 1fr;
+    gap: 1.7svh;
+  }
+  .duet-credit,
+  .duet-legend {
+    margin: 0;
+    display: flex;
+    gap: 6px;
+  }
+  .duet-link {
+    font-size: clamp(14px, 1.85vw, 17px);
+  }
+  .duet-legend em,
+  .duet-quote em {
+    font-size: 17px;
+  }
+  .duet-quote,
+  .duet-legend strong {
+    font-size: 12px;
+  }
+  .duet-quote {
+    text-align: right;
+  }
+  .duet-quote p {
+    -webkit-line-clamp: 1;
+  }
+  .duet-steps a,
+  .duet-steps span {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .duet-steps button {
+    width: 36px;
+  }
+  .duet-steps i {
+    width: 18px;
+  }
+}

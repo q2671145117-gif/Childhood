@@ -6,6 +6,8 @@ import { Title } from './Marks'
 import { HomeLinks } from './HomeLinks'
 import { Diptychs } from './Diptychs'
 import { sequence } from './homeSequence'
+import { meterCover } from './coverLight'
+import { canPrefetch } from './network'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
@@ -30,7 +32,9 @@ function Hero({ photos, open }: GalleryProps) {
   const [failed, setFailed] = useState(false)
   const [preview, setPreview] = useState(false)
   const target = useRef<HTMLImageElement>(null)
-  const gesture = useRef([0, 0])
+  const hero = useRef<HTMLElement>(null)
+  const [opaque, setOpaque] = useState<Set<string>>(() => new Set())
+  const gesture = useRef<number[] | null>(null)
   const photo = photos[current]
   const visible = ready || preview
   const pending = !ready || request.index !== current
@@ -42,7 +46,11 @@ function Hero({ photos, open }: GalleryProps) {
     if (!pending || !img) return
     let active = true
     const fail = () => {
-      if (active) setFailed(true)
+      if (!active || !img) return
+      if (img.crossOrigin === 'anonymous') {
+        // If a media host disallows canvas access, retry as a regular image.
+        setOpaque((prev) => new Set(prev).add(photos[request.index].id))
+      } else setFailed(true)
     }
     async function develop() {
       if (!img) return
@@ -72,7 +80,27 @@ function Hero({ photos, open }: GalleryProps) {
       img.removeEventListener('load', develop)
       img.removeEventListener('error', fail)
     }
-  }, [request, pending, current, ready, retries])
+  }, [request, pending, current, ready, retries, opaque])
+
+  useLayoutEffect(() => {
+    const el = hero.current
+    const img = el?.querySelector<HTMLImageElement>('.live img')
+    if (!el || !img || !ready) return
+    const meter = () => meterCover(el, img)
+    // Only re-meter after a resize, a change in art direction, or a new cover.
+    const resize = new ResizeObserver(meter)
+    resize.observe(el)
+    img.addEventListener('load', meter)
+    el.addEventListener('transitionend', onPosition)
+    function onPosition(event: TransitionEvent) {
+      if (event.propertyName === 'left' && (event.target as Element).matches('.mast')) meter()
+    }
+    return () => {
+      resize.disconnect()
+      img.removeEventListener('load', meter)
+      el.removeEventListener('transitionend', onPosition)
+    }
+  }, [ready, current, photo?.src])
 
   function move(d: number) {
     if (photos.length < 2) return
@@ -84,6 +112,7 @@ function Hero({ photos, open }: GalleryProps) {
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
       if (scrollY > innerHeight / 2 || document.querySelector('dialog[open],.expanded')) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') move(e.key === 'ArrowRight' ? 1 : -1)
     }
@@ -91,18 +120,23 @@ function Hero({ photos, open }: GalleryProps) {
     return () => window.removeEventListener('keydown', onKey)
   })
   if (!photo) return <div className="empty">还没有照片</div>
+  const numbered = photo.title.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[·•]\s*(\d+))?$/)
+  const dateOnly = numbered?.[1] === photo.date
   return (
     <section
+      ref={hero}
       className="hero"
       data-phase={ready ? 'ready' : preview ? 'preview' : 'waiting'}
       aria-busy={pending && !failed}
       aria-label="封面影展"
       onTouchStart={(e) => {
-        gesture.current = [e.touches[0].clientX, e.touches[0].clientY]
+        gesture.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null
       }}
       onTouchEnd={(e) => {
+        if (!gesture.current) return
         const dx = e.changedTouches[0].clientX - gesture.current[0],
           dy = e.changedTouches[0].clientY - gesture.current[1]
+        gesture.current = null
         if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1)
       }}
     >
@@ -122,6 +156,7 @@ function Hero({ photos, open }: GalleryProps) {
           i === current ||
           i === request.index ||
           (ready &&
+            canPrefetch() &&
             (i === (current + 1) % photos.length || i === (current + photos.length - 1) % photos.length)) ? (
             <div
               className={
@@ -140,8 +175,9 @@ function Hero({ photos, open }: GalleryProps) {
                   <source media="(max-aspect-ratio:1/1)" srcSet="./photos/sky.webp" />
                 )}
                 <img
-                  key={retries[i] || 0}
+                  key={(retries[i] || 0) + '-' + opaque.has(p.id)}
                   ref={i === request.index ? target : null}
+                  crossOrigin={p.cloud && !opaque.has(p.id) ? 'anonymous' : undefined}
                   className={p.cloud ? undefined : 'photo-' + p.id}
                   src={p.src}
                   srcSet={p.cloud && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
@@ -197,9 +233,11 @@ function Hero({ photos, open }: GalleryProps) {
         onClick={() => open(photos, current)}
         aria-label={'查看原幅 ' + photo.title}
       >
-        <span key={photo.id} aria-live="polite">
-          {photo.title}
-          <small>{photo.date.replaceAll('-', ' . ')}</small>
+        <span key={photo.id} aria-live="polite" className={dateOnly ? 'frame-date' : undefined}>
+          {dateOnly
+            ? photo.date.replaceAll('-', '.') + (numbered?.[2] ? ' · ' + numbered[2] : '')
+            : photo.title}
+          {!dateOnly && <small>{photo.date.replaceAll('-', ' . ')}</small>}
         </span>
         <Scan strokeWidth={1.35} />
       </button>
@@ -318,6 +356,14 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const wrapper = useRef<HTMLDivElement>(null)
   const hasPair = pairs.length > 0
   const hasRibbon = ribbon.length >= 4
+  useLayoutEffect(() => {
+    const ambient = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries)
+        target.toggleAttribute('data-resting', !isIntersecting)
+    })
+    wrapper.current?.querySelectorAll('.sunlight, .hero').forEach((el) => ambient.observe(el))
+    return () => ambient.disconnect()
+  }, [hasRibbon])
   useLayoutEffect(() => observeHomeText(wrapper.current!), [hasPair, hasRibbon])
   useLayoutEffect(() => {
     if (!covers.length) return
@@ -389,8 +435,10 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
               >
                 <img
                   src={p.thumb}
-                  srcSet={p.src.startsWith('blob:') ? undefined : p.src + ' 2x'}
+                  srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                  sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
                   loading="lazy"
+                  fetchPriority="low"
                   alt={p.title}
                 />
               </button>
@@ -446,7 +494,15 @@ export function Future({ letter, photos }: { letter: string; photos: Photo[] }) 
   const back = photos.find((p) => p.id === 'h5') || photos[0] || (cloud && seed.find((p) => p.id === 'h5'))
   return (
     <section className={'future ' + (reading ? 'reading' : '')}>
-      {back && <img className="sunset" alt="" src={back.src} />}
+      {back && (
+        <img
+          className="sunset"
+          alt=""
+          src={back.src}
+          srcSet={typeof back.metadata?.srcSet === 'string' ? back.metadata.srcSet : undefined}
+          sizes="100vw"
+        />
+      )}
       <button
         aria-expanded={reading}
         className="envelope"

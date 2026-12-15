@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import type { GalleryProps } from './types'
+import { GalleryPrint, ReflectedLight } from './GalleryPrint'
 import './spreads.css'
 
 // Frame boundaries in percent of the available surface. Each spread is composed
@@ -278,17 +279,19 @@ export default function Spreads({ photos, open }: GalleryProps) {
               onClick={(e) => {
                 if (e.detail && dragged.current) return
                 play(false)
+                history.replaceState({ ...history.state, position: begin + i }, '')
                 open(photos, begin + i)
               }}
             >
-              <span>
-                <img
-                  draggable={false}
-                  src={photo.src.startsWith('blob:') ? photo.thumb : photo.src}
-                  alt={photo.title}
-                  style={{
-                    objectPosition: photo.id.startsWith('h') ? '74% center' : 'center',
-                  }}
+              <span
+                style={{ objectPosition: !photo.cloud && photo.id.startsWith('h') ? '74% center' : 'center' }}
+              >
+                <GalleryPrint
+                  photo={photo}
+                  sharp={!photo.src.startsWith('blob:') || batch.length === 1}
+                  sizes={
+                    '(orientation: portrait) ' + Math.ceil(b.w * 0.87) + 'vw, ' + Math.ceil(a.w * 0.87) + 'vw'
+                  }
                 />
               </span>
             </button>
@@ -300,6 +303,7 @@ export default function Spreads({ photos, open }: GalleryProps) {
   if (!photos.length) return null
   return (
     <section className="spreads" aria-label="组照" aria-roledescription="轮播">
+      <ReflectedLight photo={photos[start(page)]} />
       <div
         className="spread-stage"
         ref={stage}

@@ -324,6 +324,9 @@
   display: block;
   min-width: 0;
 }
+.ar-preview:has(.ar-meter) {
+  touch-action: pan-y pinch-zoom;
+}
 .ar-preview:nth-child(3n + 1) {
   grid-column: span 2;
 }
@@ -378,11 +381,14 @@
   transform: translateX(5px);
 }
 .ar-frame img {
-  transition: transform 1.2s cubic-bezier(0.15, 0.75, 0.2, 1);
-}
-.ar-frame .ar-skim {
   position: absolute;
   inset: 0;
+  transition: transform 1.2s cubic-bezier(0.15, 0.75, 0.2, 1);
+}
+.ar-frame img[hidden] {
+  display: none;
+}
+.ar-frame .ar-skim {
   animation: ar-wipe 0.38s cubic-bezier(0.1, 0.6, 0.15, 1);
 }
 .ar-meter {
@@ -403,6 +409,31 @@
 }
 .ar-meter .active {
   background: white;
+}
+@media (any-pointer: coarse) {
+  .ar-meter {
+    opacity: 1;
+    gap: 4px;
+    inset: auto 12px 12px;
+  }
+  .ar-meter i {
+    box-shadow: 0 1px 3px #241b1140;
+    transition: background 0.24s;
+  }
+  .ar-switch button,
+  .ar-year-select,
+  .ar-filter button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .ar-year-list button,
+  .ar-detail :is(.ar-back, .ar-jump a) {
+    min-height: 44px;
+  }
+  .ar-month {
+    gap: 6px;
+    white-space: nowrap;
+  }
 }
 .ar-jump,
 .ar-jump a {
@@ -888,5 +919,102 @@
   }
   .ar-pages p {
     font-size: 14px;
+  }
+}
+
+/* Keep the calendar in the page scroll on short screens. The date and the
+   entire first print should fit beneath the compact landscape navigation. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .ar-dates,
+  .ar-detail {
+    --headroom: calc(var(--compact-header, 54px) + 16px);
+    padding-top: var(--headroom);
+    padding-inline: max(5vw, env(safe-area-inset-left)) max(5vw, env(safe-area-inset-right));
+  }
+  .ar-dates .ar-split {
+    display: grid;
+    grid-template-columns: clamp(216px, 30vw, 300px) minmax(0, 1fr);
+    gap: 5vw;
+  }
+  .ar-dates .ar-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .ar-dates .ar-kicker,
+  .ar-days,
+  .ar-current {
+    display: none;
+  }
+  .ar-all {
+    display: inline;
+  }
+  .ar-dates h1 {
+    font-size: 25px;
+  }
+  .ar-period,
+  .ar-filter {
+    order: 1;
+  }
+  .ar-period,
+  .ar-calendar,
+  .ar-month-strip {
+    margin-top: 6px;
+  }
+  .ar-calendar {
+    border-block: 1px solid var(--ar-rule);
+  }
+  .ar-month-strip img {
+    aspect-ratio: 1.55;
+  }
+  .ar-switch {
+    height: 46px;
+  }
+  .ar-switch .ar-expand {
+    display: grid;
+    justify-content: start;
+    width: 34px;
+    margin: 0;
+  }
+  .ar-switch button:last-child {
+    margin-right: -10px;
+  }
+  .ar-month {
+    font-size: 14px;
+    gap: 4px;
+    letter-spacing: normal;
+  }
+  .ar-days.ar-expanded {
+    display: grid;
+    margin: 0;
+    border-bottom: 0;
+    gap: 2px 0;
+    padding: 4px 0;
+  }
+  .ar-days > * {
+    width: min(100%, clamp(30px, 8svh, 36px));
+  }
+  .ar-stream {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    margin: 0 auto;
+    max-width: calc((100svh - var(--headroom) - 56px - env(safe-area-inset-bottom)) * 1.6);
+  }
+  .ar-preview:nth-child(n) {
+    grid-column: span 1;
+    margin-top: 0;
+  }
+  .ar-preview:nth-child(n) .ar-frame {
+    aspect-ratio: 1.6;
+  }
+  .ar-date-info {
+    margin-top: 10px;
+    gap: 6px;
+  }
+  .ar-day-head {
+    padding: 20px 0 32px;
   }
 }

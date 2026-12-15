@@ -1,5 +1,7 @@
 dialog.pv {
   --pv-side: clamp(14px, 3.2vw, 60px);
+  --pv-left: max(var(--pv-side), env(safe-area-inset-left));
+  --pv-right: max(var(--pv-side), env(safe-area-inset-right));
   --pv-top: max(16px, env(safe-area-inset-top));
   --pv-bottom: max(12px, env(safe-area-inset-bottom));
   position: fixed;
@@ -8,9 +10,11 @@ dialog.pv {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   max-width: none;
   max-height: none;
-  background: #0e100f;
+  background: rgb(14 16 15 / calc(1 - 0.45 * var(--pv-lift, 0)));
+  transition: background-color 0.32s;
   color: #fff;
   overflow: hidden;
   border: 0;
@@ -23,8 +27,10 @@ dialog.pv {
   animation: pv-open 0.28s ease;
 }
 .pv::backdrop {
-  background: #0e100f;
-  animation: pv-open 0.25s ease;
+  background: transparent;
+}
+dialog.pv:has(.pv-stage[data-dragging='true']) {
+  transition: none;
 }
 @keyframes pv-open {
   from {
@@ -51,12 +57,15 @@ dialog.pv {
 }
 .pv-stage {
   cursor: zoom-in;
+  transform: scale(calc(1 - 0.075 * var(--pv-lift, 0)));
+  transition: transform 0.32s cubic-bezier(0.18, 0.82, 0.23, 1);
 }
 .pv-stage[data-zoomed='true'] {
   cursor: grab;
 }
 .pv-stage[data-dragging='true'] {
   cursor: grabbing;
+  transition: none;
 }
 .pv[data-show='false'] .pv-stage:not([data-dragging='true']) {
   cursor: none;
@@ -80,14 +89,32 @@ dialog.pv {
 .pv-slide img.pv-loaded {
   opacity: 1;
 }
-.pv-slide span {
+.pv-loading,
+.pv .pv-retry {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0.6em 1em;
+  bottom: calc(var(--pv-bottom) + 74px);
+  transform: translateX(-50%);
+  padding: 0 16px;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   font-size: 13px;
-  background: #141615af;
+  letter-spacing: 0.08em;
+  border-radius: 24px;
+  background: #141615c9;
+}
+.pv-loading {
+  height: 34px;
+  animation: pv-open 0.3s 0.8s backwards;
+}
+.pv .pv-retry {
+  pointer-events: auto;
+}
+.pv .pv-retry svg {
+  width: 15px;
+  height: 15px;
 }
 .pv-stage[data-dragging='false'] .pv-slide > div {
   transition: transform 0.32s cubic-bezier(0.18, 0.82, 0.23, 1);
@@ -115,8 +142,8 @@ dialog.pv {
 .pv-bar {
   position: absolute;
   top: var(--pv-top);
-  left: var(--pv-side);
-  right: var(--pv-side);
+  left: var(--pv-left);
+  right: var(--pv-right);
   display: flex;
   align-items: center;
   gap: 5px;
@@ -186,6 +213,13 @@ dialog.pv {
   opacity: 0.35;
   cursor: default;
 }
+.pv button.pv-reset {
+  font:
+    15px Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px #000b;
+}
 .pv .pv-bar button:last-child {
   margin-left: 13px;
 }
@@ -204,13 +238,13 @@ dialog.pv {
   top: calc(50% - 27px);
   height: 54px;
   width: 54px;
-  background: #1214112b;
+  background: #12141152;
 }
 .pv .pv-prev {
-  left: calc(var(--pv-side) - 5px);
+  left: calc(var(--pv-left) - 5px);
 }
 .pv .pv-next {
-  right: calc(var(--pv-side) - 5px);
+  right: calc(var(--pv-right) - 5px);
 }
 .pv :is(.pv-prev, .pv-next) svg {
   width: 30px;
@@ -229,7 +263,7 @@ dialog.pv {
   position: absolute;
   bottom: var(--pv-bottom);
   left: 50%;
-  width: min(95%, 900px);
+  width: min(95%, 900px, calc(100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))));
   transform: translateX(-50%);
   overflow-x: auto;
   scrollbar-width: none;
@@ -272,11 +306,13 @@ dialog.pv {
 }
 .pv-info {
   position: absolute;
-  right: var(--pv-side);
+  right: var(--pv-right);
   bottom: calc(var(--pv-bottom) + 80px);
-  width: min(330px, calc(100% - var(--pv-side) * 2));
+  width: min(330px, calc(100% - var(--pv-left) - var(--pv-right)));
   max-height: calc(100% - 165px - var(--pv-top) - var(--pv-bottom));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   overflow-wrap: anywhere;
   background: #141714ed;
   backdrop-filter: blur(20px);
@@ -305,7 +341,8 @@ dialog.pv {
   font: 400 22px/1.6 var(--serif);
 }
 .pv-info a {
-  padding-top: 16px;
+  min-height: 44px;
+  padding-top: 10px;
   margin-top: 20px;
   border-top: 1px solid #fff3;
   font-size: 12px;
@@ -332,11 +369,8 @@ dialog.pv {
   .pv .pv-bar {
     gap: 0;
   }
-  .pv .pv-bar button {
-    width: 38px;
-  }
   .pv .pv-bar button:last-child {
-    margin-left: 3px;
+    margin-left: 0;
   }
   .pv-heading {
     display: block;
@@ -353,9 +387,9 @@ dialog.pv {
   }
   .pv .pv-next,
   .pv .pv-prev {
-    width: 42px;
-    height: 42px;
-    top: calc(50% - 21px);
+    width: 44px;
+    height: 44px;
+    top: calc(50% - 22px);
   }
   .pv :is(.pv-next, .pv-prev) svg {
     width: 23px;
@@ -363,11 +397,50 @@ dialog.pv {
   }
   .pv-info {
     bottom: calc(var(--pv-bottom) + 66px);
-    padding: 18px;
+    padding: 22px 22px 12px;
     max-height: calc(100% - var(--pv-top) - var(--pv-bottom) - 128px);
   }
 }
+@media (max-width: 480px) {
+  .pv-info {
+    width: calc(100% - var(--pv-left) - var(--pv-right));
+  }
+  .pv-heading span {
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    font-family: Georgia, serif;
+  }
+  .pv-heading i {
+    margin: 0;
+  }
+}
+@media (max-width: 350px) {
+  .pv-heading span {
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+  .pv-heading strong {
+    letter-spacing: 0.08em;
+  }
+}
+@media (max-height: 480px) {
+  .pv-info {
+    padding: 14px 20px 8px;
+  }
+  .pv-info h2 {
+    margin: 6px 0 2px;
+    font-size: 19px;
+  }
+  .pv-info time {
+    margin-bottom: 8px;
+  }
+  .pv-info a {
+    margin-top: 12px;
+    padding-top: 4px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  dialog.pv,
   .pv[open],
   .pv::backdrop,
   .pv *,

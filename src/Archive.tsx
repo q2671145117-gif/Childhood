@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
 import type { GalleryProps, Person, Photo } from './types'
 import { growthBooks, type BookGroup } from './cloud/catalog'
 import './archive.css'
+import { GrowthReel, Sprout } from './GrowthReel'
 
 type Props = GalleryProps & { selection: string }
 type View = { filter: string; limit: number; expanded?: boolean }
@@ -112,45 +113,86 @@ function dateCover(photos: Photo[]) {
   )
 }
 
-function DatePreview({ date, photos }: { date: string; photos: Photo[] }) {
+function DatePreview({ date, photos, wide }: { date: string; photos: Photo[]; wide: boolean }) {
   const [frame, setFrame] = useState(0)
+  const [print, setPrint] = useState({ previous: 0, current: 0 })
+  const touch = useRef<{ x: number; y: number; id: number } | null>(null)
+  const dragged = useRef(false)
   const frames = useMemo(() => {
     const cover = dateCover(photos)
     return [cover, ...photos.slice(0, 8).filter((p) => p !== cover)].slice(0, 8)
   }, [photos])
   const count = frames.length
+  const sizes =
+    '(max-width: 740px) 88vw, (max-width: 920px) 58vw, (max-height: 500px) 58vw, ' + (wide ? '58vw' : '27vw')
+  const current = print.current < count ? print.current : 0
+  const requested = frame < count ? frame : 0
+  // Keep the previous print underneath the wipe. Only fetch an extra photo
+  // on demand, and never clear the displayed one while it loads.
+  const layers = [...new Set([print.previous, current, requested])].filter((i) => i < count)
+  function request(i: number) {
+    setFrame(i)
+    // Returning to the mounted image won't fire another load event.
+    if (i === print.previous && i !== current) setPrint({ previous: current, current: i })
+  }
   return (
     <a
       href={'#/dates/' + date}
       className="ar-preview"
+      onPointerDown={(e) => {
+        dragged.current = false
+        touch.current = null
+        if (e.pointerType !== 'touch' || !e.isPrimary || count === 1) return
+        touch.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerCancel={() => (touch.current = null)}
+      onPointerUp={(e) => {
+        const start = touch.current
+        if (!start || start.id !== e.pointerId) return
+        touch.current = null
+        const dx = e.clientX - start.x
+        const dy = e.clientY - start.y
+        dragged.current = Math.hypot(dx, dy) > 10
+        if (Math.abs(dx) > Math.max(22, Math.abs(dy) * 1.4))
+          request((requested + count + (dx < 0 ? 1 : -1)) % count)
+      }}
+      onClick={(e) => {
+        if (dragged.current && e.detail) e.preventDefault()
+      }}
       onPointerMove={(e) => {
         if (count === 1 || e.pointerType === 'touch') return
         const bounds = e.currentTarget.getBoundingClientRect()
         const x = (e.clientX - bounds.left) / bounds.width
-        setFrame(Math.max(0, Math.min(count - 1, Math.floor(x * count))))
+        request(Math.max(0, Math.min(count - 1, Math.floor(x * count))))
       }}
-      onPointerLeave={() => setFrame(0)}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'touch') request(0)
+      }}
     >
       <span className="ar-frame">
-        <img
-          {...preview(frames[0], '(max-width: 740px) 88vw, 58vw')}
-          data-photo={frames[0].id}
-          alt=""
-          loading="lazy"
-        />
-        {frame > 0 && frames[frame] && (
+        {layers.map((i) => (
           <img
-            key={frames[frame].id}
-            data-photo={frames[frame].id}
-            className="ar-skim"
-            {...preview(frames[frame], '(max-width: 740px) 88vw, 58vw')}
+            key={frames[i].id}
+            data-photo={frames[i].id}
+            className={i === current && i !== print.previous ? 'ar-skim' : undefined}
+            hidden={i !== current && i !== print.previous}
+            {...preview(frames[i], sizes)}
+            onLoad={() => {
+              if (i === requested && i !== current) setPrint({ previous: current, current: i })
+            }}
+            onError={() => {
+              if (i === requested) setFrame(current)
+            }}
+            loading={i === current ? 'lazy' : 'eager'}
+            decoding="async"
             alt=""
           />
-        )}
+        ))}
         {count > 1 && (
           <span className="ar-meter" aria-hidden>
             {frames.map((p, i) => (
-              <i key={p.id} className={frame === i ? 'active' : ''} />
+              <i key={p.id} className={requested === i ? 'active' : ''} />
             ))}
           </span>
         )}
@@ -389,8 +431,8 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
         </aside>
         <div>
           <div className="ar-stream" key={active}>
-            {visible.slice(0, limit).map((day) => (
-              <DatePreview key={day} date={day} photos={groups.get(day)!} />
+            {visible.slice(0, limit).map((day, i) => (
+              <DatePreview key={day} date={day} photos={groups.get(day)!} wide={i % 3 === 0} />
             ))}
           </div>
           {visible.length > limit && <More load={more} />}
@@ -519,13 +561,15 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
   const books = [...groups.values()].filter(({ person }) =>
     person.name.toLowerCase().includes(filter.trim().toLowerCase()),
   )
-  if (!groups.size) return <Empty />
   return (
     <section className="ar ar-shelf">
       <div className="ar-bar">
         <div>
           <p className="ar-kicker">Growing up</p>
-          <h1>成长小册</h1>
+          <h1>
+            成长小册
+            <Sprout />
+          </h1>
         </div>
         <label className="ar-search">
           <Search size={18} />
@@ -565,8 +609,21 @@ function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
       <div className="ar-split">
         <aside className="ar-side">
           <Back />
-          <h1>{person.name}</h1>
-          <p className="ar-total">{summary(person, photos)}</p>
+          <div className="ar-journal-heading">
+            <div>
+              <h1>{person.name}</h1>
+              <p className="ar-total">{summary(person, photos)}</p>
+            </div>
+            <GrowthReel
+              key={active}
+              name={person.name}
+              pages={pages}
+              photos={moments}
+              open={open}
+              wish={!active ? person.wish : undefined}
+              letter={!active ? person.letter : undefined}
+            />
+          </div>
           {years.length > 1 && (
             <div className="ar-chapters" aria-label="成长年份">
               {['', ...years].map((year) => (
@@ -628,9 +685,60 @@ function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
   )
 }
 
+// A public album is not evidence of anyone's identity. Until a personal
+// book is published, offer a clearly labelled projection of date covers.
+// Never guess a subject, create a profile or persist this selection.
+function SharedJournal({ photos, open }: GalleryProps) {
+  const days = groupByDay(photos.filter((p) => p.cloud && p.published && !p.deleted && !p.homeOnly))
+  const prints = Array.from(days.values(), dateCover).sort((a, b) => a.date.localeCompare(b.date))
+  if (!prints.length) return <Empty />
+  const cover = prints[0]
+  return (
+    <section className="ar ar-shelf ar-collection">
+      <div className="ar-collection-title">
+        <p className="ar-kicker">Growing up</p>
+        <h1>
+          成长小册
+          <Sprout />
+        </h1>
+      </div>
+      <div
+        className="ar-prints"
+        aria-hidden="true"
+        style={{ '--ratio': cover.width / cover.height } as CSSProperties}
+      >
+        {prints
+          .slice(0, 3)
+          .reverse()
+          .map((photo) => (
+            <img
+              key={photo.id}
+              alt=""
+              draggable={false}
+              {...(photo === cover
+                ? preview(photo, '(orientation: portrait) 76vw, 46vw')
+                : { src: photo.thumb })}
+            />
+          ))}
+      </div>
+      <div className="ar-collection-caption">
+        <h2>时光合辑</h2>
+        <p>选自时光相册　·　{prints.length} 个拍摄日</p>
+        <GrowthReel
+          name="时光合辑"
+          pages={prints.map((photo, index) => ({ date: photo.date, photo, index }))}
+          photos={prints}
+          open={open}
+        />
+      </div>
+    </section>
+  )
+}
+
 export function Growth({ photos, open, selection, people }: Props & { people?: Person[] }) {
   const groups = useMemo(() => growthBooks(photos, people), [photos, people])
-  if (!selection) return <Shelf groups={groups} />
+  if (!selection)
+    return groups.size ? <Shelf groups={groups} /> : <SharedJournal photos={photos} open={open} />
   const group = groups.get(selection)
   return group ? <Journal key={selection} {...group} open={open} /> : <Empty detail />
 }

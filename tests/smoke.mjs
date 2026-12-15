@@ -56,6 +56,14 @@ async function checkOpening(page, start, mobile) {
       )
     })
     await hero.locator('.mast').waitFor()
+    await page.waitForFunction(
+      () => !!document.querySelector('.hero').style.getPropertyValue('--title-light'),
+    )
+    assert.equal(
+      await page.locator('.duets img[src], .ribbon-shot img[src]').count(),
+      0,
+      'below-fold galleries should not compete with the cover',
+    )
     await page.waitForFunction(isSharp, await current.elementHandle())
     await page.getByRole('button', { name: '下一张封面' }).click()
     assert.equal(await hero.getAttribute('aria-busy'), 'true')
@@ -78,6 +86,9 @@ async function checkRibbonEntrance(page) {
   let release
   const pending = new Promise((resolve) => (release = resolve))
   const slow = page.locator('.ribbon-shot img').first()
+  // Approach the section without exposing the heading or the strip.
+  await ribbon.evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - innerHeight * 1.18))
+  await page.waitForFunction((img) => !!img.src, await slow.elementHandle())
   const original = await slow.evaluate((img) => img.src)
   await page.route('**/slow-frame.webp', async (route) => {
     await pending
@@ -320,12 +331,18 @@ try {
     await check('.ribbon')
     await jump('teacher')
     await check('.reel')
+    await button('熄灯')
+    await check('.mine.dimmed')
     await button('下一张作品')
     await click('.exposure:not([aria-hidden=true])')
     await check('.pv')
     await button('放大')
     await button('恢复原幅')
     await button('关闭')
+    await get('.pv').waitFor({ state: 'detached' })
+    await check('.mine.dimmed')
+    await page.keyboard.press('Escape')
+    await check('.mine:not(.dimmed)')
     await button('组照')
     await check('.spreads')
     await button('下一组')
@@ -349,6 +366,14 @@ try {
     await click('.wall-map')
     await button('回到画布起点')
     assert.equal(await get('[aria-label="恢复原始比例"]').innerText(), '100%')
+    const jumpToDay = get('.wall-jump select')
+    await jumpToDay.selectOption({ index: 2 })
+    const marked = get('.pin.marked .instant')
+    await marked.click()
+    await check('dialog.pv')
+    await page.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    assert(await marked.isVisible(), 'retain the marked print after returning from the viewer')
     await get('.gallery-head select').selectOption('阿禾')
     await click('.instant')
     await check('dialog.pv')
@@ -357,6 +382,23 @@ try {
     assert.equal(await page.locator('.contact button').count(), 3)
     await jump('dates')
     await check('.ar-stream')
+    if (mobile) {
+      const preview = get('.ar-preview .ar-frame')
+      await preview.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await (await preview.elementHandle()).waitForElementState('stable')
+      const box = await preview.boundingBox()
+      const finger = await page.context().newCDPSession(page)
+      for (let i = 0; i <= 6; i++) {
+        await finger.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: box.x + box.width * 0.7 - 15 * i, y: box.y + box.height / 2 }],
+        })
+      }
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await finger.detach()
+      await check('.ar-preview .ar-skim[data-photo="k8"]')
+      assert.equal(new URL(page.url()).hash, '#/dates', 'swiping a date must not open it')
+    }
     await button('2025')
     assert.equal(await page.locator('.ar-month-strip button').count(), 3)
     await button('2025 年 09 月')
@@ -375,10 +417,32 @@ try {
     await get('.ar-search input').fill('桃子')
     await click('.ar-book')
     await check('.ar-journal')
+    await click('.reel-launch')
+    await check('dialog.growth-reel')
+    await check('.reel-photo')
+    await button('下一页')
+    await page.waitForFunction(() => document.querySelector('.reel-timeline input').value === '1')
+    await click('.reel-photo')
+    await check('dialog.pv')
+    await page.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    assert.equal(await get('.reel-timeline input').inputValue(), '1')
+    await button('退出放映')
+    await get('.growth-reel').waitFor({ state: 'detached' })
     await click('.ar-pages button')
     await check('.pv')
     await button('关闭')
     await jump('future')
+    if (mobile) {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await click('.toggle')
+      const bottom = (el) => el.getBoundingClientRect().bottom <= innerHeight
+      assert(await get('.mobile-admin').evaluate(bottom), 'landscape menu fits above the fold')
+      await page.keyboard.press('Escape')
+      await check('.top:not(.expanded)')
+      assert(await get('.unseal').evaluate(bottom), 'landscape envelope can be opened without scrolling')
+      await page.setViewportSize({ width, height: 844 })
+    }
     await click('.envelope')
     await check('.letter')
     assert.match(await get('.letter').innerText(), /纸飞机/)

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Pause, Play } from 'lucide-react'
 import { Sunlight } from './Sunlight'
 import type { GalleryProps } from './types'
+import { useApproach } from './useApproach'
 import './ribbon.css'
 
 const wrap = (x: number, span: number) => ((x % span) + span) % span
@@ -10,11 +11,12 @@ type Phase = 'waiting' | 'focusing' | 'ready'
 type RowProps = GalleryProps & {
   start: number
   row: number
+  near: boolean
   playing: boolean
   positions: number[]
 }
 
-function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
+function RibbonRow({ photos, open, start, row, near, playing, positions }: RowProps) {
   const items = row === 0 ? photos.slice(0, start) : photos.slice(start)
   const selection = items.map((p) => [p.id, p.width, p.height].join(':')).join(',')
   const track = useRef<HTMLDivElement>(null)
@@ -74,7 +76,7 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
       },
       { rootMargin: innerHeight + 'px 200px' },
     )
-    belt.querySelectorAll('button').forEach((button) => warm.observe(button))
+    if (near) belt.querySelectorAll('button').forEach((button) => warm.observe(button))
     const resize = new ResizeObserver(measure)
     resize.observe(el)
     resize.observe(group)
@@ -91,7 +93,7 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
       visibility.disconnect()
       cancelAnimationFrame(handle)
     }
-  }, [copies, selection, row, positions, playing, focus])
+  }, [copies, selection, row, positions, playing, focus, near])
 
   return (
     <div
@@ -153,8 +155,8 @@ function RibbonRow({ photos, open, start, row, playing, positions }: RowProps) {
                 <img
                   loading="lazy"
                   decoding="async"
-                  src={p.src.startsWith('blob:') ? p.thumb : p.src}
-                  srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                  src={!near ? undefined : p.src.startsWith('blob:') ? p.thumb : p.src}
+                  srcSet={near && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
                   sizes={Math.ceil((34 * p.width) / p.height) + 'vh'}
                   alt={p.title}
                   draggable={false}
@@ -179,9 +181,10 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
     matchMedia(reducedMotion).matches || history.state?.ribbonSeen ? 'ready' : 'waiting',
   )
   const hasRows = photos.length >= 4
+  const near = useApproach(windowRef, hasRows, 1)
   useLayoutEffect(() => {
     const viewport = windowRef.current
-    if (!viewport || phase !== 'waiting') return
+    if (!near || !viewport || phase !== 'waiting') return
     let generation = 0
     let deadline = 0
     function cancel() {
@@ -218,7 +221,7 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
       cancel()
       observer.disconnect()
     }
-  }, [phase, hasRows])
+  }, [phase, hasRows, near])
   useLayoutEffect(() => {
     const preference = matchMedia(reducedMotion)
     const onChange = () => {
@@ -281,7 +284,8 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
             open={open}
             row={row}
             start={Math.ceil(photos.length / 2)}
-            playing={playing && phase === 'ready'}
+            near={near}
+            playing={near && playing && phase === 'ready'}
             positions={positions.current}
           />
         ))}

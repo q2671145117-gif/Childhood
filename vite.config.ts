@@ -7,7 +7,21 @@ export default defineConfig(({ mode }) => {
   return {
     build: { license: true },
     base: './',
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'connect-public-archive',
+        transformIndexHtml() {
+          if (!config) return []
+          const origins = new Set([new URL(config.archive).origin, new URL(config.url).origin])
+          return [...origins].map((href) => ({
+            tag: 'link',
+            attrs: { rel: 'preconnect', href, crossorigin: 'anonymous' },
+            injectTo: 'head-prepend' as const,
+          }))
+        },
+      },
+    ],
     // Only the three validated public values may reach the client.
     envPrefix: [],
     define: { __CHILDHOOD_CLOUD__: JSON.stringify(config) },

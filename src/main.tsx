@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/caveat'
 import '@fontsource-variable/cormorant-garamond'
@@ -7,10 +7,26 @@ import { Camera } from './Marks'
 import Sound from './Sound'
 import { useLibrary, refreshPublic } from './store'
 import { Home, Future } from './Home'
-import { Gallery } from './Gallery'
-import { Archive, Growth } from './Archive'
-import Viewer from './Viewer'
-import type { Photo } from './types'
+import type { GalleryProps, Photo } from './types'
+import { canPrefetch } from './network'
+
+const gallery = () => import('./Gallery')
+const books = () => import('./Archive')
+const Gallery = lazy(() => gallery().then(({ Gallery }) => ({ default: Gallery })))
+const Archive = lazy(() => books().then(({ Archive }) => ({ default: Archive })))
+const Growth = lazy(() => books().then(({ Growth }) => ({ default: Growth })))
+const Viewer = lazy(() => import('./Viewer'))
+
+// Start a deep link alongside the catalog. An ordinary home visit only needs
+// these rooms once a visitor points at a link or brings it into keyboard focus.
+function prepare(page: string, direct = false) {
+  if (!direct && !canPrefetch()) return
+  const load =
+    page === 'teacher' || page === 'kids' ? gallery : page === 'dates' || page === 'growth' ? books : null
+  if (load) void load().catch(() => {})
+}
+prepare(location.hash.split('/')[1], true)
+
 const Admin = lazy(() => import('./AdminGate'))
 const routes = [
   ['', '首页'],
@@ -33,6 +49,8 @@ history.scrollRestoration = 'manual'
 if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
 function Header({ page }: { page: string }) {
   const [expanded, expand] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
   const [below, setBelow] = useState(scrollY > 40)
   useLayoutEffect(() => {
     const scroll = () => setBelow(scrollY > 40)
@@ -40,20 +58,34 @@ function Header({ page }: { page: string }) {
     window.addEventListener('scroll', scroll, { passive: true })
     return () => window.removeEventListener('scroll', scroll)
   }, [page])
+  useLayoutEffect(() => expand(false), [page])
   useEffect(() => {
     if (!expanded) return
+    const wider = matchMedia('(min-width: 851px)')
+    const collapse = () => expand(false)
     const close = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') expand(false)
+      if (e.key === 'Escape') {
+        collapse()
+        toggle.current?.focus()
+      }
     }
+    // Keep keyboard and screen-reader focus on the menu while it covers the page.
+    const behind = document.querySelectorAll<HTMLElement>('main, footer')
+    behind.forEach((el) => (el.inert = true))
+    header.current?.querySelector<HTMLAnchorElement>('nav [aria-current]')?.focus({ preventScroll: true })
+    wider.addEventListener('change', collapse)
     window.addEventListener('keydown', close)
     document.body.style.overflow = 'hidden'
     return () => {
+      behind.forEach((el) => (el.inert = false))
+      wider.removeEventListener('change', collapse)
       document.body.style.overflow = ''
       window.removeEventListener('keydown', close)
     }
   }, [expanded])
   return (
     <header
+      ref={header}
       className={'top ' + (expanded ? 'expanded' : page === '' && !below ? 'sky' : below ? 'below' : '')}
     >
       <a
@@ -72,6 +104,8 @@ function Header({ page }: { page: string }) {
           <a
             href={'#/' + route}
             key={route}
+            onPointerEnter={() => prepare(route)}
+            onFocus={() => prepare(route)}
             aria-current={page === route ? 'page' : undefined}
             onClick={() => {
               expand(false)
@@ -87,6 +121,7 @@ function Header({ page }: { page: string }) {
       </nav>
       <Sound />
       <button
+        ref={toggle}
         className="toggle"
         aria-label={expanded ? '关闭菜单' : '打开菜单'}
         aria-expanded={expanded}
@@ -103,32 +138,10 @@ function savePosition() {
   if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
     history.replaceState({ ...history.state, y: scrollY }, '')
 }
-function App() {
-  const { photos, settings, ready, cloud, warning, people } = useLibrary()
-  const [path, setPath] = useState(href)
-  const [, page = '', selection] = path.split('/')
-  const [view, setView] = useState<Light | null>(null)
-  const last = useRef<Light | null>(null)
-  const show = (list: Photo[], index: number) => {
-    savePosition()
-    history.pushState({ ...history.state, light: true }, '', location.href)
-    last.current = { list, index }
-    setView(last.current)
-  }
-  useEffect(() => {
-    const update = () => {
-      setPath(href())
-      setView(history.state?.light ? last.current : null)
-    }
-    window.addEventListener('popstate', update)
-    window.addEventListener('hashchange', update)
-    return () => {
-      window.removeEventListener('popstate', update)
-      window.removeEventListener('hashchange', update)
-    }
-  }, [])
+// A suspended screen has no final height yet. Restore only when the actual
+// content has mounted, including on reload and when navigating via Back.
+function RoutePosition({ path, page }: { path: string; page: string }) {
   useLayoutEffect(() => {
-    if (!ready) return
     document.title =
       (page === 'admin' ? '照片管理' : routes.find((r) => r[0] === page)?.[1] || '首页') +
       ' · 小小的镜头 | Childhood in Light'
@@ -154,7 +167,61 @@ function App() {
       window.removeEventListener('pagehide', save)
       document.removeEventListener('click', save, true)
     }
-  }, [path, ready])
+  }, [path, page])
+  return null
+}
+// A change of frame inside the viewer must not rebuild a large wall or
+// re-index all the dates and people in the exhibition underneath it.
+const Exhibition = memo(function Exhibition({
+  path,
+  library,
+  open,
+}: {
+  path: string
+  library: ReturnType<typeof useLibrary>
+  open: GalleryProps['open']
+}) {
+  const { photos, settings, people } = library
+  const [, page = '', selection] = path.split('/')
+  const props = { photos, open, selection: decode(selection) }
+  return page === 'teacher' || page === 'kids' ? (
+    <Gallery photos={photos.filter((p) => p.category === page)} open={open} kids={page === 'kids'} />
+  ) : page === 'dates' ? (
+    <Archive {...props} />
+  ) : page === 'growth' ? (
+    <Growth {...props} people={people} />
+  ) : page === 'future' ? (
+    <Future letter={settings.letter} photos={photos} />
+  ) : (
+    <Home {...props} settings={settings} />
+  )
+})
+
+function App() {
+  const library = useLibrary()
+  const { photos, settings, ready, cloud, warning } = library
+  const [path, setPath] = useState(href)
+  const [, page = ''] = path.split('/')
+  const [view, setView] = useState<Light | null>(null)
+  const last = useRef<Light | null>(null)
+  const show = useCallback((list: Photo[], index: number) => {
+    savePosition()
+    history.pushState({ ...history.state, light: true }, '', location.href)
+    last.current = { list, index }
+    setView(last.current)
+  }, [])
+  useEffect(() => {
+    const update = () => {
+      setPath(href())
+      setView(history.state?.light ? last.current : null)
+    }
+    window.addEventListener('popstate', update)
+    window.addEventListener('hashchange', update)
+    return () => {
+      window.removeEventListener('popstate', update)
+      window.removeEventListener('hashchange', update)
+    }
+  }, [])
   useLayoutEffect(() => {
     if (!cloud || !last.current) return
     if (!last.current.list.some((p) => p.cloud)) return
@@ -185,6 +252,7 @@ function App() {
     return (
       <Suspense fallback={<p className="empty">正在打开照片管理…</p>}>
         <Admin />
+        <RoutePosition path={path} page={page} />
       </Suspense>
     )
   if (warning)
@@ -195,22 +263,20 @@ function App() {
         <a href="#/admin">照片管理</a>
       </div>
     )
-  const props = { photos, open: show, selection: decode(selection) }
   return (
     <>
       <Header page={page} />
       <main key={path}>
-        {page === 'teacher' || page === 'kids' ? (
-          <Gallery photos={photos.filter((p) => p.category === page)} open={show} kids={page === 'kids'} />
-        ) : page === 'dates' ? (
-          <Archive {...props} />
-        ) : page === 'growth' ? (
-          <Growth {...props} people={people} />
-        ) : page === 'future' ? (
-          <Future letter={settings.letter} photos={photos} />
-        ) : (
-          <Home {...props} settings={settings} />
-        )}
+        <Suspense
+          fallback={
+            <div className="empty" role="status" aria-label="正在打开展厅">
+              <Camera />
+            </div>
+          }
+        >
+          <Exhibition path={path} library={library} open={show} />
+          <RoutePosition path={path} page={page} />
+        </Suspense>
       </main>
       {!['teacher', 'kids'].includes(page) && (
         <footer>
@@ -226,14 +292,22 @@ function App() {
         </footer>
       )}
       {view && (
-        <Viewer
-          {...view}
-          onClose={() => history.back()}
-          onIndex={(index) => {
-            last.current = { ...view, index }
-            setView(last.current)
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="viewer-wait" role="status" aria-label="正在打开原幅">
+              <Camera />
+            </div>
+          }
+        >
+          <Viewer
+            {...view}
+            onClose={() => history.back()}
+            onIndex={(index) => {
+              last.current = { ...view, index }
+              setView(last.current)
+            }}
+          />
+        </Suspense>
       )}
     </>
   )
