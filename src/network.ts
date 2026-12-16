@@ -1,3 +1,7 @@
+export function savesData() {
+  return !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+}
+
 export function canPrefetch() {
   const { connection } = navigator as Navigator & {
     connection?: { saveData?: boolean; effectiveType?: string; downlink?: number; rtt?: number }

@@ -7,3 +7,63 @@
 .print-detail.ready {
   opacity: 1;
 }
+img[data-print-source][data-missing] {
+  visibility: hidden;
+}
+.latent-print {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  isolation: isolate;
+  pointer-events: none;
+  background: #e4dac6 center / cover;
+  transition: opacity 0.68s cubic-bezier(0.25, 0.56, 0.14, 1);
+}
+.latent-print::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  background: inherit;
+  filter: blur(9px);
+  z-index: -1;
+}
+.latent-print:not([data-lost])::after {
+  content: '';
+  position: absolute;
+  width: min(17%, 56px);
+  aspect-ratio: 1;
+  border: 1px solid #fffbf18c;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px #fffcf329,
+    0 0 12px #ffd88555;
+  background: radial-gradient(circle, #fffdef 3%, #ffdf8773 16%, #ffedb820 46%, transparent 68%);
+  animation: lens-breathe 1.6s ease-in-out alternate infinite;
+  transition: opacity 0.24s;
+}
+@keyframes lens-breathe {
+  from {
+    transform: scale(0.68);
+    opacity: 0.48;
+  }
+  to {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+}
+.latent-print[data-fading],
+.latent-print[data-fading]::after {
+  opacity: 0;
+}
+.latent-print[data-lost] {
+  color: #fffdf5;
+  font: 400 clamp(12px, 1vw, 18px) var(--serif);
+  letter-spacing: 0.16em;
+  text-shadow: 0 1px 3px #231910;
+}
+.latent-print[data-lost]::before {
+  filter: blur(8px) brightness(0.47);
+}

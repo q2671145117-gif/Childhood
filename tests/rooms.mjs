@@ -29,7 +29,12 @@ if(mode==='journal'){
     p.title='TheFirstFlowerOutsideTheWindow'.repeat(5)
   }
 }
-if(mode!=='originals'){
+if(mode==='delayed'){
+  for(const p of seed){
+    p.cloud=true
+    p.metadata={ambientSrc:p.thumb+'?ambient'}
+  }
+}else if(mode!=='originals'){
   seed.splice(0,seed.length,...films)
   defaults.covers=seed.slice(0,5).map(p=>p.id)
 }
@@ -863,6 +868,47 @@ try {
     console.log(
       'Two lenses, independent films, joint print, rotation, refresh, day fallback and return passed',
     )
+  }
+  {
+    const { page, get, goto } = await studio(390, 844, 'delayed')
+    const hold = Promise.withResolvers()
+    const micro = []
+    page.on('request', (request) => {
+      if (request.url().endsWith('?ambient')) micro.push(request.url())
+    })
+    await page.route('**/photos/h2*.webp', async (route) => {
+      await hold.promise
+      if (route.request().url().includes('-t.')) await route.abort()
+      else await route.continue()
+    })
+    await goto('teacher', '.hung-print[aria-current]')
+    await get('.hung-print[aria-current] .latent-print').waitFor()
+    await page.waitForFunction(() =>
+      performance.getEntriesByType('resource').some((e) => e.name.endsWith('?ambient')),
+    )
+    assert.equal(micro.length, 1)
+    hold.resolve()
+    await get('.hung-print[aria-current] .print-detail.ready').waitFor()
+    await get('.latent-print').waitFor({ state: 'detached' })
+    // No optional exposure on metered connections. A broken large file must
+    // leave its proof visible, while two broken files get a legible fallback.
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } }),
+    )
+    await page.route('**/photos/k1.webp', (route) => route.abort())
+    await page.route('**/photos/k4*.webp', (route) => route.abort())
+    await page.reload()
+    await goto('kids', '.line-print[aria-current]')
+    await page.waitForFunction(
+      () => document.querySelector('.line-print[aria-current] img')?.naturalWidth > 0,
+    )
+    await page.keyboard.press('ArrowRight')
+    await get('.line-print[aria-current] .latent-print[data-lost]').waitFor()
+    await page.keyboard.press('ArrowLeft')
+    await get('.line-print[aria-current] img[data-print-source="k1"]').waitFor()
+    assert.equal(micro.length, 1)
+    await page.close()
+    console.log('Latent print, slow files, alternate resolutions, two failures and metered mode passed')
   }
   assert.deepEqual(errors, [])
 } finally {
