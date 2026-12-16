@@ -259,7 +259,7 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
           <div className="duet-heading">
             <button
               className="counterturn"
-              aria-label="交换两张照片"
+              aria-label="换个视角"
               aria-pressed={reversed}
               onClick={exchange}
               title={reversed ? '切换到老师的视角' : '切换到孩子的视角'}

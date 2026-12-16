@@ -97,7 +97,11 @@ function Picker({
           </span>
         )}
       </button>
-      <button className="pigment-label" onClick={show} aria-label={'查看原幅 ' + photo.title}>
+      <button
+        className="pigment-label"
+        onClick={show}
+        aria-label={'查看原幅 ' + photo.title + ' ' + photo.child}
+      >
         <span>{photo.title}</span>
         {photo.child && <small>{photo.child}</small>}
         <Scan size={19} strokeWidth={1.3} />

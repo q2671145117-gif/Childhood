@@ -188,3 +188,11 @@ main[tabindex='-1']:focus {
   font-size: 12px;
   color: #d2d5c7;
 }
+.nonvisual {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

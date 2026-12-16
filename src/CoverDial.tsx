@@ -158,12 +158,10 @@ export default function CoverDial({ photos, index, busy, playing, play, pick, mo
         }}
         aria-expanded={expanded}
         aria-controls={expanded ? 'cover-strip' : undefined}
-        aria-label={
-          (expanded ? '收起' : '展开') + '封面底片，第' + (index + 1) + '张，共' + photos.length + '张'
-        }
+        aria-label={(expanded ? '收起' : '展开') + '封面底片，' + pad(index + 1) + ' / ' + pad(photos.length)}
         title={expanded ? '收起底片' : '选看封面'}
       >
-        <span>{pad(index + 1)}</span>
+        <span>{pad(index + 1)}</span>{' '}
         <i className="meter">
           <i style={{ width: ((index + 1) / photos.length) * 100 + '%' }} />
         </i>

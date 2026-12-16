@@ -176,12 +176,12 @@ function MonthStrip({
         {strip.map((month) => (
           <button
             key={month}
-            aria-label={monthText(month)}
+            aria-label={year ? monthText(month) : month.replace('-', '.')}
             aria-pressed={filter === month}
             onClick={() => select(month)}
           >
             <img src={entries.get(month)!.thumb} data-photo={entries.get(month)!.id} alt="" loading="lazy" />
-            <span>{year ? Number(month.slice(5)) + '月' : month.replace('-', '.')}</span>
+            <span>{year ? month.slice(5) + ' 月' : month.replace('-', '.')}</span>
           </button>
         ))}
       </div>
@@ -262,7 +262,11 @@ function Calendar({
           const date = month + '-' + String(i + 1).padStart(2, '0')
           const count = groups.get(date)?.length
           return count ? (
-            <a key={date} href={'#/dates/' + date} aria-label={date + '，' + count + ' 张照片'}>
+            <a
+              key={date}
+              href={'#/dates/' + date}
+              aria-label={monthText(month) + ' ' + (i + 1) + ' 日，' + count + ' 张照片'}
+            >
               {i + 1}
             </a>
           ) : (

@@ -166,7 +166,7 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
       </div>
       <button
         className="lamp-switch"
-        aria-label={many ? (playing ? '暂停放映' : '开始放映') : '查看这一张'}
+
         aria-pressed={many ? playing : undefined}
         disabled={many && issue === wanted.id}
         onClick={() => (many ? play(!playing) : open(photos, index))}

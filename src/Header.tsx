@@ -130,6 +130,13 @@ export function Header({ page, prepare, photos }: HeaderProps) {
       ref={header}
       className={'top ' + (expanded ? 'expanded' : page === '' && !below ? 'sky' : below ? 'below' : '')}
     >
+      <button
+        type="button"
+        className="skip-exhibition"
+        onClick={() => document.querySelector('main')?.focus({ preventScroll: true })}
+      >
+        跳过导航
+      </button>
       <a className="brand" aria-label="小小的镜头 首页" href="#/" onClick={() => go('#/')}>
         <Camera />
       </a>

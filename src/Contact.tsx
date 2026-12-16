@@ -314,11 +314,12 @@ export default function Contact({
               {row.widths.map((w, k) => {
                 const i = row.start + k
                 const { p, index } = visible[i]
+                const prefix = finder ? (p.category === 'kids' ? '童' : '师') : ordinal(index + 1)
                 return (
                   <button
                     key={p.id}
                     data-place={i}
-                    aria-label={'查看原幅 ' + p.title}
+                    aria-label={'查看原幅 ' + (dense ? '' : prefix + ' ') + p.title}
                     aria-current={focused === p.id || undefined}
                     tabIndex={i === entry ? 0 : -1}
                     title={p.title}
@@ -335,8 +336,7 @@ export default function Contact({
                     />
                     {!dense && (
                       <span>
-                        <i>{finder ? (p.category === 'kids' ? '童' : '师') : ordinal(index + 1)}</i>
-                        <span>{p.title}</span>
+                        <i>{prefix}</i> <span>{p.title}</span>
                       </span>
                     )}
                   </button>

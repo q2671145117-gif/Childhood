@@ -25,7 +25,7 @@ export function HomeLinks({ photos }: { photos: Photo[] }) {
       )}
       <div className="worktable">
         {places.map(([route, label, caption]) => (
-          <a className={'table-' + route} key={route} href={'#/' + route} aria-label={label}>
+          <a className={'table-' + route} key={route} href={'#/' + route}>
             <div aria-hidden className="desk-object">
               {near && (
                 <Suspense fallback={null}>
@@ -36,7 +36,7 @@ export function HomeLinks({ photos }: { photos: Photo[] }) {
             <span>
               {label}
               <ArrowUpRight aria-hidden />
-              <em>{caption}</em>
+              <em lang="en">{caption}</em>
             </span>
           </a>
         ))}

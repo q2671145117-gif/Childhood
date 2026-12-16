@@ -32,6 +32,7 @@
 /* The timeline turns the outer pivot. Keep the centering on a separate
    layer, even after production transform optimizations. */
 .mail-center {
+  font: inherit;
   translate: -50% -50%;
   perspective: calc(3 * var(--mail-width));
   animation: carried-in 1.45s cubic-bezier(0.2, 0.64, 0.21, 1) backwards;

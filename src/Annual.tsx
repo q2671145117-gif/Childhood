@@ -30,15 +30,18 @@ function Stamp({ date, photos }: { date: string; photos: Photo[] }) {
       className="date-stamp"
       style={sceneStyle({ '--stamp-ink': colors[month - 1] })}
       href={'#/dates/' + date}
-      aria-label={date + '，' + photos.length + ' 张照片'}
     >
       <div className="stamp-paper">
         <div>
           <img src={cover.thumb} alt="" loading="lazy" decoding="async" />
         </div>
         <time dateTime={date}>
+          <span className="nonvisual">{date.slice(0, 4)} 年 </span>
           {date.slice(5, 7)}
-          <i /> {date.slice(8)}
+          <i />
+          <span className="nonvisual"> 月 </span>
+          {date.slice(8)}
+          <span className="nonvisual"> 日</span>
         </time>
         <small>
           {dayLabel(date)}　{photos.length} 张
@@ -98,7 +101,7 @@ export default function Annual({ groups, dates }: ArchiveSet) {
               <button
                 key={id}
                 disabled={!months.has(id)}
-                aria-label={i + 1 + ' 月'}
+                aria-label={ordinal(i + 1) + ' 月'}
                 aria-pressed={id === period}
                 onClick={() => select(period === id ? year : id)}
               >

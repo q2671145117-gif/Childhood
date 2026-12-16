@@ -140,7 +140,7 @@
 }
 .day-scope > button {
   position: relative;
-  opacity: 0.67;
+  opacity: 0.8;
 }
 .day-scope > button[aria-pressed='true'] {
   opacity: 1;

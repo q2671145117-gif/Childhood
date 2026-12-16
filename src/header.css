@@ -531,3 +531,19 @@
     display: none;
   }
 }
+.skip-exhibition {
+  position: absolute;
+  left: var(--margin);
+  top: max(env(safe-area-inset-top), 4px);
+  z-index: 3;
+  padding: 12px 20px;
+  font: 15px/1.5 var(--ui);
+  letter-spacing: 0.09em;
+  color: #faf9f5;
+  background: #292e27;
+  border: 1px solid #f3c65e;
+}
+.skip-exhibition:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}

@@ -11,8 +11,7 @@ import './lightHall.css'
 const Plaque = memo(function Plaque({ index, photo }: { index: number; photo: Photo }) {
   return (
     <span className="wall-label" aria-hidden>
-      <b>{ordinal(index + 1)}</b>
-      <time>{photo.date.replaceAll('-', ' . ')}</time>
+      <b>{ordinal(index + 1)}</b> <time>{photo.date.replaceAll('-', ' . ')}</time>
     </span>
   )
 })
@@ -53,7 +52,14 @@ function HallPanel({
     <div className="hall-panel" style={style}>
       <button
         className="hung-print"
-        aria-label={(active ? '查看原幅 ' : '走近 ') + photo.title}
+        aria-label={
+          (active ? '查看原幅 ' : '走近 ') +
+          photo.title +
+          '，' +
+          ordinal(index + 1) +
+          ' ' +
+          photo.date.replaceAll('-', ' . ')
+        }
         tabIndex={active ? 0 : -1}
         onClick={choose}
         aria-current={active ? 'true' : undefined}

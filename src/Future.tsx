@@ -13,15 +13,15 @@ const resting = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function Stationery({ stamp }: { stamp?: Photo }) {
   const [failed, fail] = useState(false)
   return (
-    <span className="airmail" aria-hidden>
+    <span className="airmail">
       <span className="mail-face">
-        <span className="air-route">
+        <span className="air-route" aria-hidden>
           <svg viewBox="0 0 104 34" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M5 17 40 5 26 29 21 21ZM21 21 40 5 18 20V26L23 25" />
             <path d="M39 24H81M42 18H90M46 12H99" />
           </svg>
         </span>
-        <span className="air-stamp">
+        <span className="air-stamp" aria-hidden>
           {stamp && !failed ? (
             <img key={stamp.thumb} src={stamp.thumb} draggable={false} alt="" onError={() => fail(true)} />
           ) : (
@@ -37,13 +37,13 @@ function Stationery({ stamp }: { stamp?: Photo }) {
         <Postmark />
         <span className="to">
           写给未来
-          <em>Dear future,</em>
+          <em lang="en">Dear future,</em>
         </span>
         <span className="unseal">
           轻触拆信 <ArrowUpRight strokeWidth={1.55} />
         </span>
       </span>
-      <span className="mail-pocket">
+      <span className="mail-pocket" aria-hidden>
         <span className="flap" />
         <span className="slip">
           <em>Dear future,</em>
@@ -159,13 +159,12 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
       <div className="mail-shade" aria-hidden />
       <div className="mail-space">
         <div className="mail-flight">
-          <div className="mail-center">
+          <h1 className="mail-center" aria-hidden={phase !== 'sealed'}>
             <button
               ref={post}
               className="envelope"
               onClick={open}
               inert={phase !== 'sealed'}
-              aria-label="写给未来，轻触拆信"
               aria-controls="future-letter"
               aria-expanded={opened}
               onPointerMove={tilt}
@@ -175,7 +174,7 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
                 <Stationery stamp={stamp} />
               </span>
             </button>
-          </div>
+          </h1>
         </div>
       </div>
       <div className="mail-reader">

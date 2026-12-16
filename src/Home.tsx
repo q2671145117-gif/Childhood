@@ -217,6 +217,10 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
   if (!photo) return <div className="empty">还没有照片</div>
   const numbered = photo.title.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[·•]\s*(\d+))?$/)
   const dateOnly = numbered?.[1] === photo.date
+  const caption = dateOnly
+    ? photo.date.replaceAll('-', '.') + (numbered?.[2] ? ' · ' + numbered[2] : '')
+    : photo.title
+  const when = dateOnly ? '' : photo.date.replaceAll('-', ' . ')
   return (
     <section
       ref={hero}
@@ -362,13 +366,11 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
         <button
           className="frame-info"
           onClick={() => open(photos, current)}
-          aria-label={'查看原幅 ' + photo.title}
+          aria-label={'查看原幅 ' + caption + ' ' + when}
         >
           <span key={photo.id} aria-live="polite" className={dateOnly ? 'frame-date' : undefined}>
-            {dateOnly
-              ? photo.date.replaceAll('-', '.') + (numbered?.[2] ? ' · ' + numbered[2] : '')
-              : photo.title}
-            {!dateOnly && <small>{photo.date.replaceAll('-', ' . ')}</small>}
+            {caption}
+            {when && <small>{when}</small>}
           </span>
           <Scan strokeWidth={1.35} />
         </button>

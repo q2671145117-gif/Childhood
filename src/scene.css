@@ -15,7 +15,7 @@
   font: 400 clamp(14px, 1vw, 20px)/1.4 var(--ui);
   letter-spacing: 0.11em;
   color: inherit;
-  opacity: 0.72;
+  opacity: 0.82;
   transition: opacity 0.32s;
 }
 .scene-links a:hover,

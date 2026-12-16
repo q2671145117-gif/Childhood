@@ -576,7 +576,11 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
           <button aria-label="缩小画布" disabled={zoom <= minZoom} onClick={() => zoomBy(1 / 1.2)}>
             <Minus />
           </button>
-          <button title="恢复原始比例" aria-label="恢复原始比例" onClick={() => zoomBy(1 / zoom)}>
+          <button
+            title="恢复原始比例"
+            aria-label={Math.round(zoom * 100) + '%，恢复原始比例'}
+            onClick={() => zoomBy(1 / zoom)}
+          >
             {Math.round(zoom * 100)}%
           </button>
           <button aria-label="放大画布" disabled={zoom >= maxZoom} onClick={() => zoomBy(1.2)}>

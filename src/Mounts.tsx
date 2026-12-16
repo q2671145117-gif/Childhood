@@ -187,7 +187,7 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
                 key={p.id}
                 type="button"
                 data-slide={i}
-                aria-label={'第' + (i + 1) + '张，' + p.title}
+                aria-label={ordinal(i + 1) + '　' + p.date.replaceAll('-', '.') + '，' + p.title}
                 aria-current={index === i || undefined}
                 tabIndex={index === i ? 0 : -1}
                 className={'card-mount' + (lifted ? ' lifted' : '')}
@@ -204,8 +204,7 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
               >
                 <span className="slide-face" aria-hidden>
                   <img src={p.thumb} alt="" draggable={false} style={{ aspectRatio: p.width / p.height }} />
-                  <i>{ordinal(i + 1)}</i>
-                  <span>{p.date.replaceAll('-', '.')}</span>
+                  <i>{ordinal(i + 1)}</i> <span>{p.date.replaceAll('-', '.')}</span>
                   {sorting && (
                     <span className="slide-grip">
                       <GripVertical size={15} />

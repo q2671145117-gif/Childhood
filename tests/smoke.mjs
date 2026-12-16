@@ -242,6 +242,12 @@ try {
     const start = 'http://127.0.0.1:4193' + base
     await checkOpening(page, start, mobile)
     await check('.story')
+    await get('.skip-exhibition').focus()
+    await page.keyboard.press('Enter')
+    assert(
+      await get('main').evaluate((el) => el === document.activeElement),
+      'skip the navigation with a keyboard',
+    )
     const lastLink = get('.indexes a:last-child')
     await lastLink.evaluate((link) => {
       link.focus({ preventScroll: true })
@@ -317,7 +323,7 @@ try {
     assert.equal(await get('.pv-heading strong').innerText(), '天上有只小狗')
     await page.goBack()
     await get('.pv').waitFor({ state: 'detached' })
-    await button('交换两张照片')
+    await button('换个视角')
     assert.equal(await get('.duet-lead a').getAttribute('href'), '#/kids')
     assert.equal(await get('.duet-child a').getAttribute('href'), '#/teacher')
     await click('.duet-large')
@@ -331,7 +337,7 @@ try {
     await page.goBack()
     await check('.duets')
     assert.equal(await get('.duet-lead a').getAttribute('href'), '#/kids')
-    await button('交换两张照片')
+    await button('换个视角')
     assert.equal(await get('.duet-legend strong').innerText(), '捞一朵云')
     await button('下一对照片')
     assert.equal(await get('.duet-legend strong').innerText(), '雨天的小红帽')
@@ -441,10 +447,10 @@ try {
     await mode('画布')
     await check('.wall')
     await button('放大画布')
-    assert.equal(await get('[aria-label="恢复原始比例"]').innerText(), '120%')
+    assert.equal(await get('[title="恢复原始比例"]').innerText(), '120%')
     await click('.wall-map')
     await button('回到画布起点')
-    assert.equal(await get('[aria-label="恢复原始比例"]').innerText(), '100%')
+    assert.equal(await get('[title="恢复原始比例"]').innerText(), '100%')
     const jumpToDay = get('.wall-jump select')
     await jumpToDay.selectOption({ index: 2 })
     const marked = get('.pin.marked .instant')
@@ -487,7 +493,7 @@ try {
     assert.equal(await get('.dial-day time').getAttribute('datetime'), '2025-09-22')
     await mode('年鉴')
     await get('.annual-year select').selectOption('2024')
-    await button('4 月')
+    await button('04 月')
     assert.equal(await page.locator('.date-stamp').count(), 1)
     await click('.date-stamp')
     await check('.ar-contact')

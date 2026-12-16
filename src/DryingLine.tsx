@@ -29,13 +29,14 @@ function Paper({
   inspect: () => void
 }) {
   const automatic = /^\d{4}[-.]\d{2}[-.]\d{2}(\s*[·•]\s*\d+)?$/.test(photo.title.trim())
+  const title = automatic ? photo.title.replaceAll('-', ' . ') : photo.title
   return (
     <button
       className="line-print"
       style={style}
       tabIndex={active ? 0 : -1}
       aria-current={active ? 'true' : undefined}
-      aria-label={(active ? '查看原幅 ' : '移到中央 ') + photo.title}
+      aria-label={(active ? '查看原幅 ' : '移到中央 ') + title + ' ' + photo.child}
       onClick={inspect}
     >
       <span className="line-paper">
@@ -49,7 +50,7 @@ function Paper({
           {active && <Scan strokeWidth={1.3} aria-hidden />}
         </span>
         <span className="line-legend">
-          <span>{automatic ? photo.title.replaceAll('-', ' . ') : photo.title}</span>
+          <span>{title}</span>
           {photo.child && <small>{photo.child}</small>}
         </span>
       </span>
