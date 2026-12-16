@@ -52,7 +52,7 @@ export function Header({ page, prepare, photos }: HeaderProps) {
     close()
     if (dest === path) {
       window.scrollTo(0, 0)
-      header.current?.querySelector<HTMLAnchorElement>('.brand')?.focus({ preventScroll: true })
+      requestAnimationFrame(() => document.querySelector('main')?.focus({ preventScroll: true }))
     }
   }
   useLayoutEffect(() => {

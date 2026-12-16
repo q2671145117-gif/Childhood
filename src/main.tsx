@@ -70,6 +70,11 @@ function RoutePosition({ path, page }: { path: string; page: string }) {
           : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
+    // A menu link remains mounted across visits. Put keyboard control back on
+    // the room as soon as it is ready, so the first arrow turns a photograph.
+    if (document.activeElement?.closest('.top') && !document.querySelector('.top.expanded')) {
+      document.querySelector('main')?.focus({ preventScroll: true })
+    }
     // Long scroll sequences can exhaust WebKit's History API rate limit.
     // Persist at rest and immediately before following a link or opening a photo.
     let timer: number | undefined
@@ -201,7 +206,7 @@ function App() {
   return (
     <>
       <Header page={page} prepare={prepare} photos={photos} />
-      <main key={path}>
+      <main key={path} tabIndex={-1}>
         <Suspense
           fallback={
             <div className="empty" role="status" aria-label="正在打开展厅">

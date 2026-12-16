@@ -53,6 +53,9 @@ img {
   display: block;
   max-width: 100%;
 }
+main[tabindex='-1']:focus {
+  outline: none;
+}
 ::selection {
   background: #ffd77480;
 }
