@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>小小的镜头 · 分享明信片</title>
+    <style>
+      * {
+        margin: 0;
+        animation: none !important;
+        transition: none !important;
+      }
+      body {
+        background: #faf7ef;
+        color: #fff;
+      }
+      main {
+        isolation: isolate;
+        width: 1200px;
+        height: 630px;
+        position: relative;
+        overflow: hidden;
+      }
+      main .fair-sky {
+        background:
+          radial-gradient(ellipse at 0 100%, #fffbb777, transparent 52%),
+          linear-gradient(172deg, #2167b0 2%, #3384c9 43%, #8ac9eb 79%, #fff7db);
+      }
+      main .fair-clouds.painted {
+        bottom: -6px;
+        left: -8%;
+        width: 116%;
+        height: 466px;
+        opacity: 1;
+      }
+      main .fair-weather .swallows {
+        left: 11%;
+        top: 23%;
+        color: #143c61;
+        width: 155px;
+        opacity: 0.82;
+      }
+      main .fair-weather .fair-kite {
+        width: 178px;
+        right: 8.95%;
+        top: 17%;
+        rotate: 8deg;
+      }
+      .mast {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        width: 538px;
+        transform: translate(-50%, -50%) rotate(-2.7deg);
+        filter: drop-shadow(0 2px 4px #0c377954);
+      }
+      .mast > svg {
+        width: 100%;
+        display: block;
+      }
+      .mast span {
+        position: relative;
+        display: block;
+        width: max-content;
+        margin: 18px auto 0;
+        font:
+          500 58px/1 'Caveat Variable',
+          cursive;
+        letter-spacing: 0.035em;
+        rotate: -0.4deg;
+      }
+      .mast span svg {
+        position: absolute;
+        right: 0;
+        top: 100%;
+        width: 78%;
+      }
+      .day-paint {
+        position: absolute;
+        left: -8%;
+        width: 115%;
+        bottom: -89px;
+      }
+      .day-paint > * {
+        width: 100%;
+        display: block;
+      }
+      .day-paint svg {
+        display: none;
+      }
+      #mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 180px;
+        height: 180px;
+        background: linear-gradient(165deg, #2e7bbd, #5ca8d5);
+      }
+      #mark svg {
+        width: 150px;
+        height: auto;
+      }
+      #dust {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        mix-blend-mode: soft-light;
+        opacity: 0.088;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="art"></main>
+    <aside id="mark"></aside>
+    <canvas id="dust" width="1200" height="630"></canvas>
+    <script type="module">
+      import { createElement as el } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import '@fontsource-variable/caveat'
+      import { next } from '../src/atmosphere'
+      import { Camera, Title } from '../src/Marks'
+      import { Sky, Weather } from '../src/Sky'
+      import { Season } from '../src/Season'
+      createRoot(document.querySelector('#art')).render(
+        el('div', {}, el(Sky), el(Weather), el(Season, { date: '2006-06-01' }), el(Title)),
+      )
+      createRoot(document.querySelector('#mark')).render(el(Camera))
+      const ctx = document.querySelector('#dust').getContext('2d')
+      const paper = ctx.createImageData(1200, 630)
+      for (let i = 0; i < paper.data.length; i += 4) {
+        paper.data.fill(255 * next(), i, i + 3)
+        paper.data[i + 3] = 255
+      }
+      ctx.putImageData(paper, 0, 0)
+    </script>
+  </body>
+</html>

@@ -6,6 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "stationery": "node scripts/stationery.mjs",
+    "test:rooms": "node tests/rooms.mjs",
     "test": "node --test tests/*.test.* && npm run build -- --mode test && node tests/smoke.mjs"
   },
   "dependencies": {
