@@ -13,6 +13,7 @@ import { throwLight } from './aperture'
 import { readComposition, spillLight, type Framing } from './coverComposition'
 import './opening.css'
 import './prologue.css'
+import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
@@ -498,6 +499,8 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
     return () => window.removeEventListener('scroll', reveal)
   }, [mounted])
   const hasPair = pairs.length > 0
+  const gates = useRef<HTMLElement>(null)
+  const nearGates = useApproach(gates, !hasPair, 0.82)
   const hasRibbon = ribbon.length >= 4
   useLayoutEffect(() => {
     const ambient = new IntersectionObserver((entries) => {
@@ -619,7 +622,11 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
                   <img
                     data-print-source={p.id}
                     src={mounted ? p.thumb : undefined}
-                    srcSet={mounted && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                    srcSet={
+                      mounted && !covers.includes(p) && typeof p.metadata?.srcSet === 'string'
+                        ? p.metadata.srcSet
+                        : undefined
+                    }
                     sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
                     loading="lazy"
                     fetchPriority="low"
@@ -643,7 +650,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       </div>
       <Diptychs pairs={pairs} open={open} photos={photos} />
       {!hasPair && (
-        <section className="gates">
+        <section ref={gates} className="gates">
           {[
             ['teacher', '我的镜头', 'Through my eyes', 'h2'],
             ['kids', '小小摄影师', 'Through their eyes', 'k1'],
@@ -655,7 +662,19 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
               <a className="gate" href={'#/' + path} key={path}>
                 {photo && (
                   <picture>
-                    <img src={photo.src} alt="" loading="lazy" />
+                    <img
+                      width={photo.width}
+                      height={photo.height}
+                      src={nearGates ? photo.src : undefined}
+                      srcSet={
+                        nearGates && typeof photo.metadata?.srcSet === 'string'
+                          ? photo.metadata.srcSet
+                          : undefined
+                      }
+                      sizes="(max-width: 700px) 86vw, 40vw"
+                      alt=""
+                      loading="lazy"
+                    />
                   </picture>
                 )}
                 <div>

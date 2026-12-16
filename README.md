@@ -29,7 +29,7 @@
 
 使用 Node.js 24。执行 `npm ci` 后，`npm run dev` 启动开发服务器，`npm run build` 构建，`npm run preview` 预览构建结果。日常演示使用 `npm run dev -- --mode test`，不读取正式连接参数。
 
-- `npm test` 运行单元测试、类型检查和演示构建，并在项目子路径上用 Chromium 验证桌面和手机流程。优先使用 `CHROME_PATH` 或系统的 `/usr/bin/chromium`。没有系统浏览器时先运行 `npx playwright install --with-deps chromium`。
+- `npm test` 运行单元测试、类型检查和演示构建，并在项目子路径上用 Chromium 验证桌面和手机流程。最后用模拟接口检查云端首屏、撤回过滤和重试，不访问正式服务。优先使用 `CHROME_PATH` 或系统的 `/usr/bin/chromium`。没有系统浏览器时先运行 `npx playwright install --with-deps chromium`。
 - `npm run test:rooms` 另测 5,005 张照片、472 个日期、手势、翻页、作品跨展厅切换、慢网、选片和历史返回。隔离的测试页面使用虚构数据。
 - `npm run stationery` 在本机从站内题字、云层、季节插画和相机标志渲染链接明信片与主屏幕图标。渲染页不读取档案。GitHub Pages 的所有哈希地址共用同一张静态分享图。
 

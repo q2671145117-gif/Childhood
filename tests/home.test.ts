@@ -44,3 +44,14 @@ test('a small library never invents a date match or adds demo work', () => {
   assert.equal(pairs.length, 0)
   assert.deepEqual(ribbon, photos)
 })
+
+test('a small album never repeats an exposure in the four prints around the introduction', () => {
+  const photos = [photo(1, 1), photo(2, 2), photo(3, 3)]
+  for (const length of [1, 2, 3]) {
+    const small = photos.slice(0, length)
+    const { picks } = sequence(small, [small[0].id])
+    assert.equal(picks.length, length)
+    assert.deepEqual(new Set(picks), new Set(small))
+    if (length > 1) assert.notEqual(picks[0], small[0])
+  }
+})

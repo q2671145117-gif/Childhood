@@ -12,6 +12,14 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             includeDependenciesRecursively: false,
             groups: [
+              ...(config
+                ? [
+                    {
+                      name: 'arrival',
+                      test: /src[\\/](?:cloud[\\/](?:arrival|settings|catalog|environment)|seed)\.ts$/,
+                    },
+                  ]
+                : []),
               // Give React one stable URL across editions. Shared line icons
               // would otherwise arrive individually on a cold deep link.
               { name: 'runtime', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
@@ -34,11 +42,27 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml(_html, { bundle }) {
           // Only the opening visit needs the long scroll and its timeline.
           // Begin these requests with the shell instead of waiting for React.
-          const scripts = Object.values(bundle ?? {})
+          const chunks = Object.values(bundle ?? {})
+          const arrival = config && chunks.find((item) => item.type === 'chunk' && item.name === 'arrival')
+          const scripts = chunks
             .filter((item) => item.type === 'chunk' && ['Home', 'gsap'].includes(item.name))
             .map((item) => './' + item.fileName)
           if (!scripts.length) return []
           return [
+            ...(arrival
+              ? [
+                  {
+                    tag: 'script',
+                    injectTo: 'head-prepend' as const,
+                    attrs: {
+                      type: 'module',
+                      async: true,
+                      crossorigin: 'anonymous',
+                      src: './' + arrival.fileName,
+                    },
+                  },
+                ]
+              : []),
             {
               tag: 'script',
               injectTo: 'head',

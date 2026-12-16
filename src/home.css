@@ -401,6 +401,7 @@
   padding-block: 7svh;
 }
 .gate img {
+  height: auto;
   max-height: 54svh;
   width: 100%;
   object-fit: contain;

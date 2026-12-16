@@ -65,9 +65,17 @@ export function sequence(photos: Photo[], coverIds: string[]) {
       if (candidates.length === 28) break
     }
   }
-  const picks = ['p3', 'p1', 'k5', 'p5'].map(
-    (id, i) => photos.find((p) => !p.cloud && p.id === id) ?? candidates[i] ?? photos[i],
-  )
+  // A tiny archive can run out of non-cover pictures. Fill each remaining
+  // spot from the other prints exactly once, even when a cover is first.
+  const picks: Photo[] = []
+  const unused = (p: Photo) => !picks.includes(p)
+  for (const id of ['p3', 'p1', 'k5', 'p5']) {
+    const next =
+      photos.find((p) => !p.cloud && p.id === id && unused(p)) ??
+      candidates.find(unused) ??
+      photos.find(unused)
+    if (next) picks.push(next)
+  }
 
   if (rest.length <= 24) {
     const pool = rest.length >= 4 ? rest : photos

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import * as local from './local'
 import { cloud } from './cloud/environment'
-import { fetchPublicArchive } from './cloud/catalog'
-import { emptySettings, publicSettings } from './cloud/settings'
+import { readExhibition } from './cloud/arrival'
+import { emptySettings } from './cloud/settings'
 import type { Studio } from './cloud/studio'
 import type { Change, Person, Photo, Progress, Settings, Upload, UploadReport } from './types'
 export type { Upload } from './types'
@@ -69,10 +69,7 @@ export async function refreshPublic() {
   if (!cloud) return
   const request = ++revision
   try {
-    const [{ photos, people }, settings] = await Promise.all([
-      fetchPublicArchive(cloud.archive),
-      publicSettings().catch(() => emptySettings),
-    ])
+    const [{ photos, people }, settings] = await readExhibition(cloud.archive)
     if (request !== revision) return
     const ids = new Set(photos.map((p) => p.id))
     const next = {
