@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import type { Pair } from './homeSequence'
 import { useApproach } from './useApproach'
+import { layoutOfPair, turnPrints } from './turnPrints'
 import './diptychs.css'
 
 // A default upload label is already printed as the date below the pair.
@@ -20,7 +21,7 @@ function ExhibitionLink({ kids = false }: { kids?: boolean }) {
 
 function preview(p: Photo, sizes: string) {
   return {
-    src: p.src.startsWith('blob:') ? p.thumb : p.src,
+    src: p.src,
     srcSet: typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined,
     sizes,
   }
@@ -94,11 +95,139 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
     const top = el.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(frame).top) + distance
     window.scrollTo({ top, behavior: 'smooth' })
   }
+  const [reversed, reverse] = useState(!!history.state?.lookThrough)
+  const pending = useRef<ReturnType<typeof layoutOfPair> | null>(null)
+  const start = useRef<{ id: number; x: number; y: number } | null>(null)
+  const moved = useRef(false)
+  useLayoutEffect(() => {
+    if (!pending.current || !stage.current) return
+    const before = pending.current
+    pending.current = null
+    return turnPrints(stage.current, before)
+  }, [reversed, current])
+  function exchange() {
+    const el = stage.current!
+    if (el.hasAttribute('data-turning')) return
+    history.replaceState({ ...history.state, lookThrough: !reversed }, '')
+    if (!reduced()) {
+      pending.current = layoutOfPair(el)
+      el.toggleAttribute('data-reset', true)
+    }
+    reverse(!reversed)
+  }
   if (!pair) return null
-
   const { teacher, kids } = pair
+  const lead = reversed ? kids : teacher
+  const detail = reversed ? teacher : kids
   const pose = (i: number) => (i < current ? 'past' : i === current ? 'present' : 'next')
-  const childNote = kids.caption || caption(kids)
+
+  function exposure(eye: keyof Pair) {
+    const child = eye === 'kids',
+      full = reversed === child
+    const p = pair[eye]
+    const title = caption(p)
+    const note = p.caption || title
+    const byline = child ? p.child : ''
+    const english = child ? 'Through their eyes' : 'Through my eyes'
+    const large = '(max-width: 780px) 90vw, 55vw'
+    const small = '(max-width: 780px) 46vw, 29vw'
+    return (
+      <figure key={eye} className={full ? 'duet-lead' : 'duet-child'}>
+        <div className={full ? 'duet-enlarger' : 'duet-print'} data-exposure={eye}>
+          <button
+            className={full ? 'duet-large' : undefined}
+            aria-label={'查看原幅 ' + p.title}
+            onPointerDown={(e) => {
+              moved.current = false
+              if (!e.isPrimary || e.button !== 0) {
+                start.current = null
+                return
+              }
+              start.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerCancel={() => {
+              start.current = null
+            }}
+            onPointerUp={(e) => {
+              const origin = start.current
+              if (!origin || e.pointerId !== origin.id) return
+              start.current = null
+              const dx = e.clientX - origin.x,
+                dy = e.clientY - origin.y
+              moved.current = Math.hypot(dx, dy) > 9
+              if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+              const target = current + (dx < 0 ? 1 : -1)
+              if (target >= 0 && target < length) select(target)
+            }}
+            onClick={(e) => {
+              if (!moved.current || e.detail === 0) open(collection, current * 2 + (child ? 1 : 0))
+            }}
+          >
+            {pairs.map((duo, i) => {
+              const print = duo[eye]
+              const active = i === current
+              // Never leave a hole when the day changes. Warm only small
+              // proofs of the neighbouring pairs. A failed large file also
+              // leaves the corresponding photograph and link intact.
+              return (
+                <span key={print.id} className={pose(i)}>
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    src={near ? print.thumb : undefined}
+                    alt={active ? p.title : ''}
+                  />
+                  {near && active && print.src !== print.thumb && !print.src.startsWith('blob:') && (
+                    <img
+                      key={print.src}
+                      className="duet-detail"
+                      alt=""
+                      decoding="async"
+                      draggable={false}
+                      {...preview(print, full ? large : small)}
+                      onLoad={(e) => e.currentTarget.toggleAttribute('data-ready', true)}
+                      onError={(e) => e.currentTarget.removeAttribute('data-ready')}
+                    />
+                  )}
+                </span>
+              )
+            })}
+            {full && <Scan aria-hidden />}
+          </button>
+          {!full && (
+            <svg
+              aria-hidden
+              className="duet-glint"
+              key={p.id}
+              viewBox="0 0 82 80"
+              strokeWidth="3.3"
+              strokeLinecap="round"
+              fill="none"
+            >
+              <path d="M8 30 Q11 21 10 10 M27 42 Q36 27 51 15 M38 61 Q52 56 64 57" />
+            </svg>
+          )}
+        </div>
+        <figcaption className={full ? 'duet-legend' : 'duet-credit'}>
+          <ExhibitionLink kids={child} />
+          {full ? (
+            <strong key={p.id}>
+              {title || (!byline && <em>{english}</em>)}
+              {byline && <small>{byline} 摄</small>}
+            </strong>
+          ) : (
+            <div key={p.id} className="duet-quote">
+              {!note && !byline && <em>{english}</em>}
+              {note && <p>{p.caption ? '「' + note + '」' : note}</p>}
+              {byline && <small>{byline} 摄</small>}
+            </div>
+          )}
+        </figcaption>
+      </figure>
+    )
+  }
   return (
     <section
       ref={root}
@@ -108,11 +237,11 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
     >
       <div className="duet" ref={stage}>
         <div className="duet-light" aria-hidden="true">
-          {pairs.map(({ teacher }, i) => (
+          {pairs.map((duo, i) => (
             <img
-              key={teacher.id}
+              key={duo.teacher.id}
               alt=""
-              src={near ? teacher.thumb : undefined}
+              src={near ? duo[reversed ? 'kids' : 'teacher'].thumb : undefined}
               loading="lazy"
               className={pose(i)}
             />
@@ -122,75 +251,43 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
           className="duet-layout"
           style={
             {
-              '--lead-ratio': teacher.width / teacher.height,
-              '--print-ratio': kids.width / kids.height,
+              '--lead-ratio': lead.width / lead.height,
+              '--print-ratio': detail.width / detail.height,
             } as CSSProperties
           }
         >
           <div className="duet-heading">
+            <button
+              className="counterturn"
+              aria-label="交换两张照片"
+              aria-pressed={reversed}
+              onClick={exchange}
+              title={reversed ? '切换到老师的视角' : '切换到孩子的视角'}
+            >
+              <svg
+                width="54"
+                height="54"
+                aria-hidden
+                fill="none"
+                viewBox="0 0 64 64"
+                stroke="currentColor"
+                strokeWidth="1.55"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10 34Q9 13 31 11 44 10 51 22L50 12M51 22L41 21 M54 31Q55 51 33 53 19 54 13 42L13 52M13 42L23 43" />
+                <path
+                  stroke="#c58d38"
+                  d="M26 27L37 26Q40 25 40 27L41 37L25 38L24 28Z M28 32L30 34L34 29L39 35 M29 22V19M34 22L36 18"
+                />
+              </svg>
+              <span>换个视角</span>
+            </button>
             <em>Side by side</em>
             <h2>同一天，两种目光</h2>
           </div>
-          <figure className="duet-lead">
-            <button
-              className="duet-large"
-              onClick={() => open(collection, current * 2)}
-              aria-label={'查看原幅 ' + teacher.title}
-            >
-              {pairs.map(({ teacher }, i) => (
-                <img
-                  key={teacher.id}
-                  draggable="false"
-                  loading="lazy"
-                  decoding="async"
-                  {...(near && preview(teacher, '(max-width: 780px) 90vw, 55vw'))}
-                  className={pose(i)}
-                  alt={i === current ? teacher.title : ''}
-                />
-              ))}
-              <Scan aria-hidden="true" />
-            </button>
-            <figcaption className="duet-legend">
-              <ExhibitionLink />
-              <strong key={teacher.id}>{caption(teacher) || <em>Through my eyes</em>}</strong>
-            </figcaption>
-          </figure>
-          <figure className="duet-child">
-            <div className="duet-print">
-              <button onClick={() => open(collection, current * 2 + 1)} aria-label={'查看原幅 ' + kids.title}>
-                {pairs.map(({ kids }, i) => (
-                  <span key={kids.id} className={pose(i)}>
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      draggable="false"
-                      {...(near && preview(kids, '(max-width: 780px) 46vw, 29vw'))}
-                      alt={i === current ? kids.title : ''}
-                    />
-                  </span>
-                ))}
-              </button>
-              <svg
-                aria-hidden="true"
-                className="duet-glint"
-                key={kids.id}
-                viewBox="0 0 82 80"
-                strokeWidth="3.3"
-                strokeLinecap="round"
-                fill="none"
-              >
-                <path d="M8 30 Q11 21 10 10 M27 42 Q36 27 51 15 M38 61 Q52 56 64 57" />
-              </svg>
-            </div>
-            <figcaption className="duet-credit">
-              <ExhibitionLink kids />
-              <div key={kids.id} className="duet-quote">
-                {!childNote && !kids.child && <em>Through their eyes</em>}
-                {childNote && <p>{kids.caption ? '「' + childNote + '」' : childNote}</p>}
-                {kids.child && <small>{kids.child} 摄</small>}
-              </div>
-            </figcaption>
-          </figure>
+          {exposure('teacher')}
+          {exposure('kids')}
           <div className="duet-steps">
             <a href={'#/dates/' + date} aria-label={'查看 ' + date + ' 的相册'}>
               {date.replaceAll('-', ' . ')} <ArrowUpRight size={15} />

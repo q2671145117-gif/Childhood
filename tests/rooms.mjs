@@ -210,6 +210,27 @@ try {
     await get('.hero:not(:has(.live[data-field="high"]))').waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
     await get('.hero .live[data-field="high"]').waitFor()
+    await get('.duet').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await get('.duet-large .duet-detail[data-ready]').waitFor()
+    const anchor = await get('.duet-steps').evaluate((el) => el.offsetTop)
+    const day = await get('.duet-steps a').getAttribute('href')
+    const credit = await get('.duet-print .present img').getAttribute('alt')
+    await get('.counterturn').tap()
+    await get('.duet[data-turning]').waitFor()
+    await get('.duet:not([data-turning])').waitFor()
+    assert.equal(await get('.duet-large .present img').getAttribute('alt'), credit)
+    assert.equal(await get('.duet-steps').evaluate((el) => el.offsetTop), anchor)
+    // Drag at the actual print after Chromium has reapplied the new visual
+    // viewport and any scroll anchoring from the orientation change.
+    await get('.duet-large').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(() => {
+      const r = document.querySelector('.duet-large').getBoundingClientRect()
+      return r.top > 0 && r.bottom < innerHeight
+    })
+    await swipe('.duet-large')
+    await page.waitForFunction(() => document.querySelector('.duet-steps span')?.innerText.startsWith('02'))
+    assert.equal(await get('.duet-steps a').getAttribute('href'), day)
+    assert.equal(await page.locator('dialog').count(), 0)
     await goto('kids', '.line-print[aria-current]')
     await swipe('.sun-line')
     await page.waitForFunction(() => document.querySelector('.frame-steps strong')?.innerText === '02')

@@ -446,7 +446,7 @@ function observeHomeText(root: HTMLElement) {
   })
   const restoredY = history.state?.y || 0
   const text = root.querySelectorAll(
-    '.story-note > em, .story-note p span, .duet-heading > *, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .indexes a span',
+    '.story-note > em, .story-note p span, .duet-heading > em, .duet-heading > h2, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .indexes a span',
   )
   for (const el of text) {
     if (restoredY && el.getBoundingClientRect().top + scrollY < restoredY + innerHeight) continue

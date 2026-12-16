@@ -42,16 +42,20 @@
   opacity: 0.12;
 }
 .duet-layout {
-  --lead-w: min(56vw, 106svh, calc(67svh * var(--lead-ratio)));
+  --avenue: clamp(78px, 6.8vw, 12svh);
+  --slot: min(55vw, 106svh, 94vw - var(--side-w) - var(--avenue));
+  --lead-w: min(var(--slot), calc(67svh * var(--lead-ratio)));
   --side-w: max(294px, min(30vw, 58svh));
   --print-w: min(26.8vw, 52svh, calc(35svh * var(--print-ratio)));
   display: grid;
-  grid-template-columns: auto var(--side-w);
+  grid-template-columns: var(--slot) var(--side-w);
   grid-template-areas: 'teacher title' 'teacher child' 'teacher timeline';
-  grid-template-rows: auto auto auto;
+  /* The date, arrows and exchange lever stay in place across aspect changes. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(75svh, 100% - 36px);
   align-items: center;
   justify-items: center;
-  gap: clamp(16px, 3.6svh, 54px) min(6vw, 12svh);
+  gap: clamp(16px, 3.6svh, 54px) var(--avenue);
   position: relative;
 }
 .duet-lead {
@@ -72,7 +76,7 @@
   clip-path: inset(calc(var(--arrival) * 14%) calc(var(--arrival) * 10%));
   opacity: calc(1 - var(--arrival));
 }
-.duet-large img {
+.duet-large > span {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -124,7 +128,7 @@
   align-items: center;
   gap: 0.55em;
   white-space: nowrap;
-  font: 400 clamp(18px, 1.48vw, 30px)/1.5 var(--serif);
+  font: 400 clamp(18px, min(1.48vw, 2.7svh), 30px)/1.5 var(--serif);
   letter-spacing: 0.13em;
   min-height: 44px;
 }
@@ -138,7 +142,7 @@
 }
 .duet-legend strong,
 .duet-quote {
-  font: 400 clamp(13px, 1vw, 20px)/1.6 var(--serif);
+  font: 400 clamp(13px, min(1vw, 1.86svh), 20px)/1.6 var(--serif);
   letter-spacing: 0.09em;
   color: #65675b;
   animation: ink-focus 0.55s ease-out backwards;
@@ -146,7 +150,7 @@
 .duet-legend em,
 .duet-quote em {
   color: #6e8290;
-  font: 400 clamp(19px, 1.57vw, 30px)/1.1 var(--hand);
+  font: 400 clamp(19px, min(1.57vw, 2.9svh), 30px)/1.1 var(--hand);
   letter-spacing: 0;
 }
 .duet-legend strong {
@@ -157,16 +161,15 @@
 .duet-heading {
   grid-area: title;
   text-align: center;
-  transform: translateY(calc(var(--arrival) * 6svh));
 }
 .duet-heading em {
   display: block;
   color: #b77e32;
-  font: 400 clamp(32px, 3vw, 72px)/1.12 var(--hand);
+  font: 400 clamp(32px, min(3vw, 5.7svh), 72px)/1.12 var(--hand);
   rotate: -5deg;
 }
 .duet-heading h2 {
-  font: 400 clamp(20px, 1.75vw, 40px)/1.4 var(--serif);
+  font: 400 clamp(20px, min(1.75vw, 3svh), 40px)/1.4 var(--serif);
   letter-spacing: 0.17em;
   margin-top: 0.6em;
 }
@@ -175,7 +178,7 @@
   display: grid;
   width: 100%;
   justify-items: center;
-  gap: clamp(10px, 2svh, 30px);
+  gap: clamp(6px, 1.55svh, 21px);
   transform: translateY(calc(var(--arrival) * 14svh + var(--drift) * 2.8svh));
   opacity: calc(1 - var(--arrival));
 }
@@ -218,11 +221,6 @@
   opacity: 0;
   transform: translate3d(-6%, -18%, -140px) rotate(-10deg) rotateX(36deg);
 }
-.duet-print img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .duet-print .present {
   z-index: 1;
 }
@@ -247,6 +245,7 @@
 }
 .duet-credit {
   width: 100%;
+  margin-top: 0;
 }
 .duet-quote {
   text-align: right;
@@ -278,7 +277,7 @@
 }
 .duet-steps a,
 .duet-steps span {
-  font: 500 clamp(15px, 1.17vw, 24px)/1.4 var(--roman);
+  font: 500 clamp(15px, min(1.17vw, 2.2svh), 24px)/1.4 var(--roman);
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.08em;
   gap: 0.55em;
@@ -326,12 +325,16 @@
     --stage-height: max(570px, 100svh - var(--stage-top));
   }
   .duet-layout {
-    --lead-w: min(88vw, calc(36svh * var(--lead-ratio)));
+    --frame-h: min(35svh, 74vw);
+    --lead-w: min(var(--side-w), var(--frame-h) * var(--lead-ratio));
+    --lower-h: min(21svh, 42vw);
     --side-w: min(88vw, 76svh);
-    --print-w: min(43vw, calc(22svh * var(--print-ratio)));
+    --print-w: min(43vw, var(--lower-h) * var(--print-ratio));
     grid-template-areas: 'title' 'teacher' 'child' 'timeline';
     grid-template-columns: var(--side-w);
-    gap: clamp(15px, 3.6svh, 40px);
+    grid-template-rows: 44px calc(var(--frame-h) + 50px) var(--lower-h) 44px;
+    height: auto;
+    gap: clamp(12px, 2.7svh, 36px);
   }
   .duet-legend em,
   .duet-quote em {
@@ -394,9 +397,12 @@
 }
 @media (max-height: 654px) and (min-width: 801px) {
   .duet-layout {
+    --avenue: 5vw;
     --side-w: max(295px, 31vw);
-    --lead-w: min(52vw, calc(70svh * var(--lead-ratio)));
-    column-gap: 4vw;
+    --slot: min(52vw, 94vw - var(--side-w) - var(--avenue));
+    --lead-w: min(var(--slot), calc(70svh * var(--lead-ratio)));
+    height: max(450px, 75svh);
+    column-gap: var(--avenue);
   }
 }
 @media (max-height: 730px) {
@@ -424,10 +430,13 @@
   }
   .duet-layout {
     --side-w: clamp(246px, 37vw, 338px);
-    --lead-w: min(96vw - var(--side-w) - 5vw, 53vw, (88svh - 100px) * var(--lead-ratio));
-    --print-w: min(27vw, 33svh * var(--print-ratio));
+    --slot: min(96vw - var(--side-w) - 5vw, 53vw);
+    grid-template-rows: 44px minmax(0, 1fr) 44px;
+    height: calc(var(--stage-height) - 6svh);
+    --lead-w: min(var(--slot), (88svh - 100px) * var(--lead-ratio));
+    --print-w: min(27vw, (var(--stage-height) - 27svh - 88px) * var(--print-ratio));
     grid-template-areas: 'teacher title' 'teacher child' 'teacher timeline';
-    grid-template-columns: auto var(--side-w);
+    grid-template-columns: var(--slot) var(--side-w);
     gap: 2svh 5vw;
   }
   .duet-heading {
@@ -446,7 +455,7 @@
   }
   .duet-child {
     grid-template-columns: 1fr;
-    gap: 1.7svh;
+    gap: 2.2svh;
   }
   .duet-credit,
   .duet-legend {
@@ -482,4 +491,134 @@
   .duet-steps i {
     width: 18px;
   }
+}
+
+.duet [data-exposure] button {
+  touch-action: pan-y pinch-zoom;
+}
+.duet [data-exposure] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  grid-area: 1/1;
+}
+.duet [data-exposure] button > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.duet-detail {
+  opacity: 0;
+  transition: opacity 0.55s;
+}
+.duet-detail[data-ready] {
+  opacity: 1;
+}
+.duet-layout .duet-lead {
+  z-index: 1;
+}
+.duet[data-reset] .duet-layout * {
+  transition: none !important;
+}
+.duet[data-turning] .duet-glint {
+  visibility: hidden;
+}
+.duet[data-turning] figcaption {
+  animation: ink-focus 0.57s 0.31s backwards;
+}
+.duet-legend strong {
+  text-align: right;
+}
+.duet-legend strong small {
+  display: block;
+}
+.duet-heading em,
+.duet-heading h2 {
+  position: relative;
+  top: calc(var(--arrival) * 6svh);
+}
+.counterturn {
+  position: absolute;
+  z-index: 2;
+  left: calc(100% - var(--side-w) - var(--avenue) * 0.5);
+  top: 51%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  color: #5f6955;
+  min-width: 44px;
+  min-height: 44px;
+  align-content: center;
+}
+.counterturn svg {
+  width: clamp(41px, 3.65vw, 61px);
+  height: auto;
+  transition: transform 0.86s cubic-bezier(0.39, 0.08, 0.14, 1);
+}
+.counterturn span {
+  font: 12px/1.6 var(--serif);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.counterturn:hover {
+  color: #a56616;
+}
+.counterturn:hover svg {
+  transform: rotate(13deg);
+}
+.counterturn[aria-pressed='true'] svg {
+  transform: rotate(360deg);
+}
+.counterturn[aria-pressed='true']:hover svg {
+  transform: rotate(345deg);
+}
+@media (max-aspect-ratio: 1/1), (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  .counterturn {
+    position: static;
+    translate: none;
+  }
+  .counterturn span {
+    display: none;
+  }
+  .duet-heading {
+    gap: min(3vw, 20px);
+  }
+  .duet-heading em,
+  .duet-heading h2 {
+    white-space: nowrap;
+  }
+}
+@media (max-height: 654px) and (min-width: 801px) and (min-aspect-ratio: 1/1) {
+  .counterturn span {
+    display: none;
+  }
+}
+@media (max-width: 355px), (max-height: 500px) and (orientation: landscape) and (max-width: 682px) {
+  .duet-heading {
+    gap: 7px;
+  }
+  .duet-heading em {
+    font-size: 18px;
+  }
+  .duet-heading h2 {
+    font-size: 16px;
+    letter-spacing: 0.04em;
+  }
+  .counterturn svg {
+    width: 34px;
+  }
+}
+.duet-heading {
+  align-self: start;
+}
+.duet-steps {
+  align-self: end;
+}
+.duet-child {
+  align-self: center;
+}
+.duet-legend {
+  min-width: 0;
 }
