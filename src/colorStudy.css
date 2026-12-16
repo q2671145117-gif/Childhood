@@ -31,6 +31,7 @@
   margin: 0 var(--edge);
   display: grid;
   grid-template-columns: 58% 42%;
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
   container-type: size;
@@ -517,6 +518,8 @@
     width: 100%;
     height: 50%;
     max-height: none;
+    min-height: 0;
+    aspect-ratio: auto;
   }
   .drop {
     display: flex;

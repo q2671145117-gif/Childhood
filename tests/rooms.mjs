@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const fixture = `
 const originals = seed.slice()
 const mode = new URLSearchParams(location.search).get('case')
-const size=mode==='large'||mode==='burst'?5000:mode==='mixed'?240:1
+const size=mode==='large'||mode==='burst'?5000:mode==='mixed'?240:mode==='journal'?3:1
 const days=mode==='large'?472:mode==='mixed'?13:1
 const films=[]
 const seasons=Array.from({length:days},(_,i)=>new Date(Date.UTC(2025,11,12)-i*86400000).toISOString().slice(0,10))
@@ -699,13 +699,21 @@ try {
     }
     await read(0)
     await page.keyboard.press('End')
-    await read(7)
+    await read(9)
     await get('.book-year select').selectOption('2024')
     await read(0)
     assert.equal(await get('.book-year select').inputValue(), '2024')
     await page.setViewportSize({ width: 568, height: 320 })
     await get('.album-head .scene-links').waitFor()
     await read(0)
+    await page.goto(url + '?case=journal#/kids/colors')
+    await get('.drop').waitFor()
+    assert(
+      await get('.picker').evaluate((el) => {
+        const { y, height } = el.getBoundingClientRect()
+        return y > 90 && y + height < document.querySelector('.pigment-shelf').getBoundingClientRect().top
+      }),
+    )
     // Closing the lazy wall must not change the height of a different room.
     await page.goto(url + '?case=journal#/kids')
     const line = get('.line-print[aria-current]')
