@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import {
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -24,6 +25,7 @@ type Props = {
   list: Photo[]
   index: number
   onClose: () => void
+  onScreening?: () => void
   onIndex: (index: number) => void
 }
 type Point = { x: number; y: number }
@@ -139,7 +141,7 @@ function Exposure({
   )
 }
 
-export default function Viewer({ list, index, onIndex, onClose, autoplay }: Props) {
+export default function Viewer({ list, index, onIndex, onClose, onScreening, autoplay }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const spring = useRef<Animation | null>(null)
@@ -163,16 +165,18 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
   const selected = useSelection()
   const lit = selected.includes(photo.id)
   const selectable = tray.available(photo.id)
-  const [message, report] = useState('')
+  const [message, report] = useState<{ add: boolean; count: number }>()
+  const [reading, hold] = useState(false)
   useLayoutEffect(() => {
-    if (!message) return
-    const timeout = window.setTimeout(() => report(''), 2600)
+    if (!message || reading) return
+    const timeout = window.setTimeout(() => report(undefined), message.add ? 4000 : 2200)
     return () => window.clearTimeout(timeout)
-  }, [message])
+  }, [message, reading])
   function star() {
     const result = tray.toggle(photo.id)
     if (!result) return
-    report(result.add ? '放映室已选 ' + result.count + ' 张　·　刷新后清空' : '已从放映室移出')
+    hold(false)
+    report(result)
     wake()
   }
   const byline = photo.cloud ? photo.photographerLabel : photo.category === 'kids' ? photo.child : ''
@@ -576,8 +580,24 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
       </div>
       {(projection.notice || message) && (
         <p role="status" className={'pv-notice' + (projection.notice ? '' : ' pv-mark')}>
-          {!projection.notice && <Star lit={lit} />}
-          {projection.notice || message}
+          {projection.notice ||
+            (message && (
+              <>
+                <Star lit={message.add} />
+                {message.add ? '已选 ' + message.count + ' 张　·　刷新后清空' : '已从放映室移出'}
+                {message.add && onScreening && (
+                  <button
+                    className="pv-visit"
+                    aria-label="进入放映室"
+                    onFocus={() => hold(true)}
+                    onBlur={() => hold(false)}
+                    onClick={onScreening}
+                  >
+                    去放映 <ArrowUpRight aria-hidden />
+                  </button>
+                )}
+              </>
+            ))}
         </p>
       )}
       <div className="pv-controls" onClick={wake}>

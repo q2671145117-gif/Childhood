@@ -14,6 +14,31 @@ function save(fields: object) {
 }
 
 type Scope = Photo['category'] | ''
+type Bookmark = {
+  path: string
+  author?: string
+  position: number
+  query: string
+  day: string
+  category: Scope
+  focus: string
+  center: string
+  top: number
+  width: number
+  height: number
+  count: number
+}
+// Each browser entry can return to its own sheet. Only an opaque handle
+// goes into history, never a search string, photograph or list of results.
+const bookmarks = new Map<string, Bookmark>()
+function visit() {
+  const { sheetVisit, author, position = 0 } = history.state ?? {}
+  const path = location.hash
+  const old = bookmarks.get(sheetVisit)
+  if (old?.path === path && old.author === author && old.position === position)
+    return { key: sheetVisit as string, path, old }
+  return { key: crypto.getRandomValues(new Uint32Array(2)).join('-'), path, old: undefined }
+}
 export type FinderTools = {
   query: string
   search: (s: string) => void
@@ -29,20 +54,22 @@ export default function Contact({
   open,
   finder,
 }: GalleryProps & { finder?: ComponentType<FinderTools> }) {
-  const [category, filterBy] = useState<Scope>('')
+  const [origin] = useState(visit)
+  const resume = useRef(origin.old)
+  const [category, filterBy] = useState<Scope>(origin.old?.category ?? '')
   const [initial] = useState(() =>
     finder && history.state?.position == null
       ? ''
-      : photos[mod(history.state?.position || 0, photos.length)]?.id,
+      : (photos[mod(history.state?.position || 0, photos.length || 1)]?.id ?? ''),
   )
-  const [focused, mark] = useState(initial)
-  const [day, choose] = useState('')
-  const [query, search] = useState('')
+  const [focused, mark] = useState(origin.old?.focus ?? initial)
+  const [day, choose] = useState(origin.old?.day ?? '')
+  const [query, search] = useState(origin.old?.query ?? '')
   const [dense, density] = useState(!!history.state?.sheetDense)
   const view = useRef<HTMLDivElement>(null)
   const [viewport, measure] = useState({ width: 0, height: 0 })
   const [scroll, shift] = useState(0)
-  const anchor = useRef(initial)
+  const anchor = useRef(origin.old?.center ?? initial)
   const wanted = useRef<number | null>(null)
   const { width, height } = viewport
   const narrow = width < 670
@@ -91,7 +118,7 @@ export default function Contact({
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
-    if (!width) return
+    if (!width || !height) return
     const el = view.current!
     const prev = prior.current
     let id = anchor.current
@@ -103,11 +130,41 @@ export default function Contact({
     }
     const index = id ? list.findIndex((p) => p.id === id) : -1
     const row = rows.find((r) => index >= r.start && index < r.end)
-    el.scrollTop = row ? row.y + (row.height - height) / 2 : 0
+    const saved = resume.current
+    if (saved && saved.width === width && saved.height === height && saved.count === list.length && row)
+      el.scrollTop = saved.top
+    else el.scrollTop = row ? row.y + (row.height - height) / 2 : 0
+    resume.current = undefined
     prior.current = { list, rows, height, criteria }
     shift(el.scrollTop)
     anchor.current = ''
   }, [sheet, height])
+  useLayoutEffect(() => {
+    if (location.hash === origin.path && history.state?.sheetVisit !== origin.key)
+      save({ sheetVisit: origin.key })
+  }, [origin])
+  useLayoutEffect(() => {
+    if (!width || !height || location.hash !== origin.path || history.state?.light) return
+    const top = view.current!.scrollTop
+    const centerRow = rows[atHeight(rows, top + height / 2)]
+    const center = centerRow && (top > 0 || !focused) ? list[centerRow.start]?.id : ''
+    bookmarks.delete(origin.key)
+    bookmarks.set(origin.key, {
+      path: origin.path,
+      author: history.state?.author,
+      position: history.state?.position ?? 0,
+      query,
+      day: filter,
+      category,
+      focus: focused,
+      center: center || '',
+      top,
+      width,
+      height,
+      count: list.length,
+    })
+    if (bookmarks.size > 24) bookmarks.delete(bookmarks.keys().next().value!)
+  }, [origin, query, filter, category, focused, rows, list, width, height, scroll])
   useLayoutEffect(() => {
     if (wanted.current === null) return
     const button = view.current?.querySelector<HTMLButtonElement>('[data-place="' + wanted.current + '"]')
@@ -170,6 +227,12 @@ export default function Contact({
     view.current!.querySelector<HTMLButtonElement>('[data-place="0"]')?.focus({ preventScroll: true })
   }
   function inspect(i: number) {
+    const bookmark = bookmarks.get(origin.key)
+    if (bookmark) {
+      bookmark.focus = list[i].id
+      bookmark.position = visible[i].index
+      bookmark.top = view.current!.scrollTop
+    }
     save({ position: visible[i].index })
     mark(list[i].id)
     open(list, i)
@@ -205,6 +268,8 @@ export default function Contact({
               <input
                 value={query}
                 type="search"
+                autoComplete="off"
+                spellCheck={false}
                 maxLength={120}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter()

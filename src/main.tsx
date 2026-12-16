@@ -262,6 +262,16 @@ function App() {
             <Viewer
               {...view}
               onClose={() => history.back()}
+              onScreening={
+                page !== 'screening'
+                  ? () => {
+                      // Replace just the viewer. Back lands on the original spread.
+                      last.current = null
+                      setView(null)
+                      present('#/screening', { light: false })
+                    }
+                  : undefined
+              }
               onIndex={(index) => {
                 last.current = { list: view.list, index }
                 setView(last.current)
