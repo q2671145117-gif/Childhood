@@ -4,7 +4,8 @@ import '@fontsource-variable/caveat'
 import '@fontsource-variable/cormorant-garamond'
 import './style.css'
 import { Camera } from './Marks'
-import Sound from './Sound'
+import { Header } from './Header'
+import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
 import { Home } from './Home'
 import type { GalleryProps, Photo } from './types'
@@ -12,6 +13,8 @@ import { canPrefetch } from './network'
 import { Presentation, type Present } from './scene'
 
 const gallery = () => import('./Gallery')
+const finder = () => import('./Find')
+const Find = lazy(finder)
 const letters = () => import('./Future')
 const Future = lazy(letters)
 const books = () => import('./Archive')
@@ -31,20 +34,14 @@ function prepare(page: string, direct = false) {
         ? books
         : page === 'future'
           ? letters
-          : null
+          : page === 'find'
+            ? finder
+            : null
   if (load) void load().catch(() => {})
 }
 prepare(location.hash.split('/')[1], true)
 
 const Admin = lazy(() => import('./AdminGate'))
-const routes = [
-  ['', '首页'],
-  ['teacher', '我的镜头'],
-  ['kids', '小小摄影师'],
-  ['dates', '时光相册'],
-  ['growth', '成长小册'],
-  ['future', '写给未来'],
-]
 const href = () => location.hash || '#/'
 const decode = (token = '') => {
   try {
@@ -56,92 +53,6 @@ const decode = (token = '') => {
 history.scrollRestoration = 'manual'
 // A viewer history entry holds no picture data. Discard a stale marker on reload.
 if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
-function Header({ page }: { page: string }) {
-  const [expanded, expand] = useState(false)
-  const header = useRef<HTMLElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const [below, setBelow] = useState(scrollY > 40)
-  useLayoutEffect(() => {
-    const scroll = () => setBelow(scrollY > 40)
-    scroll()
-    window.addEventListener('scroll', scroll, { passive: true })
-    return () => window.removeEventListener('scroll', scroll)
-  }, [page])
-  useLayoutEffect(() => expand(false), [page])
-  useEffect(() => {
-    if (!expanded) return
-    const wider = matchMedia('(min-width: 851px)')
-    const collapse = () => expand(false)
-    const close = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        collapse()
-        toggle.current?.focus()
-      }
-    }
-    // Keep keyboard and screen-reader focus on the menu while it covers the page.
-    const behind = document.querySelectorAll<HTMLElement>('main, footer')
-    behind.forEach((el) => (el.inert = true))
-    header.current?.querySelector<HTMLAnchorElement>('nav [aria-current]')?.focus({ preventScroll: true })
-    wider.addEventListener('change', collapse)
-    window.addEventListener('keydown', close)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      behind.forEach((el) => (el.inert = false))
-      wider.removeEventListener('change', collapse)
-      document.body.style.overflow = ''
-      window.removeEventListener('keydown', close)
-    }
-  }, [expanded])
-  return (
-    <header
-      ref={header}
-      className={'top ' + (expanded ? 'expanded' : page === '' && !below ? 'sky' : below ? 'below' : '')}
-    >
-      <a
-        className="brand"
-        aria-label="小小的镜头 首页"
-        href="#/"
-        onClick={() => {
-          expand(false)
-          window.scrollTo(0, 0)
-        }}
-      >
-        <Camera />
-      </a>
-      <nav aria-label="主导航">
-        {routes.map(([route, title]) => (
-          <a
-            href={'#/' + route}
-            key={route}
-            onPointerEnter={() => prepare(route)}
-            onFocus={() => prepare(route)}
-            aria-current={page === route ? 'page' : undefined}
-            onClick={() => {
-              expand(false)
-              if (href() === '#/' + route) window.scrollTo(0, 0)
-            }}
-          >
-            {title}
-          </a>
-        ))}
-        <a className="mobile-admin" href="#/admin" onClick={() => expand(false)}>
-          照片管理
-        </a>
-      </nav>
-      <Sound />
-      <button
-        ref={toggle}
-        className="toggle"
-        aria-label={expanded ? '关闭菜单' : '打开菜单'}
-        aria-expanded={expanded}
-        onClick={() => expand(!expanded)}
-      >
-        <i />
-        <i />
-      </button>
-    </header>
-  )
-}
 type Light = { list: Photo[]; index: number }
 function savePosition() {
   if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
@@ -152,8 +63,11 @@ function savePosition() {
 function RoutePosition({ path, page }: { path: string; page: string }) {
   useLayoutEffect(() => {
     document.title =
-      (page === 'admin' ? '照片管理' : routes.find((r) => r[0] === page)?.[1] || '首页') +
-      ' · 小小的镜头 | Childhood in Light'
+      (page === 'admin'
+        ? '照片管理'
+        : page === 'find'
+          ? '找照片'
+          : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
     // Long scroll sequences can exhaust WebKit's History API rate limit.
@@ -200,6 +114,8 @@ const Exhibition = memo(function Exhibition({
       kids={page === 'kids'}
       selection={props.selection}
     />
+  ) : page === 'find' ? (
+    <Find {...props} />
   ) : page === 'dates' ? (
     <Archive {...props} />
   ) : page === 'growth' ? (
@@ -257,7 +173,7 @@ function App() {
   if (!ready && page === '')
     return (
       <>
-        <Header page="" />
+        <Header page="" prepare={prepare} photos={photos} />
         <main key={path} className="opening-wait" role="status" aria-label="正在加载封面" />
       </>
     )
@@ -284,7 +200,7 @@ function App() {
     )
   return (
     <>
-      <Header page={page} />
+      <Header page={page} prepare={prepare} photos={photos} />
       <main key={path}>
         <Suspense
           fallback={
@@ -299,7 +215,7 @@ function App() {
           <RoutePosition path={path} page={page} />
         </Suspense>
       </main>
-      {!['teacher', 'kids'].includes(page) && path !== '#/dates' && (
+      {!['teacher', 'kids', 'find'].includes(page) && path !== '#/dates' && (
         <footer>
           <a
             href="#/"

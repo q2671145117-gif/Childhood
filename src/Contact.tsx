@@ -4,20 +4,37 @@ import { atHeight, contactLayout } from './contactLayout'
 import { sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
 import { clamp, mod } from './useTrack'
-import type { GalleryProps } from './types'
+import { indexPrints, searchPrints } from './photographSearch'
+import type { GalleryProps, Photo } from './types'
+import type { ReactNode, ComponentType } from 'react'
 import './contact.css'
 
-const normalize = (text: string) =>
-  text
-    .normalize('NFKC')
-    .toLocaleLowerCase()
-    .replace(/[.\s/-]+/g, '')
 function save(fields: object) {
   if (!history.state?.light) history.replaceState({ ...history.state, ...fields }, '')
 }
 
-export default function Contact({ photos, open }: GalleryProps) {
-  const [initial] = useState(() => photos[mod(history.state?.position || 0, photos.length)]?.id)
+type Scope = Photo['category'] | ''
+export type FinderTools = {
+  query: string
+  search: (s: string) => void
+  category: Scope
+  filter: (s: Scope) => void
+  matches: Photo[]
+  enter: () => void
+  count: ReactNode
+}
+
+export default function Contact({
+  photos,
+  open,
+  finder,
+}: GalleryProps & { finder?: ComponentType<FinderTools> }) {
+  const [category, filterBy] = useState<Scope>('')
+  const [initial] = useState(() =>
+    finder && history.state?.position == null
+      ? ''
+      : photos[mod(history.state?.position || 0, photos.length)]?.id,
+  )
   const [focused, mark] = useState(initial)
   const [day, choose] = useState('')
   const [query, search] = useState('')
@@ -35,15 +52,7 @@ export default function Contact({ photos, open }: GalleryProps) {
     width * (narrow ? (dense ? 0.207 : 0.355) : dense ? 0.102 : 0.19),
     Math.max(height * 0.69, 120),
   )
-  const data = useMemo(
-    () =>
-      photos.map((p, index) => ({
-        p,
-        index,
-        words: [p.title, p.child, p.caption, p.date].map(normalize).join(' '),
-      })),
-    [photos],
-  )
+  const data = useMemo(() => indexPrints(photos), [photos])
   const days = useMemo(
     () =>
       Array.from(new Set(photos.map((p) => p.date)))
@@ -53,18 +62,17 @@ export default function Contact({ photos, open }: GalleryProps) {
   )
   const filter = days.includes(day) ? day : ''
   const result = useMemo(() => {
-    const q = normalize(query)
-    const visible = data.filter(
-      (item) => (!filter || item.p.date === filter) && (!q || item.words.includes(q)),
-    )
+    const visible = searchPrints(data, query, filter, category)
     return { visible, list: visible.map((item) => item.p) }
-  }, [data, filter, query])
+  }, [data, filter, query, category])
   const { list, visible } = result
   const sheet = useMemo(
     () => contactLayout(list, width, ideal, gap, legend),
     [list, width, ideal, gap, legend],
   )
   const { rows } = sheet
+  const prior = useRef<{ list: Photo[]; rows: typeof rows; height: number; criteria: string } | null>(null)
+  const criteria = JSON.stringify([query, filter, category])
   const start = atHeight(rows, scroll - height * 0.78)
   const end = atHeight(rows, scroll + height * 1.82) + 1
   const tab = visible.findIndex((o) => o.p.id === focused)
@@ -85,12 +93,21 @@ export default function Contact({ photos, open }: GalleryProps) {
   useLayoutEffect(() => {
     if (!width) return
     const el = view.current!
-    const index = list.findIndex((p) => p.id === anchor.current)
+    const prev = prior.current
+    let id = anchor.current
+    // Reflow around the photograph in view, including during rotation and when
+    // the virtual keyboard changes height. New criteria always start at the top.
+    if (!id && prev?.criteria === criteria && prev.rows.length && scroll > 0) {
+      const old = prev.rows[atHeight(prev.rows, scroll + prev.height / 2)]
+      id = prev.list[old.start]?.id
+    }
+    const index = id ? list.findIndex((p) => p.id === id) : -1
     const row = rows.find((r) => index >= r.start && index < r.end)
     el.scrollTop = row ? row.y + (row.height - height) / 2 : 0
+    prior.current = { list, rows, height, criteria }
     shift(el.scrollTop)
     anchor.current = ''
-  }, [sheet])
+  }, [sheet, height])
   useLayoutEffect(() => {
     if (wanted.current === null) return
     const button = view.current?.querySelector<HTMLButtonElement>('[data-place="' + wanted.current + '"]')
@@ -144,14 +161,29 @@ export default function Contact({ photos, open }: GalleryProps) {
     shift(el.scrollTop)
     mark(list[next].id)
   }
+  function enter() {
+    if (!list.length) return
+    wanted.current = 0
+    view.current!.scrollTop = 0
+    shift(0)
+    mark(list[0].id)
+    view.current!.querySelector<HTMLButtonElement>('[data-place="0"]')?.focus({ preventScroll: true })
+  }
   function inspect(i: number) {
     save({ position: visible[i].index })
     mark(list[i].id)
     open(list, i)
   }
+  const count = (
+    <span className="index-count" aria-live="polite">
+      <b>{list.length}</b> 张
+    </span>
+  )
+  const Tools = finder
   return (
     <div className="print-index">
       <div className="index-tools">
+        {Tools && <Tools {...{ query, search, category, filter: filterBy, matches: list, count, enter }} />}
         <label className="sheet-date">
           <CalendarDays />
           <span>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
@@ -165,19 +197,25 @@ export default function Contact({ photos, open }: GalleryProps) {
             ))}
           </select>
         </label>
-        <span className="index-count" aria-live="polite">
-          <b>{list.length}</b> 张
-        </span>
-        <label className="index-search">
-          <Search />
-          <input
-            value={query}
-            type="search"
-            placeholder="找照片"
-            aria-label="搜索照片"
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
+        {!finder && (
+          <>
+            {count}
+            <label className="index-search">
+              <Search />
+              <input
+                value={query}
+                type="search"
+                maxLength={120}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter()
+                }}
+                placeholder="找照片"
+                aria-label="搜索照片"
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+          </>
+        )}{' '}
         <button
           aria-label={dense ? '舒展排列' : '紧凑排列'}
           title={dense ? '舒展排列' : '紧凑排列'}
@@ -192,6 +230,7 @@ export default function Contact({ photos, open }: GalleryProps) {
             <p>没有找到相符的照片</p>
             <button
               onClick={() => {
+                filterBy('')
                 choose('')
                 search('')
               }}
@@ -231,7 +270,7 @@ export default function Contact({ photos, open }: GalleryProps) {
                     />
                     {!dense && (
                       <span>
-                        <i>{ordinal(index + 1)}</i>
+                        <i>{finder ? (p.category === 'kids' ? '童' : '师') : ordinal(index + 1)}</i>
                         <span>{p.title}</span>
                       </span>
                     )}
