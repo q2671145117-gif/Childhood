@@ -3,6 +3,7 @@ import { ArrowUpRight, Scan } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import './home.css'
+import { opening as openingMusic } from './cue'
 import { Title } from './Marks'
 import CoverDial from './CoverDial'
 import { HomeLinks } from './HomeLinks'
@@ -55,6 +56,24 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
   useEffect(() => {
     if (ready || failed || !photo) onFirst(true)
   }, [ready, failed, photo, onFirst])
+  // The thumbnail may arrive seconds before the full exposure. Wait for
+  // both the iris reveal and the sharp print, including reduced motion.
+  useEffect(() => {
+    const el = hero.current
+    if (!ready || !el) return
+    openingMusic('prepare')
+    let active = true
+    const layers = [document.querySelector('.darkroom'), ...el.querySelectorAll('.frames, .live.first')]
+    const fades = layers.flatMap((layer) =>
+      (layer?.getAnimations?.() ?? []).map((animation) => animation.finished),
+    )
+    void Promise.allSettled(fades).then(() => {
+      if (active && el.isConnected) openingMusic('play')
+    })
+    return () => {
+      active = false
+    }
+  }, [ready])
   // Decode the browser's actual <picture> choice, including the portrait crop.
   // A later click cancels this handoff, leaving the displayed slide untouched.
   useLayoutEffect(() => {

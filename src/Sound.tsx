@@ -1,82 +1,46 @@
-import { useEffect, useRef, useState } from 'react'
-import { listen } from './cue'
-import type { makeSoundscape } from './score'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { player, type Playback } from './playback'
 import './sound.css'
 
 export default function Sound({ page }: { page: string }) {
-  const audio = useRef<ReturnType<typeof makeSoundscape> | null>(null)
-  const context = useRef<AudioContext | null>(null)
-  const deadline = useRef(0)
-  const [playing, setPlaying] = useState(false)
-  const [loading, load] = useState(false)
-  const [unavailable, fail] = useState(false)
-  useEffect(() => {
-    if (!unavailable) return
-    const clear = window.setTimeout(() => fail(false), 4800)
-    return () => clearTimeout(clear)
-  }, [unavailable])
-  useEffect(() => {
-    audio.current?.scene(page)
-  }, [page, loading])
-  useEffect(() => {
-    const onVisibility = () => audio.current?.play(playing)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [playing])
-  useEffect(() => {
-    const detach = listen((name, level) => audio.current?.playCue(name, level))
+  const audio = useRef<ReturnType<typeof player> | null>(null)
+  const [state, show] = useState<Playback>('off')
+  useLayoutEffect(() => {
+    const device = player(show)
+    audio.current = device
     return () => {
-      detach()
-      clearTimeout(deadline.current)
-      audio.current?.dispose()
-      void context.current?.close()
-      context.current = null
+      device.dispose()
+      audio.current = null
     }
   }, [])
-  function abort(startFailed: boolean) {
-    clearTimeout(deadline.current)
-    void context.current?.close()
-    context.current = null
-    load(false)
-    fail(startFailed)
-  }
-  async function toggle() {
-    if (loading) return abort(false)
-    if (!window.AudioContext) return
-    if (!audio.current) {
-      let attempt: AudioContext | null = null
-      load(true)
-      fail(false)
-      try {
-        // Start within the user's gesture (also required by mobile Safari).
-        // A missing output device can leave resume() pending indefinitely.
-        const ctx = new AudioContext()
-        attempt = context.current = ctx
-        deadline.current = window.setTimeout(() => abort(true), 9000)
-        const [{ makeSoundscape }] = await Promise.all([import('./score'), ctx.resume()])
-        if (context.current !== ctx) return
-        clearTimeout(deadline.current)
-        const space = makeSoundscape(ctx)
-        space.scene(page)
-        audio.current = space
-        load(false)
-      } catch {
-        if (attempt === context.current) abort(true)
-        return
-      }
+  useLayoutEffect(() => {
+    audio.current?.scene(page)
+  }, [page])
+  const [hint, invite] = useState(false)
+  useEffect(() => {
+    if (state !== 'waiting' || page) {
+      invite(false)
+      return
     }
-    audio.current.play(!playing)
-    setPlaying(!playing)
-  }
+    const appear = window.setTimeout(() => invite(true), 1100)
+    const leave = window.setTimeout(() => invite(false), 7400)
+    return () => {
+      clearTimeout(appear)
+      clearTimeout(leave)
+    }
+  }, [state, page])
+  const unavailable = state === 'failed'
+  const playing = state === 'playing'
+  const loading = state === 'starting'
   const label = !window.AudioContext
-    ? '当前浏览器不支持环境音'
+    ? '当前浏览器不支持音乐'
     : unavailable
-      ? '环境音未能载入，点按重试'
+      ? '音乐未能载入，点按重试'
       : loading
-        ? '正在开启环境音，再点一次取消'
+        ? '正在开启音乐，再点一次取消'
         : playing
-          ? '关闭环境音'
-          : '开启环境音'
+          ? '关闭音乐和环境音'
+          : '开启音乐和环境音'
   return (
     <button
       type="button"
@@ -87,7 +51,7 @@ export default function Sound({ page }: { page: string }) {
       aria-busy={loading || undefined}
       data-unavailable={unavailable || undefined}
       disabled={!window.AudioContext}
-      onClick={toggle}
+      onClick={() => audio.current?.toggle()}
     >
       <svg
         aria-hidden="true"
@@ -109,6 +73,20 @@ export default function Sound({ page }: { page: string }) {
           />
         ))}
       </svg>
+      {hint && state === 'waiting' && (
+        <span className="sound-invite" aria-hidden="true">
+          轻触听音乐
+          <svg width="64" height="7" viewBox="0 0 64 7" fill="none">
+            <path
+              d="M2 5Q25 1 61 2Q42 2 29 5"
+              stroke="var(--sun)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.6"
+            />
+          </svg>
+        </span>
+      )}
       {unavailable && (
         <span className="sound-fault" role="status">
           暂时无法播放，点按重试

@@ -1,45 +1,6 @@
 import type { Cue } from './cue'
-// A small pentatonic score. Times are in seconds, pitches in MIDI notes.
-const phrases = [
-  [
-    [0, 50],
-    [0.26, 57],
-    [1.4, 66],
-    [2.3, 69],
-    [3.2, 76],
-  ],
-  [
-    [0, 47],
-    [0.38, 54],
-    [1.1, 69],
-    [3, 66],
-    [3.92, 64],
-  ],
-  [
-    [0, 43],
-    [0.34, 50],
-    [1, 62],
-    [2.7, 69],
-    [3.4, 71],
-    [4.9, 74],
-  ],
-  [
-    [0, 45],
-    [0.2, 52],
-    [1, 62],
-    [2, 64],
-    [2.75, 57],
-  ],
-  [
-    [0, 50],
-    [0.27, 57],
-    [1, 66],
-    [3.8, 64],
-    [4.4, 62],
-  ],
-]
+import { hz, tomorrow } from './tomorrow'
 
-const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 const notes = [74, 76, 78, 81, 83, 86, 88, 90]
 export function makeSoundscape(context: AudioContext) {
   const gain = (level: number, output: AudioNode) => {
@@ -172,34 +133,22 @@ export function makeSoundscape(context: AudioContext) {
     }
   }
 
-  let next = 0.1
-  let bar = 0
-  function schedule() {
-    if (next > context.currentTime + 1) return
-    next = Math.max(next, context.currentTime + 0.05)
-    for (const [delay, note] of phrases[bar]) {
-      const frequency = hz(note)
-      const start = next + delay
-      const amplitude = note < 58 ? 0.21 : 0.14
-      tone(start, frequency, amplitude, 6.8)
-      tone(start, frequency * 1.002, amplitude / 3, 5)
-      tone(start, frequency * 2.003, amplitude / 4, 2)
-      tone(start, frequency * 3.01, amplitude / 9, 0.75)
-    }
-    if ((bar === 1 || bar === 4) && (scene === '' || scene === 'kids')) {
+  const music = tomorrow(context, score)
+  let nextCall = context.currentTime + 20
+  const schedule = () => {
+    music(scene)
+    // Keep the original two-note call in the outdoor rooms, behind the keys.
+    if (context.currentTime + 0.65 < nextCall) return
+    const at = Math.max(nextCall, context.currentTime + 0.035)
+    if (scene === '' || scene === 'kids') {
       const pitch = 1710 + Math.random() * 420
-      tone(next + 5.1, pitch, 0.012, 0.21, pitch * 1.5)
-      tone(next + 5.34, pitch * 1.23, 0.009, 0.32, pitch * 0.76)
+      const volume = scene === 'kids' ? 0.006 : 0.0038
+      tone(at, pitch, volume, 0.21, pitch * 1.5)
+      tone(at + 0.24, pitch * 1.23, volume * 0.86, 0.32, pitch * 0.76)
     }
-    if (scene === 'dates' && (bar === 0 || bar === 3)) {
-      const f = hz(bar === 0 ? 81 : 76)
-      tone(next + 4.15, f, 0.075, 4.5)
-      tone(next + 4.17, f * 1.997, 0.011, 3.7)
-    }
-    next += 7
-    bar = (bar + 1) % phrases.length
+    nextCall = at + 28 + Math.random() * 19
   }
-
+  let first = true
   let timer: number | undefined
   let fade: number | undefined
   return {
@@ -208,23 +157,25 @@ export function makeSoundscape(context: AudioContext) {
       const tide = page === 'future'
       const outside = page === 'kids' || page === ''
       const t = context.currentTime
-      sea.gain.setTargetAtTime(tide ? 1 : 0, t, 0.42)
-      leaves.gain.setTargetAtTime(tide ? 0 : outside ? 1 : 0.31, t, 0.6)
-      score.gain.setTargetAtTime(tide ? 0.74 : page === 'screening' ? 0.89 : 1, t, 0.58)
+      sea.gain.setTargetAtTime(tide ? 0.62 : 0, t, 0.65)
+      leaves.gain.setTargetAtTime(tide ? 0 : outside ? 0.22 : 0.11, t, 0.72)
+      score.gain.setTargetAtTime(tide ? 0.8 : page === 'screening' ? 0.89 : 1, t, 0.58)
     },
     play(enabled: boolean) {
       clearInterval(timer)
       clearTimeout(fade)
       active = enabled && !document.hidden
-      master.gain.setTargetAtTime(active ? 0.16 : 0, context.currentTime, 0.14)
       if (document.hidden) {
-        void context.suspend()
+        master.gain.setValueAtTime(0, context.currentTime)
+        void context.suspend().catch(() => undefined)
       } else if (active) {
-        void context.resume()
+        master.gain.setTargetAtTime(0.235, context.currentTime, first ? 1.25 : 0.27)
+        first = false
         schedule()
-        timer = window.setInterval(schedule, 500)
+        timer = window.setInterval(schedule, 400)
       } else {
-        fade = window.setTimeout(() => void context.suspend(), 1050)
+        master.gain.setTargetAtTime(0, context.currentTime, 0.065)
+        fade = window.setTimeout(() => void context.suspend().catch(() => undefined), 530)
       }
     },
     playCue,

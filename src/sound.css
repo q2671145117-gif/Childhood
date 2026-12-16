@@ -1,4 +1,5 @@
 .cil-sound {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 44px;
@@ -9,10 +10,10 @@
   color: inherit;
   cursor: pointer;
 }
-.cil-sound svg {
+.cil-sound > svg {
   transition: transform 0.35s ease;
 }
-.cil-sound:hover svg {
+.cil-sound:hover > svg {
   transform: scale(1.1);
 }
 .cil-sound[aria-pressed='true'] line {
@@ -39,11 +40,11 @@
     animation: none;
     stroke-width: 2.4;
   }
-  .cil-sound:hover svg {
+  .cil-sound:hover > svg {
     transform: none;
   }
 }
-.cil-sound[aria-busy='true'] svg {
+.cil-sound[aria-busy='true'] > svg {
   animation: breathe-in 0.82s ease-in-out infinite alternate;
 }
 @keyframes breathe-in {
@@ -58,8 +59,50 @@
   opacity: 0.44;
   cursor: default;
 }
-.cil-sound[data-unavailable] {
-  position: relative;
+.sound-invite {
+  display: none;
+}
+.top.sky .sound-invite {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: 90%;
+  padding: 6px 5px;
+  white-space: nowrap;
+  font: 500 12px/1.6 var(--ui);
+  letter-spacing: 0.07em;
+  text-shadow: 0 1px 4px #131e22b0;
+  display: grid;
+  justify-items: center;
+}
+/* On short portrait screens the title may start just below the controls. */
+@media (orientation: portrait) and (max-height: 740px) {
+  .top.sky .sound-invite {
+    left: -54px;
+    top: 52%;
+    translate: -100% -50%;
+    padding: 3px;
+  }
+  .top.sky .projection-link + .cil-sound .sound-invite {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sound-invite {
+    animation: invite-music 6.3s ease both;
+  }
+  @keyframes invite-music {
+    0%,
+    100% {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+    14%,
+    85% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 .sound-fault {
   position: absolute;

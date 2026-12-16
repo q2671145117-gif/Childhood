@@ -1,14 +1,20 @@
-// Only a mounted, explicitly enabled soundscape receives the gestures.
-// No samples, AudioContext or network requests are needed when silent.
+// The header owns a single player across rooms. A cue never starts it.
 export type Cue = 'paper' | 'seal' | 'slide' | 'wind' | 'pigment'
-type Listener = (name: Cue, amount: number) => void
+type Opening = 'prepare' | 'play'
+type Listener = {
+  cue: (name: Cue, amount: number) => void
+  opening: (phase: Opening) => void
+}
 let listener: Listener | undefined
-export function listen(play: Listener) {
-  listener = play
+export function listen(player: Listener) {
+  listener = player
   return () => {
-    if (listener === play) listener = undefined
+    if (listener === player) listener = undefined
   }
 }
 export function cue(name: Cue, amount = 0) {
-  listener?.(name, amount)
+  listener?.cue(name, amount)
+}
+export function opening(phase: Opening) {
+  listener?.opening(phase)
 }
