@@ -178,7 +178,7 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
   return (
     <section className="time-room">
       <Night />
-      <TimeHead view="dial" />
+      <TimeHead view="dial" dates={dates} />
       <div
         className={'orbit' + (dragging ? ' turning' : sampling ? ' sampling' : '')}
         ref={arc}

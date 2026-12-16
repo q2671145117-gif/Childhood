@@ -141,7 +141,7 @@
   gap: 3.6vw 2.5vw;
   justify-content: start;
 }
-.stamp-case:has(:nth-child(-n + 4):last-child) {
+.stamp-case[data-edition='4'] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .date-stamp {
@@ -295,7 +295,7 @@
     padding-top: 72px;
   }
   .stamp-case,
-  .stamp-case:has(:nth-child(-n + 4):last-child) {
+  .stamp-case[data-edition='4'] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -342,7 +342,7 @@
     grid-row: span 2;
   }
   .stamp-case,
-  .stamp-case:has(:nth-child(-n + 4):last-child) {
+  .stamp-case[data-edition='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7vw 4.8vw;
   }
@@ -385,5 +385,136 @@
   }
   .annual-total div {
     gap: 3px;
+  }
+}
+
+/* Small editions spread into the same space as a full sheet. The two
+   prints tucked into a single mount are from that day and nowhere else. */
+.stamp-case[data-edition='1'] {
+  grid-template-columns: clamp(260px, min(40vw, 47svh), 640px);
+  justify-content: center;
+  margin-top: 3vh;
+}
+.stamp-case[data-edition='1'] .date-stamp {
+  --tooth: clamp(9px, 1vw, 17px);
+  rotate: -2.3deg;
+}
+.stamp-case[data-edition='1'] .date-stamp:has(:where(.stamp-sleeve img:only-child)) {
+  translate: -28%;
+}
+.stamp-case[data-edition='1'] .stamp-paper {
+  filter: drop-shadow(1px 5px 7px #42290e31);
+}
+.stamp-sleeve {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.stamp-sleeve img {
+  display: block;
+  position: absolute;
+  top: 17%;
+  width: 80%;
+  aspect-ratio: 1.31;
+  background-color: #fdfbf6;
+  object-fit: cover;
+  border: 2cqw solid #fffef9;
+  box-shadow:
+    0 2px 5px #46312026,
+    0 14px 32px -14px #48311344;
+  --offset: -75%;
+  --skew: -9deg;
+  left: 10%;
+  rotate: var(--skew);
+  translate: var(--offset) 0;
+  animation: unpack 0.92s 0.21s cubic-bezier(0.29, 0.67, 0.14, 1) backwards;
+}
+.stamp-sleeve img:last-child {
+  --offset: 75%;
+  --skew: 12deg;
+  top: 24%;
+  animation-delay: 0.31s;
+}
+@keyframes unpack {
+  from {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+@media (min-width: 651px) {
+  .stamp-case[data-edition='2'],
+  .stamp-case[data-edition='3'] {
+    grid-template-columns: repeat(2, minmax(0, min(39vw, 41svh)));
+    justify-content: center;
+    gap: 4vw;
+  }
+  .stamp-case[data-edition='3'] {
+    grid-template-columns: repeat(3, minmax(0, min(27vw, 40svh)));
+    gap: 3vw;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .stamp-case[data-edition='1'] {
+    grid-template-columns: min(70vw, 35svh);
+    margin-top: 5vh;
+  }
+  .stamp-case[data-edition='1'] .date-stamp:has(.stamp-sleeve) {
+    padding-bottom: 42%;
+    translate: 0;
+  }
+  .stamp-sleeve {
+    top: 0;
+    height: 90cqw;
+  }
+  .stamp-sleeve img {
+    top: 87%;
+    width: 61%;
+    left: 19.5%;
+    --offset: -47%;
+    --skew: -6deg;
+  }
+  .stamp-sleeve img:last-child {
+    --offset: 47%;
+    top: 88%;
+    --skew: 10deg;
+  }
+  .stamp-sleeve img:only-child {
+    --offset: 22%;
+  }
+  .stamp-case[data-edition='1'] .date-stamp:has(.stamp-sleeve) .postmark {
+    bottom: 24%;
+  }
+  .stamp-case[data-edition='3'] .date-stamp:first-child {
+    grid-column: span 2;
+    width: 61%;
+    justify-self: center;
+  }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  .annual-months button {
+    height: 35px;
+  }
+  .annual-line {
+    margin-bottom: 2.6svh;
+  }
+  .stamp-case[data-edition='1'] {
+    grid-template-columns: min(67vw, 31.5svh);
+    margin-top: 3.1svh;
+  }
+  .stamp-case[data-edition='3'] {
+    row-gap: 4vw;
+  }
+  .stamp-case[data-edition='3'] .date-stamp:first-child {
+    width: 49%;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .stamp-case[data-edition='1'] {
+    grid-template-columns: min(34vw, 44svh);
+  }
+  .stamp-case[data-edition='3'] {
+    grid-template-columns: repeat(3, minmax(0, min(26vw, 44svh)));
+    gap: 4vw;
+    justify-content: center;
   }
 }

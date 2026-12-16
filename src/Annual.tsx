@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
-import { dateCover, dayLabel, yearPages, type ArchiveSet } from './days'
-import { TimeHead } from './TimeHead'
+import { dateCover, dayLabel, yearPages, markedDates, type ArchiveSet } from './days'
+import { preview } from './archiveTools'
+import { TimeHead, rememberPeriod } from './TimeHead'
 import { Postmark } from './Postmark'
 import { sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
@@ -22,18 +23,49 @@ const colors = [
   '#735e65',
   '#51665f',
 ]
-function Stamp({ date, photos }: { date: string; photos: Photo[] }) {
+function Stamp({
+  date,
+  photos,
+  marked,
+  single,
+}: {
+  marked: boolean
+  single: boolean
+  date: string
+  photos: Photo[]
+}) {
   const cover = dateCover(photos)
   const month = Number(date.slice(5, 7))
+  const rest = single ? photos.filter((p) => p !== cover) : []
+  const companions = rest.length > 2 ? [rest[0], rest.at(-1)!] : rest
   return (
     <a
       className="date-stamp"
+      aria-current={marked || undefined}
       style={sceneStyle({ '--stamp-ink': colors[month - 1] })}
       href={'#/dates/' + date}
     >
+      {companions.length > 0 && (
+        <span className="stamp-sleeve" aria-hidden>
+          {companions.map((p) => (
+            <img key={p.id} src={p.thumb} alt="" decoding="async" />
+          ))}
+        </span>
+      )}
       <div className="stamp-paper">
         <div>
-          <img src={cover.thumb} alt="" loading="lazy" decoding="async" />
+          <img
+            {...(single ? preview(cover, '(orientation: portrait) 66vw,36vw') : { src: cover.thumb })}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={({ currentTarget: img }) => {
+              if (!single || img.hasAttribute('data-fallback')) return
+              img.dataset.fallback = ''
+              img.removeAttribute('srcset')
+              img.src = cover.thumb
+            }}
+          />
         </div>
         <time dateTime={date}>
           <span className="nonvisual">{date.slice(0, 4)} 年 </span>
@@ -62,18 +94,19 @@ export default function Annual({ groups, dates }: ArchiveSet) {
   const n = choices.indexOf(year)
   const months = years.get(year)!
   const period = months.has(current) ? current : year
-  const visible = dates.filter((d) => d.startsWith(period))
+  const { visible, marker } = markedDates(dates, period, history.state?.dateMarker)
   const [limit, more] = useState<number>(() => history.state?.annualLimit || 30)
   const total = visible.reduce((sum, d) => sum + groups.get(d)!.length, 0)
   function select(id: string) {
     window.scrollTo(0, 0)
+    rememberPeriod(id)
     change(id)
     more(30)
     history.replaceState({ ...history.state, annualPage: id, annualLimit: 30 }, '')
   }
   return (
     <section className="annual">
-      <TimeHead view="year" />
+      <TimeHead view="year" dates={dates} />
       <header className="annual-line">
         <div className="annual-year">
           <label>
@@ -130,9 +163,15 @@ export default function Annual({ groups, dates }: ArchiveSet) {
           )}
         </div>
       </header>
-      <div className="stamp-case" key={period}>
+      <div className="stamp-case" key={period} data-edition={visible.length}>
         {visible.slice(0, limit).map((d) => (
-          <Stamp key={d} date={d} photos={groups.get(d)!} />
+          <Stamp
+            single={visible.length === 1}
+            marked={marker === d}
+            key={d}
+            date={d}
+            photos={groups.get(d)!}
+          />
         ))}
       </div>
       {visible.length > limit && (

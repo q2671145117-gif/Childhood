@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dateCover, moonAt, yearPages } from '../src/days.ts'
+import { dateCover, moonAt, yearPages, diaryIndex, markedDates } from '../src/days.ts'
 
 test('the three indexes use the published album cover if present and ignore a missing reference', () => {
   const list = [
@@ -28,4 +28,22 @@ test('approximate lunar illustration uses a fixed sampling time independent of t
   assert.equal(moonAt('2024-04-08').name, '新月')
   assert.equal(moonAt('2024-04-24').name, '满月')
   assert.equal(moonAt('1999-08-11').name, '新月')
+})
+
+test('a chosen day moves between editions without reordering the archive or reviving an unpublished day', () => {
+  const days = ['2026-02-03', '2026-01-22', '2026-01-18', '2026-01-14', '2025-03-11']
+  const original = days.slice()
+  const state = { diaryDay: '2026-01-18' }
+  const calendar = diaryIndex(days, '#/dates/calendar', state)
+  const year = diaryIndex(days, '#/dates/year', state)
+  assert.equal(year.annualPage, calendar.archiveView.filter)
+  assert.equal(year.annualPage, '2026-01')
+  assert.deepEqual(markedDates(days, year.annualPage, year.dateMarker), {
+    visible: ['2026-01-18', '2026-01-22', '2026-01-14'],
+    marker: '2026-01-18',
+  })
+  assert.deepEqual(markedDates(days, '', year.dateMarker), { visible: original, marker: undefined })
+  assert.equal(diaryIndex(days, '#/dates', { diaryPeriod: '2026-01' }).diaryDay, '2026-01-22')
+  assert.equal(diaryIndex(days, '#/dates/year', { diaryDay: '2026-01-23' }).dateMarker, undefined)
+  assert.deepEqual(original, days)
 })

@@ -38,3 +38,29 @@ export function yearPages(dates: string[]) {
   }
   return years
 }
+
+// Keep opening a day and changing index distinct. Back restores the old
+// shelf exactly. Switching to a different index brings one date to the front.
+export function diaryIndex(
+  dates: string[],
+  path: string,
+  state?: { diaryDay?: string; diaryPeriod?: string; archiveView?: { expanded?: boolean } },
+) {
+  const day = state?.diaryDay && dates.includes(state.diaryDay) ? state.diaryDay : undefined
+  const period = day?.slice(0, 7) || state?.diaryPeriod || ''
+  const filter = period && dates.some((d) => d.startsWith(period)) ? period : ''
+  if (path === '#/dates')
+    return { diaryDay: day ?? (filter ? dates.find((d) => d.startsWith(filter)) : undefined) }
+  if (path === '#/dates/year') return { dateMarker: day, annualPage: filter, annualLimit: 30 }
+  return {
+    dateMarker: day,
+    archiveView: { hash: path, filter, limit: 12, expanded: state?.archiveView?.expanded },
+  }
+}
+
+export function markedDates(dates: string[], period: string, mark?: string) {
+  const visible = period ? dates.filter((d) => d.startsWith(period)) : dates
+  const marker = period.length === 7 && mark && visible.includes(mark) ? mark : undefined
+  if (marker && visible[0] !== marker) visible.unshift(...visible.splice(visible.indexOf(marker), 1))
+  return { visible, marker }
+}

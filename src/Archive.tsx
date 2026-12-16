@@ -4,10 +4,20 @@ import type { GalleryProps, Photo } from './types'
 import { Presentation } from './scene'
 import { Day, Orbit, Annual, LightTable } from './rooms'
 import { Empty, More, groupByDay, preview, useView } from './archiveTools'
-import { TimeHead } from './TimeHead'
-import { weekdays, dayLabel, dateCover, formatted, monthText } from './days'
+import { TimeHead, rememberPeriod } from './TimeHead'
+import { weekdays, dayLabel, dateCover, formatted, monthText, markedDates } from './days'
 type Props = GalleryProps & { selection: string; reading?: string }
-function DatePreview({ date, photos, wide }: { date: string; photos: Photo[]; wide: boolean }) {
+function DatePreview({
+  date,
+  photos,
+  wide,
+  marked,
+}: {
+  marked: boolean
+  date: string
+  photos: Photo[]
+  wide: boolean
+}) {
   const [frame, setFrame] = useState(0)
   const [print, setPrint] = useState({ previous: 0, current: 0 })
   const touch = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -33,6 +43,7 @@ function DatePreview({ date, photos, wide }: { date: string; photos: Photo[]; wi
     <a
       href={'#/dates/' + date}
       className="ar-preview"
+      aria-current={marked || undefined}
       onPointerDown={(e) => {
         dragged.current = false
         touch.current = null
@@ -190,6 +201,7 @@ function MonthStrip({
 }
 
 function Calendar({
+  marker,
   months,
   filter,
   month,
@@ -198,6 +210,7 @@ function Calendar({
   expanded,
   toggle,
 }: {
+  marker?: string
   months: string[]
   filter: string
   month: string
@@ -264,6 +277,7 @@ function Calendar({
           return count ? (
             <a
               key={date}
+              aria-current={marker === date || undefined}
               href={'#/dates/' + date}
               aria-label={monthText(month) + ' ' + (i + 1) + ' 日，' + count + ' 张照片'}
             >
@@ -290,21 +304,23 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
   }, [dates, groups])
   const months = [...entries.keys()]
   const active = months.some((m) => m.startsWith(filter)) ? filter : ''
-  const visible = active ? dates.filter((d) => d.startsWith(active)) : dates
+  const { visible, marker } = markedDates(dates, active, history.state?.dateMarker)
   function choose(period: string) {
+    rememberPeriod(period)
     select(period)
     window.scrollTo(0, 0)
   }
   if (!dates.length) return <Empty isDate />
   return (
     <section className="ar ar-dates">
-      <TimeHead view="calendar">
+      <TimeHead view="calendar" dates={dates}>
         <Clock key={active} />
       </TimeHead>
       <div className="ar-split">
         <aside className="ar-side">
           <MonthStrip entries={entries} filter={active} select={choose} />
           <Calendar
+            marker={marker}
             months={months}
             filter={active}
             month={visible[0].slice(0, 7)}
@@ -328,7 +344,13 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
         <div>
           <div className="ar-stream" key={active}>
             {visible.slice(0, limit).map((day, i) => (
-              <DatePreview key={day} date={day} photos={groups.get(day)!} wide={i % 3 === 0} />
+              <DatePreview
+                marked={day === marker}
+                key={day}
+                date={day}
+                photos={groups.get(day)!}
+                wide={i % 3 === 0}
+              />
             ))}
           </div>
           {visible.length > limit && <More load={more} />}
@@ -369,6 +391,8 @@ export function Archive({ photos, open, selection, reading }: Props) {
         const origin = history.state?.dateParent || location.hash
         if (!['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)) return
         e.preventDefault()
+        if (origin === location.hash)
+          history.replaceState({ ...history.state, diaryDay: destination.slice(-10) }, '')
         present(destination, { dateParent: origin, dateDepth: (history.state?.dateDepth || 0) + 1 }, true)
       }}
     >

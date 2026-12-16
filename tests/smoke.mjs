@@ -504,6 +504,8 @@ try {
     assert.equal(await page.locator('.date-stamp').count(), 1)
     await mode('日历')
     await check('.ar-stream')
+    assert.equal(await get('.ar-month select').inputValue(), '2024-04')
+    await button('查看全部日期')
     if (mobile) {
       const preview = get('.ar-preview .ar-frame')
       await preview.evaluate((el) => el.scrollIntoView({ block: 'center' }))
