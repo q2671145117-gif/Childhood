@@ -25,14 +25,15 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
-      # Tests always use the isolated demo. Only this final build gets public parameters.
+      # Tests use the local demo and an intercepted public API fixture.
+      # Only this final build gets the repository's public parameters.
       - name: Build Pages with public connection settings
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_PUBLIC_ARCHIVE_URL: ${{ vars.VITE_PUBLIC_ARCHIVE_URL }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   publish:
@@ -46,4 +47,4 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - id: pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
