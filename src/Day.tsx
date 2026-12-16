@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Grid3X3, LayoutGrid, Play, Scan, ChevronDown
 import { Back, Empty } from './archiveTools'
 import type { GalleryProps, Photo } from './types'
 import { dayLabel, formatted } from './days'
+import { PairLink } from './PairLink'
 import { Season } from './Season'
 import DaySheet from './DaySheet'
 import './day.css'
@@ -49,6 +50,7 @@ export default function Day({ photos, open, selection, dates }: Props) {
     <section className="ar ar-detail">
       <div className="ar-bar">
         <Back isDate />
+        {mixed && <PairLink date={selection} />}
         <nav className="ar-jump" aria-label="相邻拍摄日">
           {previous && (
             <a href={'#/dates/' + previous} aria-label={'上一辑，' + previous}>

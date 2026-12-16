@@ -622,3 +622,89 @@
 .duet-legend {
   min-width: 0;
 }
+.duet-enter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 0.42em;
+  white-space: nowrap;
+}
+.duet-enter svg {
+  width: 0.82em;
+  height: 0.82em;
+  stroke-width: 1.25;
+  color: #855f2b;
+  transition: translate 0.4s;
+}
+.duet-enter:hover svg {
+  translate: 2px -3px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .duet-enter {
+    min-height: 30px;
+  }
+}
+/* Keep the title, link and exchange key clear of the fixed navigation
+   on a small landscape display. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 550px) {
+  .duet-heading {
+    display: grid;
+    grid-template-columns: auto 44px;
+    grid-template-rows: 16px 28px;
+    column-gap: 1.3vw;
+    row-gap: 0;
+    justify-items: center;
+  }
+  .duet-heading .counterturn {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .duet-heading em {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 18px;
+    line-height: 0.9;
+    rotate: -2deg;
+    translate: 0 -4px;
+  }
+  .duet-heading h2 {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .duet-heading .duet-enter {
+    min-height: 28px;
+  }
+}
+@media (orientation: portrait) and (max-width: 390px) {
+  .duet-heading {
+    gap: 8px;
+  }
+  .duet-heading em {
+    font-size: 19px;
+  }
+  .duet-heading .duet-enter {
+    gap: 4px;
+  }
+}
+@media (orientation: portrait) and (max-width: 350px) {
+  .duet-heading em {
+    font-size: 17px;
+  }
+  .duet-heading h2 {
+    font-size: 15px;
+  }
+}
+@media (orientation: portrait) and (max-height: 654px) {
+  .duets {
+    --stage-height: calc(100svh - var(--stage-top));
+  }
+  .duet {
+    scroll-margin-top: var(--stage-top);
+    padding-block: 11px;
+  }
+  .duet-layout {
+    --frame-h: 33svh;
+    --lower-h: 18svh;
+    row-gap: 11px;
+  }
+}

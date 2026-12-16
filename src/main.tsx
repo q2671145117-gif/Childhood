@@ -59,11 +59,13 @@ function RoutePosition({ path, page }: { path: string; page: string }) {
     document.title =
       (page === 'admin'
         ? '照片管理'
-        : page === 'find'
-          ? '找照片'
-          : page === 'screening'
-            ? '我的放映室'
-            : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
+        : /^#\/dates\/.+\/duet$/.test(path)
+          ? '同一天，两种目光'
+          : page === 'find'
+            ? '找照片'
+            : page === 'screening'
+              ? '我的放映室'
+              : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
     // A menu link remains mounted across visits. Put keyboard control back on
@@ -120,7 +122,7 @@ const Exhibition = memo(function Exhibition({
   ) : page === 'screening' ? (
     <Screening {...props} />
   ) : page === 'dates' ? (
-    <Archive {...props} />
+    <Archive {...props} reading={reading} />
   ) : page === 'growth' ? (
     <Growth {...props} people={people} reading={reading} />
   ) : page === 'future' ? (

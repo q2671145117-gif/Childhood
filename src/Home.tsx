@@ -641,7 +641,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           </div>
         </section>
       </div>
-      <Diptychs pairs={pairs} open={open} />
+      <Diptychs pairs={pairs} open={open} photos={photos} />
       {!hasPair && (
         <section className="gates">
           {[

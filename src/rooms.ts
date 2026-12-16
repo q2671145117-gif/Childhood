@@ -49,6 +49,7 @@ export const PhotoWall = room(() => import('./PhotoWall').then((m) => m.default)
 export const Spreads = room(() => import('./Spreads').then((m) => m.default))
 export const Contact = room(() => import('./Contact').then((m) => m.default))
 export const Orbit = room(() => import('./Orbit').then((m) => m.default))
+export const LightTable = room(() => import('./LightTable').then((m) => m.default))
 export const Day = room(() => import('./Day').then((m) => m.default))
 export const Annual = room(() => import('./Annual').then((m) => m.default))
 
@@ -80,7 +81,11 @@ export async function prepare(path: string, direct = false) {
   if (!direct && !canPrefetch()) return
   const name = path.replace(/^#\/?/, '')
   const frame = chapter.get(name.split('/')[0])
-  const display = /^dates\/\d{4}-\d\d-\d\d$/.test(name) ? Day : interior.get(name)
+  const display = /^dates\/\d{4}-\d\d-\d\d\/duet$/.test(name)
+    ? LightTable
+    : /^dates\/\d{4}-\d\d-\d\d$/.test(name)
+      ? Day
+      : interior.get(name)
   // The matching room rethrows the rejection inside the page boundary.
   await Promise.all([frame?.prepare(), display?.prepare()]).catch(() => undefined)
 }

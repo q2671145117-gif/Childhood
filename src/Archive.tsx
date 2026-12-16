@@ -2,11 +2,11 @@ import { useContext, useMemo, useState, useRef } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Presentation } from './scene'
-import { Day, Orbit, Annual } from './rooms'
+import { Day, Orbit, Annual, LightTable } from './rooms'
 import { Empty, More, groupByDay, preview, useView } from './archiveTools'
 import { TimeHead } from './TimeHead'
 import { weekdays, dayLabel, dateCover, formatted, monthText } from './days'
-type Props = GalleryProps & { selection: string }
+type Props = GalleryProps & { selection: string; reading?: string }
 function DatePreview({ date, photos, wide }: { date: string; photos: Photo[]; wide: boolean }) {
   const [frame, setFrame] = useState(0)
   const [print, setPrint] = useState({ previous: 0, current: 0 })
@@ -338,25 +338,23 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
   )
 }
 
-export function Archive({ photos, open, selection }: Props) {
+export function Archive({ photos, open, selection, reading }: Props) {
   const groups = useMemo(() => groupByDay(photos), [photos])
   const dates = useMemo(() => [...groups.keys()].sort().reverse(), [groups])
   const present = useContext(Presentation)
   if (!dates.length) return <Empty isDate />
+  const day = groups.get(selection) ?? []
+  const paired = reading === 'duet' && day.some((p) => p.category !== day[0].category)
   const content = !selection ? (
     <Orbit groups={groups} dates={dates} />
   ) : selection === 'calendar' ? (
     <DateIndex groups={groups} dates={dates} />
   ) : selection === 'year' ? (
     <Annual groups={groups} dates={dates} />
+  ) : paired ? (
+    <LightTable key={selection} day={selection} groups={groups} dates={dates} open={open} />
   ) : (
-    <Day
-      key={selection}
-      photos={groups.get(selection) ?? []}
-      open={open}
-      selection={selection}
-      dates={dates}
-    />
+    <Day key={selection} photos={day} open={open} selection={selection} dates={dates} />
   )
   // Remember which index the actual visit started in. A pasted URL still
   // has a plain, safe link back to the default album. Modified clicks open

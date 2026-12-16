@@ -405,3 +405,40 @@
     font-size: 13px;
   }
 }
+.day-duet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.64em;
+  min-height: 44px;
+  margin-right: auto;
+  color: var(--day-ink);
+  font-size: clamp(13px, 0.96vw, 18px);
+  letter-spacing: 0.08em;
+}
+.day-duet svg {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 1.4px;
+  transition: rotate 0.38s;
+}
+.day-duet:hover svg {
+  rotate: -12deg;
+}
+@media (max-width: 530px) {
+  .ar-detail .ar-bar:has(.day-duet) {
+    gap: 3vw;
+  }
+  .ar-detail .ar-bar:has(.day-duet) .ar-jump {
+    gap: 2vw;
+  }
+  .day-duet {
+    margin: 0;
+    gap: 0.4em;
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 360px) {
+  .ar-detail .ar-bar:has(.day-duet) .ar-jump a {
+    gap: 0;
+  }
+}

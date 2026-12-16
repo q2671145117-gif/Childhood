@@ -787,6 +787,83 @@ try {
     await page.close()
     console.log('Print continuity, interrupted travel, reduced motion and browser Back passed')
   }
+  {
+    const { page, get, goto } = await studio(390, 844, 'mixed')
+    const photos = (selector = '.pair-bed [data-roll]') =>
+      page
+        .locator(selector + ' img[data-print-source]')
+        .evaluateAll((list) => list.map((img) => img.dataset.printSource))
+    await goto('', '.hero[data-phase="ready"]')
+    await get('.duet').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await get('.duet-steps button:last-child').click()
+    await get('.counterturn').click()
+    const prints = await photos('.duet .present')
+    assert.equal(prints.length, 2)
+    const y = await page.evaluate(() => scrollY)
+    await get('.duet-enter').click()
+    await get('.negative[data-selected] button').waitFor()
+    assert.deepEqual(await photos(), prints)
+    assert.equal(await get('.pair-return').getAttribute('href'), '#/')
+    assert.equal(await page.locator('.pair-actions select').count(), 0)
+    const box = await get('.negative[data-selected] button').boundingBox()
+    const session = await page.context().newCDPSession(page)
+    for (let i = 0; i < 7; i++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart',
+        touchPoints: [{ x: box.x + box.width * 0.7 - i * 16, y: box.y + box.height * 0.48 }],
+      })
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForFunction(
+      (id) =>
+        document.querySelector('.pair-bed [data-roll] img[data-print-source]')?.dataset.printSource !== id,
+      prints[0],
+    )
+    const moved = await photos()
+    assert.equal(moved[1], prints[1])
+    assert.equal(await page.locator('.pv').count(), 0)
+    await get('.table-channel:last-child .negative[data-selected] button').focus()
+    await page.keyboard.press('ArrowRight')
+    const chosen = await photos()
+    assert.equal(chosen[0], moved[0])
+    assert.notEqual(chosen[1], moved[1])
+    await get('.pair-mount').click()
+    await get('.double-print').waitFor()
+    assert.deepEqual(await photos(), chosen)
+    await get('.pair-shuffle').click()
+    const next = await photos()
+    assert.notEqual(next[0], chosen[0])
+    assert.equal(next[1], moved[1])
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.reload()
+    await get('.double-print').waitFor()
+    assert.deepEqual(await photos(), next)
+    await get('.double-print button').click()
+    await get('.pv').waitFor()
+    assert.equal(await get('.pv').getAttribute('data-print-id'), next[0])
+    await page.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    await get('.pair-mount').click()
+    await get('.negative[data-selected] button').waitFor()
+    assert.deepEqual(await photos(), next)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await get('.pair-return').click()
+    await get('.duet-enter').waitFor()
+    await page.waitForFunction((old) => Math.abs(scrollY - old) < 6, y)
+    assert.deepEqual(await photos('.duet .present'), prints)
+    await get('.duet-steps a').click()
+    await get('.day-duet').click()
+    await get('.pair-actions a').click()
+    await get('.ar-day-head').waitFor()
+    await page.goBack()
+    await get('.duet-enter').waitFor()
+    await goto('dates/2025-12-11/duet', '.ar-day-head')
+    assert.equal(await page.locator('.day-duet,.pair-table').count(), 0)
+    await page.close()
+    console.log(
+      'Two lenses, independent films, joint print, rotation, refresh, day fallback and return passed',
+    )
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

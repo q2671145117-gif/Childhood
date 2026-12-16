@@ -19,13 +19,15 @@ type Hand = { id: number; x: number; y: number; origin: number; t: number; dragg
 type Options = {
   count: number
   initial: number
-  // Horizontal distance in CSS pixels for one advance, measured on pointer down.
+  // Distance in CSS pixels for one advance, measured on pointer down.
   distance: () => number
   remember: (index: number) => void
   loop?: boolean
   onManual?: () => void
   duration?: number
   wheel?: boolean
+  vertical?: boolean
+  keyboard?: boolean
 }
 
 // A small moving window of actual DOM photographs. Positions can run past
@@ -39,6 +41,8 @@ export function useTrack({
   onManual,
   duration = 840,
   wheel = true,
+  vertical = false,
+  keyboard = true,
 }: Options) {
   const fit = (value: number) => (loop ? value : clamp(value, 0, count - 1))
   const [target, setTarget] = useState(initial)
@@ -65,7 +69,7 @@ export function useTrack({
     if (previous !== to) remember(mod(to, count))
     cancelAnimationFrame(animation.current)
     const delta = to - cursor.current
-    if (quiet() || Math.abs(delta) < 0.001) return paint(to)
+    if (!duration || quiet() || Math.abs(delta) < 0.001) return paint(to)
     // Distant scrubs never materialise every intermediate image.
     const from = Math.abs(delta) > 3 ? to - Math.sign(delta) * 0.86 : cursor.current
     const ms = duration * clamp(Math.sqrt(Math.abs(to - from)), 0.54, 1.32)
@@ -95,12 +99,14 @@ export function useTrack({
     slide.current = next
     setTarget(next)
     paint(next)
+    return () => cancelAnimationFrame(animation.current)
   }, [count])
   // Date selectors can contain hundreds of choices. A stable command lets
   // them stay completely still while the continuous position is changing.
   const go = useCallback((n: number, auto = false) => latest.current.jump(n, auto), [])
   const advance = useCallback((n: number, auto = false) => latest.current.step(n, auto), [])
   useEffect(() => {
+    if (!keyboard) return
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -132,11 +138,13 @@ export function useTrack({
       }
     }
     window.addEventListener('keydown', key)
-    return () => {
-      window.removeEventListener('keydown', key)
-      cancelAnimationFrame(animation.current)
-    }
-  }, [count])
+    return () => window.removeEventListener('keydown', key)
+  }, [count, keyboard])
+  function travel(start: Hand, e: PointerEvent) {
+    const x = start.x - e.clientX,
+      y = start.y - e.clientY
+    return vertical ? [y, x] : [x, y]
+  }
   function cancel(e: PointerEvent) {
     if (e.pointerId !== hand.current?.id) return
     hand.current = null
@@ -163,8 +171,7 @@ export function useTrack({
     onPointerMove(e: PointerEvent<HTMLElement>) {
       const start = hand.current
       if (!start || start.id !== e.pointerId || count < 2) return
-      const dx = start.x - e.clientX,
-        dy = start.y - e.clientY
+      const [dx, dy] = travel(start, e)
       if (!start.dragged) {
         if (Math.hypot(dx, dy) < 6) return
         moved.current = true
@@ -175,15 +182,15 @@ export function useTrack({
         e.currentTarget.setPointerCapture(start.id)
         setDragging(true)
       }
-      if (!quiet()) paint(fit(start.origin + dx / Math.max(distance(), 1)))
+      if (duration && !quiet()) paint(fit(start.origin + dx / Math.max(distance(), 1)))
     },
     onPointerUp(e: PointerEvent) {
       const start = hand.current
       if (!start || e.pointerId !== start.id) return
       hand.current = null
       setDragging(false)
-      const dx = start.x - e.clientX
-      if (!start.dragged && Math.abs(dx) < Math.max(20, Math.abs(start.y - e.clientY))) return
+      const [dx, dy] = travel(start, e)
+      if (!start.dragged && Math.abs(dx) < Math.max(20, Math.abs(dy))) return
       moved.current = true
       const drag = dx / Math.max(1, distance())
       const fast = Math.abs(dx) > 22 && performance.now() - start.t < 330

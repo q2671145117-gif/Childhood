@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
+import { PairLink } from './PairLink'
 import type { Pair } from './homeSequence'
 import { useApproach } from './useApproach'
 import { layoutOfPair, turnPrints } from './turnPrints'
@@ -29,7 +30,7 @@ function preview(p: Photo, sizes: string) {
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 
-export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['open'] }) {
+export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[] }) {
   const collection = pairs.flatMap((pair) => [pair.teacher, pair.kids])
   const root = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -285,7 +286,9 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
               <span>换个视角</span>
             </button>
             <em>Side by side</em>
-            <h2>同一天，两种目光</h2>
+            <h2>
+              <PairLink date={date} pair={pair} photos={photos} />
+            </h2>
           </div>
           {exposure('teacher')}
           {exposure('kids')}
