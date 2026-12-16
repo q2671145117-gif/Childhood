@@ -39,6 +39,19 @@ const catalogue = {
   ],
   children: [],
 }
+const sheet = {
+  ...catalogue,
+  photos: [
+    ...catalogue.photos,
+    ...['k1', 'k2', 'k3'].map((id) => ({
+      ...print(id),
+      photographerType: 'child',
+      width: 762,
+      height: 508,
+      srcSet: host + '/' + id + '-t.webp 480w, ' + host + '/' + id + '.webp 762w',
+    })),
+  ],
+}
 const settings = { covers: ['h3', 'h4', 'h2', 'h1'], intro: '一页', letter: '你好' }
 const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
 const errors = []
@@ -50,9 +63,11 @@ try {
     executablePath:
       process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   })
-  for (const entry of ['home', 'restore', 'find', 'retry']) {
+  for (const entry of ['home', 'restore', 'find', 'retry', 'kids/colors', 'opaque']) {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
     p.on('pageerror', (e) => errors.push(e.message))
+    const colors = entry === 'kids/colors' || entry === 'opaque'
+    const permitted = colors ? /^k[123](-t)?\.webp$/ : /^h[12](-t)?\.webp$/
     const images = []
     let reads = 0,
       copies = 0
@@ -66,7 +81,7 @@ try {
       if (url === api) {
         reads++
         if (entry === 'retry' && reads === 1) return r.fulfill({ status: 503, headers })
-        return r.fulfill({ json: catalogue, headers })
+        return r.fulfill({ json: colors ? sheet : catalogue, headers })
       }
       if (url.endsWith('/rpc/childhood_public_settings')) {
         copies++
@@ -74,16 +89,24 @@ try {
       }
       const name = new URL(url).pathname.slice(1)
       images.push(name)
-      if (!/^h[12](-t)?\.webp$/.test(name)) return r.abort()
-      return r.fulfill({ path: 'public/photos/' + name, headers, contentType: 'image/webp' })
+      if (!permitted.test(name)) return r.abort()
+      return r.fulfill({
+        path: 'public/photos/' + name,
+        headers:
+          entry === 'opaque' ? { 'Access-Control-Allow-Origin': 'https://other.example.invalid' } : headers,
+        contentType: 'image/webp',
+      })
     })
     const target = entry === 'restore' ? 'h1' : 'h2'
     if (entry === 'restore') await p.addInitScript(() => history.replaceState({ slide: 1 }, ''))
     const beforeReact = p.waitForResponse(api, { timeout: 7000 })
     try {
-      await p.goto(site.resolvedUrls.local[0] + '#/' + (entry === 'find' ? 'find' : ''), {
-        waitUntil: 'commit',
-      })
+      await p.goto(
+        site.resolvedUrls.local[0] + '#/' + (colors ? 'kids/colors' : entry === 'find' ? 'find' : ''),
+        {
+          waitUntil: 'commit',
+        },
+      )
       await beforeReact
       assert.equal(await p.locator('#root:empty').count(), 1)
       assert.deepEqual(images, [])
@@ -92,7 +115,31 @@ try {
     }
     if (entry === 'retry') await p.getByRole('button', { name: '重新加载' }).click()
     if (entry === 'find') await p.locator('.contact button').first().waitFor()
-    else {
+    else if (colors) {
+      const picker = p.locator('.picker img[data-print-source]')
+      if (entry === 'opaque') {
+        await p.getByText('此图暂时无法取色，可换一张').waitFor()
+        await picker.evaluate((img) => img.decode())
+        assert(await picker.evaluate((img) => img.naturalWidth > 0))
+      } else {
+        await p.locator('.drop').waitFor()
+        await p
+          .locator('.pigment-roll img')
+          .evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
+        for (let i = 0; i < 6; i++) {
+          const next = p.locator('.pigment-roll button').nth(i % 2)
+          const id = await next.getAttribute('data-id')
+          await next.click()
+          assert.equal(await picker.getAttribute('data-print-source'), id)
+          await p.locator('.drop').waitFor()
+        }
+        assert.deepEqual(images.slice().sort(), ['k1-t.webp', 'k2-t.webp', 'k3-t.webp'])
+        await p.setViewportSize({ width: 1440, height: 900 })
+        await p.locator('.picker .print-detail.ready').waitFor()
+        assert.equal(images.length, 4)
+        assert.equal(images.at(-1), (await picker.getAttribute('data-print-source')) + '.webp')
+      }
+    } else {
       const image = p.locator('.hero[data-phase=ready] .live img')
       await image.waitFor()
       assert.equal(await image.getAttribute('alt'), target)
@@ -104,11 +151,13 @@ try {
     }
     assert.equal(reads, entry === 'retry' ? 2 : 1)
     assert.equal(copies, reads)
-    assert(!images.some((name) => !/^h[12](-t)?\.webp$/.test(name)), 'No private or revoked file requests')
+    assert(!images.some((name) => !permitted.test(name)), 'No private or revoked file requests')
     await p.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Connected opening, curated cover, saved position, direct link and retry passed')
+  console.log(
+    'Connected opening, curated cover, saved position, retry, colour sheet, resize and inaccessible pigments passed',
+  )
 } finally {
   await browser?.close()
   await site?.close()

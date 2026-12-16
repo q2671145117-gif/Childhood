@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, Moon, Sun, Scan, ChevronDown } from 'lucide-react'
 import { teacherModes, childrenModes } from './chapters'
 import type { GalleryProps, Photo } from './types'
@@ -233,9 +233,12 @@ export function Gallery({
     return () => window.removeEventListener('keydown', exit)
   }, [dimmed])
   const [author, choose] = useState<string>(history.state?.author || '')
-  const names = photographers(kids ? photos : [])
+  const names = useMemo(() => photographers(kids ? photos : []), [photos, kids])
   const active = names.has(author) ? author : ''
-  const list = active ? photos.filter((p) => authorKey(p) === active) : photos
+  const list = useMemo(
+    () => (active ? photos.filter((p) => authorKey(p) === active) : photos),
+    [photos, active],
+  )
   return (
     <section
       className={

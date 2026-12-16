@@ -26,10 +26,7 @@ function source(id: string) {
 }
 
 function arrive(modal: HTMLDialogElement, from: HTMLImageElement) {
-  const detail = from.parentElement?.querySelector<HTMLImageElement>(
-    'img.print-detail.ready,img.duet-detail[data-ready]',
-  )
-  const shot = sheet(modal, from, detail?.naturalWidth ? detail : from)
+  const shot = sheet(modal, from)
   if (!shot) return
   const { copy, start } = shot
   modal.dataset.lift = 'true'

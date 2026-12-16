@@ -70,8 +70,7 @@ export const carryPrint: Carry = (prior, change) => {
   const room = prior.querySelector<HTMLElement>('.gallery')
   if (!origin || !room) return false
   const root = document.documentElement
-  const detail = origin.parentElement?.querySelector<HTMLImageElement>('.print-detail.ready')
-  const shot = sheet(root, origin, detail?.naturalWidth ? detail : origin)
+  const shot = sheet(root, origin)
   if (!shot) return false
   const { copy, start, frame } = shot
   const top = room.getBoundingClientRect().top

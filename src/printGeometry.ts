@@ -72,10 +72,16 @@ export function positionPrint(from: HTMLImageElement, frame: Size, viewport: Siz
   )
 }
 
+function sharpest(from: HTMLImageElement) {
+  const holder = from.parentElement?.closest(':not(.print-mount)')
+  const detail = holder?.querySelector<HTMLImageElement>('img.print-detail.ready,img.duet-detail[data-ready]')
+  return detail?.naturalWidth ? detail : from
+}
+
 // A short-lived display copy of an already decoded image. It travels
 // independently of the real viewer so zoom, focus, Back and HD loading never
 // have to wait for the motion. No new URL, export, or pixel reads.
-export function sheet(modal: HTMLElement, from: HTMLImageElement, image: HTMLImageElement) {
+export function sheet(modal: HTMLElement, from: HTMLImageElement, image = sharpest(from)) {
   const viewport = { width: modal.clientWidth, height: modal.clientHeight }
   const w = image.naturalWidth,
     h = image.naturalHeight

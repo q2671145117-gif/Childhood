@@ -205,9 +205,13 @@ export function extract(pixels: ImageData): Drop[] {
 
 // Interleave dates. At most one sheet of thumbnails is read, even if the
 // visitor opens this room in a collection with thousands of prints.
+export function sheetNumber(length: number, index: number, limit = 24) {
+  return index % Math.max(1, Math.ceil(length / limit))
+}
+
 export function sheet(length: number, index: number, limit = 24) {
   const count = Math.max(1, Math.ceil(length / limit))
-  const active = index % count
+  const active = sheetNumber(length, index, limit)
   const items: number[] = []
   for (let i = active; i < length; i += count) items.push(i)
   return { items, count, active }

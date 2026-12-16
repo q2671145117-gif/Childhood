@@ -1,5 +1,6 @@
 :root[data-match='land'] img[data-match],
-:root[data-match='land'] img[data-match] + .print-detail {
+:root[data-match='land'] img[data-match] + .print-detail,
+:root[data-match='land'] .print-mount:has(img[data-match]) + .print-detail {
   visibility: hidden;
 }
 .previous-room,

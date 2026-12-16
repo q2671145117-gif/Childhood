@@ -1,10 +1,19 @@
 import { cue } from './cue'
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Pipette, Scan } from 'lucide-react'
-import { colorName, nearest, sample, sheet, similarity, type Drop, type Pigments } from './pigment'
+import {
+  colorName,
+  nearest,
+  sample,
+  sheet,
+  sheetNumber,
+  similarity,
+  type Drop,
+  type Pigments,
+} from './pigment'
 import { usePigments } from './usePigments'
 import { Watercolor } from './Watercolor'
-import { GalleryPrint } from './GalleryPrint'
+import { GalleryPrint, MountedPrint } from './GalleryPrint'
 import { sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
 import { clamp, mod, quiet } from './useTrack'
@@ -14,12 +23,14 @@ import './colorStudy.css'
 
 function Picker({
   photo,
+  print,
   study,
   tone,
   select,
   show,
 }: {
   photo: Photo
+  print: HTMLImageElement
   study: Pigments | null | undefined
   tone?: Drop
   select: (tone: Drop) => void
@@ -71,7 +82,7 @@ function Picker({
           }
         }}
       >
-        <GalleryPrint photo={photo} sharp sizes="(max-width: 700px) 90vw, 50vw" />
+        <GalleryPrint photo={photo} print={print} sharp sizes="(max-width: 700px) 90vw, 50vw" />
         {tone && (
           <i
             className="pipette-dot"
@@ -149,6 +160,7 @@ function Wash({ tone, study, pick }: { tone?: Drop; study?: Pigments | null; pic
 }
 function Matches({
   photos,
+  prints,
   items,
   pick,
   active,
@@ -157,6 +169,7 @@ function Matches({
   change,
 }: {
   photos: Photo[]
+  prints: Map<Photo, HTMLImageElement>
   items: { i: number; drop?: Drop }[]
   pick: (i: number, c?: Drop) => void
   active: number
@@ -247,21 +260,7 @@ function Matches({
                 '--ratio': photo.width / photo.height,
               })}
             >
-              <img
-                draggable={false}
-                key={photo.thumb}
-                loading="lazy"
-                crossOrigin="anonymous"
-                src={photo.thumb}
-                alt=""
-                onError={(e) => {
-                  const img = e.currentTarget
-                  if (img.hasAttribute('crossorigin')) {
-                    img.removeAttribute('crossorigin')
-                    img.src = photo.thumb
-                  }
-                }}
-              />
+              <MountedPrint image={prints.get(photo)!} />
             </button>
           )
         })}
@@ -280,14 +279,15 @@ function Matches({
 
 export default function ColorStudy({ photos, open }: GalleryProps) {
   const count = photos.length
-  const [origin, start] = useState(() => mod(history.state?.position || 0, count))
-  const first = mod(origin, count)
-  const [currentIndex, setIndex] = useState(first)
+  const [currentIndex, setIndex] = useState(() => history.state?.position || 0)
   const index = mod(currentIndex, count)
   const [picked, setPicked] = useState<Drop>()
-  const limit = canPrefetch() ? 24 : 10
+  const [limit] = useState(() => (canPrefetch() ? 24 : 10))
+  // Recompute the interleaving if a refresh removes public photographs.
+  // Changing the eyedropper within one sheet keeps its mounted prints.
+  const first = sheetNumber(count, index, limit)
   const group = useMemo(() => sheet(count, first, limit), [count, first, limit])
-  const library = usePigments(photos, group.items, first)
+  const { index: library, prints } = usePigments(photos, group.items)
   const current = photos[index]
   const study = library.get(current.thumb)
   const tone = picked ?? study?.palette[0]
@@ -319,6 +319,7 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
         <Picker
           key={current.id}
           photo={current}
+          print={prints.get(current)!}
           tone={tone}
           study={study}
           select={chooseTone}
@@ -328,16 +329,14 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
       </div>
       {matches.length > 0 && (
         <Matches
+          prints={prints}
           photos={photos}
           items={matches}
           pick={pick}
           first={first}
           active={group.active}
           count={group.count}
-          change={(i) => {
-            start(i)
-            pick(i)
-          }}
+          change={(i) => pick(i)}
         />
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Photo } from './types'
 import { extract, type Pigments } from './pigment'
 import { canPrefetch } from './network'
@@ -16,50 +16,68 @@ function measure(image: HTMLImageElement): Pigments | null {
   const pixels = ctx.getImageData(0, 0, 48, 48)
   return { pixels, palette: extract(pixels) }
 }
-function read(photo: Photo, signal: AbortSignal) {
+function read(image: HTMLImageElement, signal: AbortSignal) {
   return new Promise<Pigments | null>((resolve) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.decoding = 'async'
     const finish = (p: Pigments | null) => {
-      signal.removeEventListener('abort', abort)
+      signal.removeEventListener('abort', skip)
       clearTimeout(timer)
-      image.onload = image.onerror = null
+      image.removeEventListener('load', ready)
+      image.removeEventListener('error', skip)
       resolve(p)
     }
-    function abort() {
-      finish(null)
-      image.removeAttribute('src')
-    }
-    signal.addEventListener('abort', abort, { once: true })
-    const timer = window.setTimeout(abort, 14000)
-    image.onload = () => {
+    const skip = () => finish(null)
+    const ready = () => {
       try {
         finish(measure(image))
       } catch {
         finish(null)
       }
     }
-    image.onerror = () => finish(null)
-    image.src = photo.thumb
+    signal.addEventListener('abort', skip, { once: true })
+    const timer = window.setTimeout(skip, 14000)
+    image.addEventListener('load', ready)
+    image.addEventListener('error', skip)
+    image.loading = 'eager'
+    if (image.complete) image.naturalWidth ? ready() : skip()
   })
+}
+
+function prepare() {
+  const image = new Image()
+  image.crossOrigin = 'anonymous'
+  image.draggable = false
+  image.decoding = 'async'
+  image.loading = 'lazy'
+  image.alt = ''
+  image.onerror = () => {
+    // An opaque response may still be displayed, but it cannot supply a colour.
+    if (image.hasAttribute('crossorigin')) {
+      image.removeAttribute('crossorigin')
+      image.src = image.src
+    }
+  }
+  return image
 }
 
 // Cancellation is per sheet. Closing the room, changing the author or a
 // refreshed public catalog disposes of both the queue and its pixel buffer.
-export function usePigments(photos: Photo[], group: number[], first: number) {
+export function usePigments(photos: Photo[], group: number[]) {
+  const prints = useMemo(() => new Map(group.map((i) => [photos[i], prepare()])), [photos, group])
   const [index, update] = useState<Index>(new Map())
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    const queue = [first, ...group.filter((i) => i !== first)]
+    for (const [photo, image] of prints) image.src = photo.thumb
+    const queue = [...prints.keys()]
+    const selected = queue.findIndex((photo) => prints.get(photo)?.hasAttribute('data-print-source'))
+    if (selected > 0) queue.unshift(...queue.splice(selected, 1))
     const seen: Index = new Map()
     update(new Map())
     let frame = 0
     async function worker() {
       while (!signal.aborted && queue.length) {
-        const photo = photos[queue.shift()!]
-        const palette = await read(photo, signal)
+        const photo = queue.shift()!
+        const palette = await read(prints.get(photo)!, signal)
         if (signal.aborted) return
         seen.set(photo.thumb, palette)
         if (!frame)
@@ -72,8 +90,9 @@ export function usePigments(photos: Photo[], group: number[], first: number) {
     for (let i = 0; i < (canPrefetch() ? 3 : 1); i++) void worker()
     return () => {
       controller.abort()
+      for (const image of prints.values()) if (!image.complete) image.removeAttribute('src')
       cancelAnimationFrame(frame)
     }
-  }, [photos, group, first])
-  return index
+  }, [prints])
+  return { index, prints }
 }
