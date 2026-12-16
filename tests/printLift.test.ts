@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
-import { printPose } from '../src/printLift.ts'
+import { printPose } from '../src/printGeometry.ts'
 
 const viewport = { width: 1440, height: 900 }
 function near(a: number, b: number) {

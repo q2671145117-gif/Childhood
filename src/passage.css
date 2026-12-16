@@ -29,7 +29,7 @@
   }
 }
 /* Only one optical reveal. Keep the longer entrance on direct links. */
-main[data-crossed] :is(.sun-line, .hall-camera, .orbit) {
+main[data-crossed] :is(.sun-line, .hall-camera, .orbit, .rail) {
   animation: none;
 }
 main[aria-busy='true']::after {

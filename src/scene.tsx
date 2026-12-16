@@ -5,7 +5,8 @@ import './scene.css'
 
 // A change of presentation is still the same visit. Keep a shareable URL
 // without making Back step through every layout the visitor tried.
-export type Present = (path: string, state: Record<string, unknown>, push?: boolean) => void
+export type Carry = (prior: HTMLElement, change: () => void) => boolean
+export type Present = (path: string, state: Record<string, unknown>, push?: boolean, carry?: Carry) => void
 export const Presentation = createContext<Present>(() => {})
 type Choice = { path: string; label: string; icon: LucideIcon; description?: string }
 export function Scenes({
@@ -13,11 +14,13 @@ export function Scenes({
   active,
   children,
   state,
+  carry,
   label = '浏览方式',
 }: {
   choices: Choice[]
   active: string
   children?: ReactNode
+  carry?: Carry
   state?: (path: string) => Record<string, unknown>
   label?: string
 }) {
@@ -25,7 +28,7 @@ export function Scenes({
   function activate(e: MouseEvent<HTMLAnchorElement>, next: string) {
     if (e.button || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
     e.preventDefault()
-    if (next !== active) present(next, state?.(next) ?? {})
+    if (next !== active) present(next, state?.(next) ?? {}, false, carry)
   }
   return (
     <nav className="scene-links" aria-label={label}>

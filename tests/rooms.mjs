@@ -910,6 +910,73 @@ try {
     await page.close()
     console.log('Latent print, slow files, alternate resolutions, two failures and metered mode passed')
   }
+  {
+    const { page, get, goto } = await studio(390, 844, 'mixed', 'no-preference')
+    const switchTo = async (path, selector) => {
+      await get('main .scene-links a[href="#/' + path + '"]').click()
+      await get('main ' + selector).waitFor()
+    }
+    const settled = async () =>
+      page.waitForFunction(
+        () => !document.documentElement.dataset.match && !document.documentElement.dataset.exposure,
+      )
+    const current = (selector) =>
+      get('main ' + selector + ' img[data-print-source]').getAttribute('data-print-source')
+    await goto('kids/wall', '.wall-map')
+    // Move well away from the first print, then switch without inspecting a
+    // frame. Use a map point within the middle row of this particular fixture.
+    const map = await get('.wall-map').boundingBox()
+    await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.49)
+    await page.waitForFunction(() => !document.querySelector('.wall img[data-print-source="test-5"]'))
+    const chosen = await page.evaluate(() => {
+      const rect = document.querySelector('.wall').getBoundingClientRect()
+      const x = rect.left + rect.width / 2,
+        y = rect.top + rect.height / 2
+      return Array.from(document.querySelectorAll('.wall img[data-print-source]'), (img) => {
+        const r = img.getBoundingClientRect()
+        return {
+          id: img.dataset.printSource,
+          d: Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)),
+        }
+      }).sort((a, b) => a.d - b.d)[0].id
+    })
+    await switchTo('kids/colors', '.picker img')
+    assert.equal(await current('.picker'), chosen)
+    await settled()
+    await switchTo('kids/index', '.contact button[aria-current]')
+    assert.equal(await current('.contact button[aria-current]'), chosen)
+    await settled()
+    const sheet = get('.index-viewport')
+    await sheet.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await page.waitForFunction(() => !document.querySelector('.contact button[aria-current]'))
+    const finalRows = await page
+      .locator('main .contact img')
+      .evaluateAll((rows) => rows.map((el) => el.dataset.printSource))
+    await switchTo('kids', '.line-print[aria-current]')
+    const chosenAgain = await current('.line-print[aria-current]')
+    assert.ok(finalRows.includes(chosenAgain))
+    await settled()
+    await goto('teacher', '.hung-print[aria-current]')
+    await page.waitForFunction(() => document.querySelector('.hung-print[aria-current] img')?.naturalWidth)
+    await switchTo('teacher/spreads', '.spreads')
+    await get('.travelling-print').waitFor()
+    assert.equal(await page.locator('main img[data-match]').count(), 1)
+    await switchTo('teacher/single', '.rail')
+    await page.keyboard.press('ArrowRight')
+    await settled()
+    assert.equal(await page.locator('.previous-room,.travelling-print,img[data-match]').count(), 0)
+    assert.equal(await current('.exposure[tabindex="0"]'), 'test-1')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await switchTo('teacher', '.hung-print[aria-current]')
+    assert.equal(await current('.hung-print[aria-current]'), 'test-1')
+    assert.equal(await page.locator('.travelling-print').count(), 0)
+    await page.close()
+    console.log(
+      'Carried prints, canvas location, visible overview rows, interrupted travel and reduced motion passed',
+    )
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

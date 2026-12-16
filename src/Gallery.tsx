@@ -7,6 +7,7 @@ import { GalleryPrint, ReflectedLight } from './GalleryPrint'
 import { PhotoWall, Spreads, LightHall, DryingLine, ColorStudy, Contact } from './rooms'
 import { Scenes } from './scene'
 import { mod } from './useTrack'
+import { carryPrint, inSight } from './carryPrint'
 
 function remember(values: object) {
   history.replaceState({ ...history.state, ...values }, '')
@@ -268,6 +269,7 @@ export function Gallery({
                   wallY: 0,
                   wallZoom: 1,
                   wallTarget: undefined,
+                  wallChoice: undefined,
                 })
                 choose(value)
               }}
@@ -283,16 +285,17 @@ export function Gallery({
         )}
         <Scenes
           choices={modes}
+          carry={carryPrint}
           active={current.path}
           state={(path) => {
-            const centered =
-              wall && history.state?.wallTarget
-                ? list.findIndex((p) => p.id === history.state.wallTarget)
-                : -1
+            const last = list[history.state?.wallChoice]?.id ?? history.state?.wallTarget
+            const anchor = wall || grid ? inSight(wall ? last : undefined) : undefined
+            const centered = anchor ? list.findIndex((p) => p.id === anchor) : -1
             const index = centered < 0 ? mod(history.state?.position || 0, list.length || 1) : centered
             return {
               dimmed: dimmed && !path.endsWith('/index'),
               wallTarget: list[index]?.id,
+              wallChoice: undefined,
               position: index,
             }
           }}

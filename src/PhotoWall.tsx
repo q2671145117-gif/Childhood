@@ -71,7 +71,7 @@ function frame(value: number, count: number, span: number) {
   if (span >= count) return (count - span) / 2
   return clamp(value - span / 2, Math.min(0, value - 0.56), Math.max(count - span, value + 0.56 - span))
 }
-function remember({ x, y, zoom, target }: View) {
+function remember({ x, y, zoom, target }: View, wallChoice?: number) {
   if (location.hash === '#/kids/wall' && !history.state?.light)
     history.replaceState(
       {
@@ -80,6 +80,7 @@ function remember({ x, y, zoom, target }: View) {
         wallY: y,
         wallZoom: zoom,
         wallTarget: target,
+        wallChoice,
       },
       '',
     )
@@ -410,7 +411,7 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   const inspect = useCallback(
     (i: number, detail: number) => {
       if (!detail || !moved.current) {
-        remember(current.current)
+        remember(current.current, i)
         open(photos, i)
       }
     },

@@ -145,7 +145,7 @@ export default function Spreads({ photos, open }: GalleryProps) {
   const wheel = useRef(-Infinity)
   const [running, play] = useState(false)
   const [seeking, seek] = useState<number | null>(null)
-  const [caption, focus] = useState<number | null>(null)
+  const [caption, focus] = useState<number | null>(() => history.state?.position ?? null)
   const lead = photos[caption ?? start(page)] || photos[start(page)]
   function visit(target: number, direction: number, auto = false) {
     if (count < 2 || blocked()) return
@@ -184,6 +184,7 @@ export default function Spreads({ photos, open }: GalleryProps) {
     if (still() || !stage.current) return
     const animations: Animation[] = []
     const { direction: d, previous } = turn
+    if (previous === undefined && document.documentElement.hasAttribute('data-match')) return
     const steps = stage.current.querySelectorAll<HTMLElement>('.spread-shot')
     // Offset the image inside a travelling aperture so each print develops
     // in place. The outgoing photographs pivot away at different depths.
@@ -279,6 +280,7 @@ export default function Spreads({ photos, open }: GalleryProps) {
               onClick={(e) => {
                 if (e.detail && dragged.current) return
                 play(false)
+                focus(begin + i)
                 history.replaceState({ ...history.state, position: begin + i }, '')
                 open(photos, begin + i)
               }}

@@ -1,0 +1,26 @@
+:root[data-match='land'] img[data-match],
+:root[data-match='land'] img[data-match] + .print-detail {
+  visibility: hidden;
+}
+.previous-room,
+.travelling-print {
+  position: fixed;
+  pointer-events: none;
+  z-index: 30;
+}
+.previous-room {
+  inset: 0;
+  background: var(--paper);
+  overflow: hidden;
+}
+.previous-room
+  :is(.sun-line, .hall-camera, .rail, .contact-line img, .instant img.ready, .gallery-light img) {
+  animation: none !important;
+}
+.travelling-print {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 31;
+  transform-origin: 50% 50%;
+}

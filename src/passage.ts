@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { prepare } from './rooms'
-import type { Present } from './scene'
+import type { Present, Carry } from './scene'
 import './passage.css'
 
 export const href = () => location.hash || '#/'
@@ -16,7 +16,7 @@ export function usePage() {
   const shown = useRef(path)
   const waiting = useRef<Journey | undefined>(undefined)
   const cut = useRef<ViewTransition | undefined>(undefined)
-  const visit = useCallback(async (next: string, intentional: boolean) => {
+  const visit = useCallback(async (next: string, intentional: boolean, carry?: Carry) => {
     if (waiting.current?.destination === next) return
     waiting.current?.cancel()
     if (next === shown.current) return
@@ -53,7 +53,6 @@ export function usePage() {
     }
     if (waiting.current !== trip || href() !== next) return
     if (
-      !document.startViewTransition ||
       document.hidden ||
       matchMedia('(prefers-reduced-motion: reduce)').matches ||
       chapter(next) === 'find'
@@ -61,6 +60,8 @@ export function usePage() {
       print()
       return
     }
+    if (carry?.(prior, () => print(true))) return
+    if (!document.startViewTransition) return print()
     const root = document.documentElement
     root.dataset.exposure = chapter(from) === chapter(next) ? 'short' : 'long'
     const transition = document.startViewTransition(() => print(true))
@@ -76,10 +77,10 @@ export function usePage() {
     void transition.finished.then(close, close)
   }, [])
   const present = useCallback<Present>(
-    (next, state, push) => {
+    (next, state, push, carry) => {
       if (push) history.pushState(state, '', next)
       else history.replaceState({ ...history.state, ...state, y: 0 }, '', next)
-      void visit(href(), true)
+      void visit(href(), true, carry)
     },
     [visit],
   )
