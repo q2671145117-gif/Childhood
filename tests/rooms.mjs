@@ -21,6 +21,14 @@ for(let n=0;n<size+5;n++){
   films.push({...p,id:'test-'+n,category:photographer,date:stamp,child:'',
     caption:'',title,cloud:true,published:true,thumb:p.thumb+'?print='+n})
 }
+if(mode==='journal'){
+  const person={id:'book',name:'小鱼',published:true,letter:'夏天悄悄来了。'.repeat(70),
+    entries:[{date:'2024-04-12',text:'窗台上开了一朵小小的花。'.repeat(40)}]}
+  for (const p of films){
+    p.subjects=[person]
+    p.title='TheFirstFlowerOutsideTheWindow'.repeat(5)
+  }
+}
 if(mode!=='originals'){
   seed.splice(0,seed.length,...films)
   defaults.covers=seed.slice(0,5).map(p=>p.id)
@@ -669,6 +677,49 @@ try {
     assert.equal(await input.inputValue(), '')
     await page.close()
     console.log('Private filter history, direct screening visit and return passed')
+  }
+  {
+    const { page, get, goto } = await studio(320, 568, 'journal')
+    await goto('kids/colors', '.picker')
+    await get('.drop').waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+    await goto('growth/book', '.flat-leaf .unfold-note')
+    const read = async (n) => {
+      const link = get('.flat-leaf .unfold-note')
+      await link.click()
+      const selector = '[data-leaf="' + n + '"]'
+      await get(selector).waitFor()
+      await page.waitForFunction((s) => {
+        const { top, bottom } = document.querySelector(s).getBoundingClientRect()
+        return top >= 48 && top < innerHeight - 58 && bottom > 100
+      }, selector)
+      await page.goBack()
+      await link.waitFor()
+      assert.equal(await link.evaluate((el) => Number(el.nextElementSibling.textContent)), n + 1)
+    }
+    await read(0)
+    await page.keyboard.press('End')
+    await read(7)
+    await get('.book-year select').selectOption('2024')
+    await read(0)
+    assert.equal(await get('.book-year select').inputValue(), '2024')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await get('.album-head .scene-links').waitFor()
+    await read(0)
+    // Closing the lazy wall must not change the height of a different room.
+    await page.goto(url + '?case=journal#/kids')
+    const line = get('.line-print[aria-current]')
+    const bounds = async () => {
+      await line.waitFor()
+      return get('.airing').evaluate((el) => el.clientHeight)
+    }
+    assert.equal(await bounds(), 320)
+    await get('a[href="#/kids/wall"]').click()
+    await get('.wall').waitFor()
+    await get('.scene-links a[href="#/kids"]').click()
+    assert.equal(await bounds(), 320)
+    await page.close()
+    console.log('Long titles, journal leaves, full reading, filters and short landscape rooms passed')
   }
   assert.deepEqual(errors, [])
 } finally {

@@ -36,6 +36,7 @@
   container-type: size;
 }
 .pigment-print {
+  min-width: 0;
   width: min(100%, calc((100cqh - 47px) * var(--ratio)));
   animation: unwash 0.62s both;
 }
@@ -380,7 +381,7 @@
   }
   .pigment-desk {
     container-type: inline-size;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto;
     flex: auto;
     margin-top: 1svh;
@@ -461,8 +462,8 @@
   }
 }
 @media (max-height: 590px) and (orientation: landscape) {
-  .gallery.pigments {
-    min-height: 380px;
+  .gallery.children.pigments {
+    min-height: 320px;
     --edge: 5vw;
   }
   .pigment-shelf {
@@ -506,6 +507,44 @@
   }
   .color-study {
     padding-bottom: max(1svh, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .color-study {
+    gap: 0;
+  }
+  .pigment-pool {
+    width: 100%;
+    height: 50%;
+    max-height: none;
+  }
+  .drop {
+    display: flex;
+    justify-content: center;
+    gap: 0.8rem;
+  }
+  .drop canvas {
+    position: static;
+    height: 100%;
+    width: auto;
+  }
+  .drop > div {
+    color: var(--ink);
+    text-shadow: none;
+    gap: 1px;
+    justify-items: start;
+  }
+  .drop strong {
+    font-size: 16px;
+  }
+  .drop small {
+    font-size: 11px;
+  }
+  .wash {
+    gap: 1px;
+  }
+  .wash-samples {
+    gap: 2px;
   }
 }
 .top:not(.expanded, .below):has(+ main .pigments) {

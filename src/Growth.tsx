@@ -120,11 +120,12 @@ function Journal({
 }) {
   const { filter, select, limit, more, start = 0, earlier } = useView(16)
   const pagesRef = useRef<HTMLDivElement>(null)
+  const present = useContext(Presentation)
   // Enter a long roll at the same leaf without mounting every preceding photo.
   // Normal history restoration owns Back, reloading and closing the viewer.
   useLayoutEffect(() => {
     const anchor = history.state?.rollAnchor
-    if (!roll || !anchor) return
+    if (!roll || !Number.isInteger(anchor)) return
     const id = requestAnimationFrame(() => {
       const el = pagesRef.current?.querySelector<HTMLElement>('[data-leaf="' + anchor + '"]')
       if (!el) return
@@ -149,6 +150,14 @@ function Journal({
     history.replaceState({ ...history.state, bookPosition: 0 }, '')
     select(value)
     window.scrollTo(0, 0)
+  }
+  function viewAt(hash: string, page: number) {
+    const first = page > 24 ? page - 6 : 0
+    return {
+      bookPosition: page,
+      rollAnchor: roll || !page ? undefined : page,
+      archiveView: { hash, filter: active, start: first, limit: Math.max(16, page + 12) },
+    }
   }
   const modes = (
     <Scenes
@@ -182,12 +191,7 @@ function Journal({
             }
           }
         }
-        const first = page > 24 ? page - 6 : 0
-        return {
-          bookPosition: page,
-          rollAnchor: roll ? 0 : page,
-          archiveView: { hash, filter: active, start: first, limit: Math.max(16, page + 12) },
-        }
+        return viewAt(hash, page)
       }}
     />
   )
@@ -213,6 +217,7 @@ function Journal({
         year={active}
         select={setYear}
         modes={modes}
+        read={(n) => present(photoRoll, { ...viewAt(photoRoll, n), rollAnchor: n }, true)}
         projector={projector}
         photos={moments}
         open={open}

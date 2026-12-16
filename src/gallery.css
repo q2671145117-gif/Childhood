@@ -410,6 +410,10 @@ body:has(.mine.dimmed) .top {
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
+  .gallery.children {
+    padding-top: var(--compact-header, 54px);
+    min-height: 320px;
+  }
   .gallery .gallery-head {
     margin-block: 0 4px;
     gap: 2.2vw;

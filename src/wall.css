@@ -378,15 +378,7 @@
     display: none;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
-  .gallery.children {
-    padding-top: var(--compact-header, 54px);
-  }
-}
 @media (max-height: 510px) {
-  .gallery.children {
-    min-height: 320px;
-  }
   .wall-tools {
     padding-block: 5px max(5px, env(safe-area-inset-bottom));
   }

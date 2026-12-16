@@ -23,6 +23,7 @@ export type AlbumProps = GalleryProps & {
   years: string[]
   year: string
   select: (year: string) => void
+  read: (n: number) => void
   modes: ReactNode
   projector: ReactNode
 }
@@ -31,9 +32,63 @@ type Leaves = {
   pages: Page[]
   name: string
   summary: string
+  read: AlbumProps['read']
   inspect: (index: number) => void
   restart: () => void
 }
+// A brief entry stays on the leaf. If it runs past the lower margin, give
+// it a quiet link into the full journal at precisely this entry. Folded
+// duplicates are texture only and should never measure or own a link.
+function WrittenPage({
+  entry,
+  n,
+  read,
+  copy,
+}: {
+  entry: Extract<Page, { text: string }>
+  n: number
+  read: Leaves['read']
+  copy: boolean
+}) {
+  const note = useRef<HTMLDivElement>(null)
+  const [long, expand] = useState(false)
+  useLayoutEffect(() => {
+    const el = note.current
+    if (copy || !el) return
+    const observe = () => {
+      expand(el.scrollHeight > el.clientHeight + 1)
+      el.toggleAttribute('data-end', el.scrollTop + el.clientHeight >= el.scrollHeight - 2)
+    }
+    const size = new ResizeObserver(observe)
+    size.observe(el)
+    for (const child of el.children) size.observe(child)
+    el.addEventListener('scroll', observe, { passive: true })
+    observe()
+    return () => {
+      size.disconnect()
+      el.removeEventListener('scroll', observe)
+    }
+  }, [copy])
+  return (
+    <>
+      <div ref={note} className="hand-note" tabIndex={long ? 0 : -1} data-long={long || undefined}>
+        {entry.date && <time dateTime={entry.date}>{formatted(entry.date)}</time>}
+        {entry.heading && <h2>{entry.heading}</h2>}
+        <p>{entry.text}</p>
+      </div>
+      {long && (
+        <button
+          className="unfold-note"
+          onClick={() => read(n)}
+          aria-label={'展开全文，在长卷中阅读' + (entry.date ? formatted(entry.date) + '的手记' : '寄语')}
+        >
+          展开全文 <ArrowUpRight size={14} strokeWidth={1.4} aria-hidden />
+        </button>
+      )}
+    </>
+  )
+}
+
 const Leaf = memo(function Leaf({
   entry,
   n,
@@ -102,11 +157,7 @@ const Leaf = memo(function Leaf({
           </div>
         </div>
       ) : (
-        <div className="hand-note" tabIndex={copy ? -1 : 0}>
-          {entry.date && <time dateTime={entry.date}>{formatted(entry.date)}</time>}
-          {entry.heading && <h2>{entry.heading}</h2>}
-          <p>{entry.text}</p>
-        </div>
+        <WrittenPage entry={entry} read={album.read} n={n} copy={copy} />
       )}
       {entry && <small className="folio-number">{ordinal(n + 1)}</small>}
     </div>
@@ -301,6 +352,7 @@ export default function Album({
   year,
   select,
   modes,
+  read,
   projector,
 }: AlbumProps) {
   const desk = useRef<HTMLDivElement>(null)
@@ -321,7 +373,14 @@ export default function Album({
     return () => observer.disconnect()
   }, [])
   const summary = shared ? '选自时光相册　·　' + photos.length + ' 个拍摄日' : pages.length + ' 页'
-  const album = { pages, name, summary, inspect: (index: number) => open(photos, index), restart: () => {} }
+  const album = {
+    pages,
+    name,
+    summary,
+    read,
+    inspect: (index: number) => open(photos, index),
+    restart: () => {},
+  }
   return (
     <section className="album-room">
       <div className="album-table" aria-hidden>
