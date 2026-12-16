@@ -158,6 +158,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
                   src={!near ? undefined : p.src.startsWith('blob:') ? p.thumb : p.src}
                   srcSet={near && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
                   sizes={Math.ceil((34 * p.width) / p.height) + 'vh'}
+                  data-print-source={p.id}
                   alt={p.title}
                   draggable={false}
                 />

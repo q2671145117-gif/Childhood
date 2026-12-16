@@ -176,6 +176,7 @@ export function Diptychs({ pairs, open }: { pairs: Pair[]; open: GalleryProps['o
                     loading="lazy"
                     decoding="async"
                     draggable={false}
+                    data-print-source={active ? p.id : undefined}
                     src={near ? print.thumb : undefined}
                     alt={active ? p.title : ''}
                   />

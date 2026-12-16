@@ -729,6 +729,64 @@ try {
     await page.close()
     console.log('Long titles, journal leaves, full reading, filters and short landscape rooms passed')
   }
+  {
+    const { page, get, goto } = await studio(390, 844, 'originals', 'no-preference')
+    await goto('kids/wall', '.instant img.ready')
+    const print = get('.instant')
+    const view = get('dialog.pv')
+    // Warm the real viewer, then observe its temporary layers without
+    // assuming that a particular animation frame lasts long enough to click.
+    await print.click()
+    await view.waitFor()
+    await page.goBack()
+    await view.waitFor({ state: 'detached' })
+    await get('.print-return').waitFor({ state: 'detached' })
+    await page.evaluate(() => {
+      window.printTravel = []
+      const watch = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const item of record.addedNodes) {
+            if (item instanceof HTMLCanvasElement && item.matches('.lift-print'))
+              window.printTravel.push('open')
+            if (item instanceof HTMLDivElement && item.matches('.print-return'))
+              window.printTravel.push('back')
+          }
+        }
+      })
+      watch.observe(document.body, { subtree: true, childList: true })
+    })
+    const travel = () => page.evaluate(() => window.printTravel)
+    const settle = async () => {
+      await view.waitFor({ state: 'detached' })
+      await get('.print-return,.lift-print').waitFor({ state: 'detached' })
+    }
+    const anchor = await print.boundingBox()
+    await print.click()
+    await view.waitFor()
+    await get('.lift-print').waitFor({ state: 'detached' })
+    await page.goBack()
+    await settle()
+    assert.deepEqual(await travel(), ['open', 'back'])
+    const restored = await print.boundingBox()
+    assert(Math.abs(anchor.x - restored.x) < 8 && Math.abs(anchor.y - restored.y) < 8)
+    await print.click()
+    await view.waitFor()
+    const first = await view.getAttribute('data-print-id')
+    await page.keyboard.press('ArrowRight')
+    assert.notEqual(await view.getAttribute('data-print-id'), first)
+    assert.equal(await page.locator('.lift-print').count(), 0)
+    await page.keyboard.press('Escape')
+    await settle()
+    assert.deepEqual(await travel(), ['open', 'back', 'open'])
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await print.click()
+    await view.waitFor()
+    await page.goBack()
+    await settle()
+    assert.deepEqual(await travel(), ['open', 'back', 'open'])
+    await page.close()
+    console.log('Print continuity, interrupted travel, reduced motion and browser Back passed')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

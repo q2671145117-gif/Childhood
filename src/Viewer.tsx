@@ -18,10 +18,13 @@ import type { Photo } from './types'
 import { canPrefetch } from './network'
 import { Film } from './Film'
 import { useProjection, PlayButton, type FrameReadiness } from './Projector'
+import { liftPrint } from './printLift'
 import './viewer.css'
 
 type Props = {
   autoplay?: boolean
+  pickedAt?: number
+  returning: () => boolean
   list: Photo[]
   index: number
   onClose: () => void
@@ -141,7 +144,16 @@ function Exposure({
   )
 }
 
-export default function Viewer({ list, index, onIndex, onClose, onScreening, autoplay }: Props) {
+export default function Viewer({
+  list,
+  index,
+  onIndex,
+  onClose,
+  onScreening,
+  autoplay,
+  pickedAt,
+  returning,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const spring = useRef<Animation | null>(null)
@@ -299,6 +311,7 @@ export default function Viewer({ list, index, onIndex, onClose, onScreening, aut
     page.style.overflow = 'hidden'
     modal.showModal()
     modal.focus({ preventScroll: true })
+    const putBack = liftPrint(modal, photo.id, autoplay ? undefined : pickedAt)
     const onScreen = () => {
       const active = !!document.fullscreenElement
       setScreen(active)
@@ -308,6 +321,7 @@ export default function Viewer({ list, index, onIndex, onClose, onScreening, aut
     return () => {
       clearTap()
       window.clearTimeout(idle.current)
+      putBack?.(returning())
       page.style.overflow = overflow
       document.removeEventListener('fullscreenchange', onScreen)
       if (fullscreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -528,6 +542,7 @@ export default function Viewer({ list, index, onIndex, onClose, onScreening, aut
   return (
     <dialog
       ref={dialog}
+      data-print-id={photo.id}
       className="pv"
       aria-label="查看照片"
       data-show={show}

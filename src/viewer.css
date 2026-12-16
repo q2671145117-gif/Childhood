@@ -722,3 +722,25 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
     letter-spacing: 0;
   }
 }
+
+/* The original print and its temporary travelling image share a centre.
+   This layer never owns gestures and never survives a new interaction. */
+.pv[open][data-lift] {
+  animation: none;
+}
+.print-return {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: clip;
+}
+.lift-print {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: none;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, clip-path;
+}

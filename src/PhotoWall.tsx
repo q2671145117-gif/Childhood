@@ -123,6 +123,7 @@ const Pin = memo(function Pin({
         <span className="instant-paper" data-date={marked ? photo.date.replaceAll('-', '.') : undefined}>
           <img
             draggable="false"
+            data-print-source={photo.id}
             src={photo.thumb}
             alt=""
             decoding="async"

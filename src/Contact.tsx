@@ -330,6 +330,7 @@ export default function Contact({
                     <img
                       alt=""
                       draggable={false}
+                      data-print-source={p.id}
                       src={p.thumb}
                       decoding="async"
                       style={{ height: row.height }}

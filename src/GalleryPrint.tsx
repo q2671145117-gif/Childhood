@@ -40,7 +40,13 @@ export const GalleryPrint = memo(function GalleryPrint({
   const warm = useAdjacent(anticipate && !sharp && !ready, photo.id)
   return (
     <>
-      <img draggable={false} src={photo.thumb} decoding="async" alt={photo.title} />
+      <img
+        data-print-source={photo.id}
+        draggable={false}
+        src={photo.thumb}
+        decoding="async"
+        alt={photo.title}
+      />
       {(sharp || warm || ready) && photo.src !== photo.thumb && (
         <img
           key={photo.src}

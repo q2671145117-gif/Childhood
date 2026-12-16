@@ -27,6 +27,7 @@ export function Exposure({ photo, lit, leaving, expose, fail }: ExposureProps) {
     >
       <img
         alt={lit ? photo.title : ''}
+        data-print-source={lit ? photo.id : undefined}
         data-lit={lit}
         draggable={false}
         src={proof ? photo.thumb : photo.src}

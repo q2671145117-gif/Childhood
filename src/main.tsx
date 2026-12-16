@@ -18,14 +18,24 @@ import { Camera } from './Marks'
 import { Header } from './Header'
 import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
-import { Home, Gallery, Archive, Growth, Future, Find, Screening, prepare } from './rooms'
+import {
+  Home,
+  Gallery,
+  Archive,
+  Growth,
+  Future,
+  Find,
+  Screening,
+  Viewer,
+  prepare,
+  anticipateViewer,
+} from './rooms'
 import type { GalleryProps, Photo } from './types'
 import { tray } from './selection'
 import { Presentation } from './scene'
 import { href, usePage } from './passage'
 
 prepare(location.hash, true)
-const Viewer = lazy(() => import('./Viewer'))
 const Admin = lazy(() => import('./AdminGate'))
 const decode = (token = '') => {
   try {
@@ -37,7 +47,7 @@ const decode = (token = '') => {
 history.scrollRestoration = 'manual'
 // A viewer history entry holds no picture data. Discard a stale marker on reload.
 if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
-type Light = { list: Photo[]; index: number; autoplay?: boolean }
+type Light = { list: Photo[]; index: number; autoplay?: boolean; pickedAt?: number }
 function savePosition() {
   if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
     history.replaceState({ ...history.state, y: scrollY }, '')
@@ -168,15 +178,19 @@ function App() {
   const [, page = ''] = path.split('/')
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
+  const returning = useRef(false)
+  useEffect(anticipateViewer, [])
   const show = useCallback<GalleryProps['open']>((list, index, mode) => {
     savePosition()
     history.pushState({ ...history.state, light: true }, '', location.href)
+    returning.current = false
     last.current = { list, index }
     // Playback is a gesture, not a history preference. Forward opens still.
-    setView({ ...last.current, autoplay: mode === 'play' })
+    setView({ ...last.current, autoplay: mode === 'play', pickedAt: performance.now() })
   }, [])
   useEffect(() => {
     const update = () => {
+      returning.current = !history.state?.light
       setView(history.state?.light ? last.current : null)
     }
     window.addEventListener('popstate', update)
@@ -261,6 +275,7 @@ function App() {
           >
             <Viewer
               {...view}
+              returning={() => returning.current && !!last.current}
               onClose={() => history.back()}
               onScreening={
                 page !== 'screening'

@@ -617,6 +617,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
                   aria-label={'查看原幅，' + p.title}
                 >
                   <img
+                    data-print-source={p.id}
                     src={mounted ? p.thumb : undefined}
                     srcSet={mounted && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
                     sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"

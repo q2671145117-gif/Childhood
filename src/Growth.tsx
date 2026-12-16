@@ -269,6 +269,7 @@ function Journal({
                   aria-label={'查看原幅，' + p.title}
                 >
                   <img
+                    data-print-source={p.id}
                     loading="lazy"
                     {...preview(p, '(max-width: 740px) 88vw, 56vw')}
                     alt={p.title}

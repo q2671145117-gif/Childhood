@@ -31,6 +31,7 @@ const Tile = memo(function Tile({
       aria-label={'查看原幅，第' + (index + 1) + '张，' + p.title}
     >
       <img
+        data-print-source={p.id}
         {...preview(p, Math.ceil(width) + 'px')}
         loading="lazy"
         decoding="async"

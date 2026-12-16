@@ -16,6 +16,25 @@ function room<P extends object>(load: () => Promise<ComponentType<P>>) {
   return Object.assign(Room, { prepare })
 }
 
+export const Viewer = room(() => import('./Viewer').then((m) => m.default))
+
+// A reader reaching for a photograph gets the viewer chunk alongside it.
+// No image is prefetched here, and a metered connection waits for the click.
+export function anticipateViewer() {
+  if (!canPrefetch()) return
+  const intent = (event: Event) => {
+    const el = event.target
+    if (!(el instanceof Element) || !el.closest('main button')?.querySelector('img[data-print-source]'))
+      return
+    remove()
+    void Viewer.prepare().catch(() => undefined)
+  }
+  const names = ['pointerover', 'pointerdown', 'focusin']
+  const remove = () => names.forEach((name) => document.removeEventListener(name, intent, true))
+  names.forEach((name) => document.addEventListener(name, intent, { passive: true, capture: true }))
+  return remove
+}
+
 export const Home = room(() => import('./Home').then((m) => m.Home))
 export const Gallery = room(() => import('./Gallery').then((m) => m.Gallery))
 export const Archive = room(() => import('./Archive').then((m) => m.Archive))
