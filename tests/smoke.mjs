@@ -190,7 +190,11 @@ async function sampleRibbon(page, scrollDistance = 0) {
     await new Promise(requestAnimationFrame)
     const before = rows.map((row) => positions(row).sort(nearest)[0])
     if (distance) scrollBy(0, distance)
-    await new Promise((resolve) => setTimeout(resolve, 350))
+    // Let the easing ramp advance even under software rasterisation on CI.
+    const start = performance.now()
+    for (let n = 0; n < 8 || performance.now() - start < 380; n++) {
+      await new Promise(requestAnimationFrame)
+    }
     return rows.map((row, i) => {
       const { src, x } = before[i]
       const after = positions(row)

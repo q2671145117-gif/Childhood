@@ -165,6 +165,51 @@ try {
         })
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
+    // Hold the full-size file to exercise the independent thumbnail and ink
+    // path using the same proportions as the public archive.
+    const large = Promise.withResolvers()
+    await page.route(
+      '**/photos/h2.webp',
+      async (route) => {
+        await large.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await goto('', '.hero[data-phase="preview"]')
+    const position = await get('.cover-proof').evaluate((e) => e.style.objectPosition)
+    assert(position)
+    large.resolve()
+    await get('.hero[data-phase="ready"] .live[data-field="high"]').waitFor()
+    assert.equal(await get('.live img').evaluate((e) => e.style.objectPosition), position)
+    await swipe('.finder')
+    await page.waitForFunction(() => document.querySelector('.take-up span')?.innerText === '02')
+    assert.equal(await page.locator('dialog').count(), 0)
+    await get('.take-up').tap()
+    await get('.negative-strip').waitFor()
+    await swipe('.negative-strip')
+    await page.waitForFunction(() => document.querySelector('.negative-strip')?.scrollLeft > 20)
+    assert.equal(await get('.take-up span').innerText(), '02')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'take-up')
+    await get('.take-up').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.take-up span')?.innerText === '05')
+    await get('.finder').tap()
+    await get('dialog.pv').waitFor()
+    await page.goBack()
+    await get('dialog.pv').waitFor({ state: 'detached' })
+    assert.equal(await get('.take-up span').innerText(), '05')
+    await get('.projector-key').click()
+    await page.waitForFunction(
+      () => +document.querySelector('.time-ring circle').style.strokeDashoffset < 0.96,
+    )
+    await get('.projector-key').click()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await get('.hero:not(:has(.live[data-field="high"]))').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await get('.hero .live[data-field="high"]').waitFor()
     await goto('kids', '.line-print[aria-current]')
     await swipe('.sun-line')
     await page.waitForFunction(() => document.querySelector('.frame-steps strong')?.innerText === '02')

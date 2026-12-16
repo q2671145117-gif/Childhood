@@ -156,7 +156,6 @@ img {
   color: white;
   --low: max(5.8vh, 32px);
   background: var(--darkroom);
-  touch-action: pan-y pinch-zoom;
 }
 .frames,
 .frames > div,
@@ -169,23 +168,7 @@ img {
 }
 .frames {
   z-index: -2;
-  --x: 85%;
   overflow: hidden;
-}
-.frames.reverse {
-  --x: 15%;
-}
-.hero:after {
-  pointer-events: none;
-  z-index: -1;
-  content: '';
-  background: linear-gradient(
-    180deg,
-    rgba(9, 39, 67, 0.18),
-    transparent 23%,
-    transparent 71%,
-    rgba(8, 25, 28, 0.28)
-  );
 }
 /* The public catalog, a small print and the full exposure arrive separately.
    Keep a single dark field under them. Only decoded pixels start the dissolve. */
@@ -194,43 +177,12 @@ img {
   min-height: 100svh;
   background: var(--darkroom);
 }
-main:has(.hero)::before,
-.opening-wait::before {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  top: 50svh;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  z-index: 1;
-  background: #ffda82;
-  box-shadow: 0 0 16px 2px #ffc97180;
-  opacity: 0;
-  transition: opacity 0.35s;
-}
-.opening-wait::before,
-main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
-  opacity: 1;
-  animation: light-meter 1.8s ease-in-out infinite alternate;
-}
-@keyframes light-meter {
-  from {
-    transform: scale(0.48);
-    filter: blur(0);
-  }
-  to {
-    transform: scale(1.6);
-    filter: blur(3px);
-  }
-}
 .frames .standby {
   visibility: hidden;
 }
 .frames .live {
   z-index: 2;
-  animation: iris 1.3s cubic-bezier(0.39, 0.01, 0.12, 1) both;
+  animation: reveal-print 1.32s ease-in-out backwards;
 }
 .frames img {
   object-fit: cover;
@@ -247,13 +199,13 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   filter: blur(5px);
 }
 .hero[data-phase='waiting'] .frames,
+.hero[data-phase='waiting']::before,
 .hero[data-phase='waiting']::after,
 .hero:not([data-phase='ready']) .live.first {
   opacity: 0;
   animation: none;
 }
-.hero:not([data-phase='waiting']) .frames,
-.hero:not([data-phase='waiting'])::after {
+.hero:not([data-phase='waiting']) .frames {
   animation: exposure 2.5s cubic-bezier(0.34, 0.09, 0.29, 1) backwards;
 }
 @keyframes exposure {
@@ -282,8 +234,8 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
     transform: scale(1);
   }
 }
-.hero[data-phase='ready'] .live img {
-  animation: inhale 16s ease-out both;
+.hero[data-phase='ready'] :is(.live, .after) img {
+  animation: inhale 16s 1.28s ease-out both;
 }
 .hero[data-phase='waiting'][aria-busy='true'] :is(.switch, .frame-info, .scroll):not(:focus-within) {
   opacity: 0;
@@ -306,9 +258,7 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   letter-spacing: 0.08em;
 }
 .frames .after img {
-  transform: scale(1.035);
-  filter: blur(4px);
-  transition: filter 0.7s;
+  animation-play-state: paused !important;
 }
 @keyframes inhale {
   from {
@@ -318,17 +268,27 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
     transform: scale(1);
   }
 }
-@keyframes iris {
-  0% {
-    clip-path: circle(0 at var(--x) 50%);
-    filter: blur(14px) brightness(1.6);
+@keyframes reveal-print {
+  0%,
+  12% {
+    opacity: 0;
   }
-  65% {
-    filter: blur(0) brightness(1);
+  56% {
+    opacity: 0.66;
   }
   100% {
-    clip-path: circle(125% at var(--x) 50%);
+    opacity: 1;
   }
+}
+.iris-projection {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 12.5%;
+  height: 12.5%;
+  transform-origin: left top;
+  transform: scale(8);
+  will-change: transform;
 }
 .mast {
   position: absolute;
@@ -348,18 +308,23 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   rotate: -3deg;
   overflow: visible;
 }
-.mast > svg path {
-  stroke-dasharray: 380;
-  animation: draw 1.45s ease-in-out both;
+.mast svg path {
+  stroke-dasharray: 1.02;
+  animation: draw 0.34s cubic-bezier(0.45, 0.04, 0.22, 1) backwards;
 }
-.mast > svg g:nth-child(2) > path {
-  animation-delay: 0.45s;
+.mast span path {
+  animation-delay: 1.71s;
+  animation-duration: 0.69s;
 }
 @keyframes draw {
-  from {
-    stroke-dashoffset: 380;
+  0% {
+    stroke-dashoffset: 1.02;
+    opacity: 0;
   }
-  to {
+  4% {
+    opacity: 1;
+  }
+  100% {
     stroke-dashoffset: 0;
   }
 }
@@ -370,7 +335,7 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   rotate: -4deg;
   letter-spacing: 0.01em;
   margin-top: 0.4em;
-  animation: appear 0.85s 0.46s both;
+  animation: ink-focus 1.09s 0.87s backwards;
 }
 .mast span svg {
   width: 69%;
@@ -392,50 +357,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   bottom: var(--low);
   display: flex;
   align-items: center;
-}
-.switch {
-  left: var(--margin);
-  gap: 12px;
-  letter-spacing: 0.09em;
-  font: 500 16px/1.2 var(--roman);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.switch button {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #fff9;
-  border-radius: 50%;
-  transition:
-    background 0.35s,
-    border 0.35s;
-}
-.switch button:hover {
-  background: #ffffff30;
-  border-color: white;
-}
-.switch button svg {
-  width: 21px;
-  stroke-width: 1.35;
-}
-.switch span:first-of-type {
-  margin-left: 13px;
-}
-.switch span:last-child {
-  opacity: 0.85;
-}
-.meter {
-  width: clamp(52px, 6vw, 135px);
-  height: 1px;
-  background: #fffa;
-}
-.meter i {
-  height: 2px;
-  display: block;
-  background: white;
-  translate: 0 -1px;
-  transition: width 1s;
 }
 .frame-info {
   right: var(--margin);
@@ -840,17 +761,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   .frame-info svg {
     width: 24px;
   }
-  .switch {
-    gap: 9px;
-    font-size: 14px;
-  }
-  .switch span:first-of-type {
-    margin-left: 3px;
-  }
-  .switch button {
-    width: 44px;
-    height: 44px;
-  }
   .story {
     padding: 29svh 14vw;
     --print-height: 21svh;
@@ -913,16 +823,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
 @media (max-width: 600px) {
   .scroll {
     display: none;
-  }
-  .switch {
-    left: 5%;
-    gap: 6px;
-  }
-  .meter {
-    width: 32px;
-  }
-  .switch button svg {
-    width: 18px;
   }
   .frame-info {
     right: 5%;
@@ -995,16 +895,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   .hero:has(.live :is(.photo-h1, .photo-h2)) .mast span {
     font-size: min(7.1vw, 4vh);
   }
-  .hero:after {
-    background: linear-gradient(#1830494a, transparent 37%, transparent 71%, #08191c66);
-  }
-  .mast {
-    transition:
-      width 0.6s,
-      left 0.6s,
-      top 0.6s,
-      translate 0.6s;
-  }
 }
 .mast-layer {
   position: absolute;
@@ -1023,18 +913,8 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   .frames .photo-h2 {
     object-position: 42% 52%;
   }
-  .hero:not(:has(.live :is(.photo-h1, .photo-h2)))::after {
-    background: linear-gradient(180deg, #1a272b55, transparent 37%, #0002 70%, #08191c73);
-  }
   .frames .photo-h5 {
     object-position: 87% 50%;
-  }
-  .mast {
-    transition:
-      width 0.7s,
-      left 0.7s,
-      top 0.7s,
-      translate 0.7s;
   }
 }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 13/10) {
@@ -1045,30 +925,22 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
 
 /* The light changes with each composition. Keep the centre of the print
    untouched, feathering shade just behind the lettering and at the edges. */
-@property --sky-light {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0.2;
-}
-@property --edge-light {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0.25;
-}
-.hero {
-  transition:
-    --sky-light 1s,
-    --edge-light 1s;
-}
-.hero::before {
+.hero::before,
+.hero::after {
   content: '';
   pointer-events: none;
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(180deg, rgb(13 28 39 / calc(var(--sky-light, 0.2) * 0.36)), transparent 22%),
-    linear-gradient(0deg, rgb(13 28 32 / calc(var(--edge-light, 0.25) * 0.4)), transparent 25%);
+  transition: opacity 0.94s;
+}
+.hero::before {
+  background: linear-gradient(180deg, rgb(8 28 45 / 0.72), transparent 26%);
+  opacity: calc(0.23 + var(--sky-light, 0.2) * 0.54);
+}
+.hero::after {
+  background: linear-gradient(0deg, rgb(8 21 22 / 0.82), transparent 27%);
+  opacity: calc(0.48 + var(--edge-light, 0.25) * 0.5);
 }
 .top.sky .brand,
 .top.sky nav,
@@ -1087,7 +959,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
 .mast > svg,
 .mast span {
   filter: drop-shadow(0 1px 3px rgb(17 34 42 / calc(0.06 + var(--title-light, 0.3) * 0.41)));
-  transition: filter 1s;
 }
 .switch,
 .frame-info,
@@ -1162,15 +1033,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   }
 }
 @media (max-width: 375px) {
-  .switch {
-    gap: 4px;
-  }
-  .switch span:first-of-type {
-    margin-left: 0;
-  }
-  .meter {
-    width: 16px;
-  }
   .frame-info span,
   .frame-info .frame-date {
     max-width: calc(90vw - 197px);
