@@ -1,5 +1,6 @@
 import { createContext, useContext, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { prepare } from './rooms'
 import './scene.css'
 
 // A change of presentation is still the same visit. Keep a shareable URL
@@ -34,6 +35,8 @@ export function Scenes({
           key={path}
           aria-current={active === path ? 'page' : undefined}
           title={description}
+          onPointerEnter={() => prepare(path)}
+          onFocus={() => prepare(path)}
           onClick={(e) => activate(e, path)}
           aria-label={label}
         >

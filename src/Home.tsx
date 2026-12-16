@@ -2,6 +2,7 @@ import { useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperti
 import { ArrowUpRight, Scan } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import './home.css'
 import { Title } from './Marks'
 import CoverDial from './CoverDial'
 import { HomeLinks } from './HomeLinks'
@@ -12,7 +13,7 @@ import { throwLight } from './aperture'
 import { readComposition, spillLight, type Framing } from './coverComposition'
 import './opening.css'
 import './prologue.css'
-import { canPrefetch } from './network'
+import { useAdjacent } from './useAdjacent'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
@@ -22,7 +23,7 @@ const opening = defaults.covers.map((id) => seed.find((p) => p.id === id)!)
 gsap.registerPlugin(ScrollTrigger)
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Hero({ photos, open }: GalleryProps) {
+function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boolean) => void }) {
   const [frame, setFrame] = useState(() => ({
     current: Math.min(history.state?.slide || 0, photos.length - 1),
     last: -1,
@@ -47,8 +48,12 @@ function Hero({ photos, open }: GalleryProps) {
   const tapped = useRef(false)
   const photo = photos[current]
   const visible = ready || preview
+  const neighbours = useAdjacent(ready && request.index === current && photos.length > 1, photo?.id, 1480)
   const pending = !ready || request.index !== current
 
+  useEffect(() => {
+    if (ready || failed || !photo) onFirst(true)
+  }, [ready, failed, photo, onFirst])
   // Decode the browser's actual <picture> choice, including the portrait crop.
   // A later click cancels this handoff, leaving the displayed slide untouched.
   useLayoutEffect(() => {
@@ -278,8 +283,7 @@ function Hero({ photos, open }: GalleryProps) {
           i === last ||
           i === current ||
           i === request.index ||
-          (ready &&
-            canPrefetch() &&
+          (neighbours &&
             (i === (current + 1) % photos.length || i === (current + photos.length - 1) % photos.length)) ? (
             <div
               className={
@@ -482,6 +486,15 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const coverKey = covers.map((p) => p.id).join(',')
   const { pairs, picks, ribbon } = useMemo(() => sequence(photos, settings.covers), [photos, settings.covers])
   const wrapper = useRef<HTMLDivElement>(null)
+  // Nearby off-screen pictures can still steal bandwidth from the cover
+  // despite loading="lazy". Keep their geometry, activate on scroll or decode.
+  const [mounted, prepareStory] = useState(() => (history.state?.y ?? 0) > 0)
+  useEffect(() => {
+    if (mounted) return
+    const reveal = () => prepareStory(true)
+    window.addEventListener('scroll', reveal, { once: true, passive: true })
+    return () => window.removeEventListener('scroll', reveal)
+  }, [mounted])
   const hasPair = pairs.length > 0
   const hasRibbon = ribbon.length >= 4
   useLayoutEffect(() => {
@@ -584,10 +597,10 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
     return () => media.revert()
   }, [coverKey, pairs.length, photos])
   return (
-    <div className="home" ref={wrapper}>
+    <div className="home" ref={wrapper} data-staging={!mounted || undefined}>
       <div className="prologue">
         <div className="print-path">
-          <Hero key={coverKey} photos={covers} open={open} />
+          <Hero key={coverKey} photos={covers} open={open} onFirst={prepareStory} />
         </div>
         <section className="story">
           <Sunlight />
@@ -599,14 +612,15 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
                   key={i}
                   style={{ '--ratio': p.width / p.height } as CSSProperties}
                   onClick={() => open(photos, photos.indexOf(p))}
+                  aria-label={'查看原幅，' + p.title}
                 >
                   <img
-                    src={p.thumb}
-                    srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                    src={mounted ? p.thumb : undefined}
+                    srcSet={mounted && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
                     sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
                     loading="lazy"
                     fetchPriority="low"
-                    alt={p.title}
+                    alt=""
                   />
                 </button>
               ),

@@ -221,6 +221,8 @@ export function Header({ page, prepare, photos }: HeaderProps) {
                     {methods.map(({ path: link, label, icon: Icon, description }) => (
                       <a
                         key={link}
+                        onPointerEnter={() => prepare(link)}
+                        onFocus={() => prepare(link)}
                         href={link}
                         onClick={() => go(link)}
                         title={description}

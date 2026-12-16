@@ -31,6 +31,10 @@
   opacity: 0.24;
   filter: blur(13px);
 }
+.home[data-staging] .sunlight::before,
+.home[data-staging] .sunlight::after {
+  background-image: none;
+}
 .bough {
   position: absolute;
   width: clamp(365px, 45vw, 920px);

@@ -1,6 +1,8 @@
 export function canPrefetch() {
   const { connection } = navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string }
+    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number; rtt?: number }
   }
-  return !connection?.saveData && !connection?.effectiveType?.includes('2g')
+  if (!connection) return true
+  if (connection.saveData || ['slow-2g', '2g', '3g'].includes(connection.effectiveType || '')) return false
+  return (!connection.downlink || connection.downlink >= 1.85) && (!connection.rtt || connection.rtt < 500)
 }

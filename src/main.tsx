@@ -1,4 +1,15 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Component,
+  type ReactNode,
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/caveat'
 import '@fontsource-variable/cormorant-garamond'
@@ -7,40 +18,12 @@ import { Camera } from './Marks'
 import { Header } from './Header'
 import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
-import { Home } from './Home'
+import { Home, Gallery, Archive, Growth, Future, Find, prepare } from './rooms'
 import type { GalleryProps, Photo } from './types'
-import { canPrefetch } from './network'
 import { Presentation, type Present } from './scene'
 
-const gallery = () => import('./Gallery')
-const finder = () => import('./Find')
-const Find = lazy(finder)
-const letters = () => import('./Future')
-const Future = lazy(letters)
-const books = () => import('./Archive')
-const Gallery = lazy(() => gallery().then(({ Gallery }) => ({ default: Gallery })))
-const Archive = lazy(() => books().then(({ Archive }) => ({ default: Archive })))
-const Growth = lazy(() => books().then(({ Growth }) => ({ default: Growth })))
+prepare(location.hash, true)
 const Viewer = lazy(() => import('./Viewer'))
-
-// Start a deep link alongside the catalog. An ordinary home visit only needs
-// these rooms once a visitor points at a link or brings it into keyboard focus.
-function prepare(page: string, direct = false) {
-  if (!direct && !canPrefetch()) return
-  const load =
-    page === 'teacher' || page === 'kids'
-      ? gallery
-      : page === 'dates' || page === 'growth'
-        ? books
-        : page === 'future'
-          ? letters
-          : page === 'find'
-            ? finder
-            : null
-  if (load) void load().catch(() => {})
-}
-prepare(location.hash.split('/')[1], true)
-
 const Admin = lazy(() => import('./AdminGate'))
 const href = () => location.hash || '#/'
 const decode = (token = '') => {
@@ -132,6 +115,44 @@ const Exhibition = memo(function Exhibition({
   )
 })
 
+function Waiting({ path }: { path: string }) {
+  return (
+    <div
+      className="opening-wait"
+      data-room={path}
+      role="status"
+      aria-label={path === '#/' ? '正在加载封面' : '正在打开展厅'}
+    />
+  )
+}
+function Unavailable({ message, again }: { message: string; again: () => void }) {
+  return (
+    <div className="unavailable" role="alert">
+      <Camera />
+      <p>{message}</p>
+      <button onClick={again}>重新加载</button>
+      <a href="#/admin">照片管理</a>
+    </div>
+  )
+}
+// A visitor might still have the previous edition open after a Pages
+// deployment. Offer an explicit refresh if a deferred module has expired.
+class PageBoundary extends Component<{ children: ReactNode; overlay?: boolean }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <div className={this.props.overlay ? 'viewer-wait' : undefined}>
+        <Unavailable message="这个页面暂时没有载入，请重新加载。" again={() => location.reload()} />
+      </div>
+    ) : (
+      this.props.children
+    )
+  }
+}
+
 function App() {
   const library = useLibrary()
   const { photos, settings, ready, cloud, warning } = library
@@ -140,6 +161,7 @@ function App() {
   const present = useCallback<Present>((next, state, push) => {
     if (push) history.pushState(state, '', next)
     else history.replaceState({ ...history.state, ...state, y: 0 }, '', next)
+    prepare(next, true)
     setPath(next)
   }, [])
   const [view, setView] = useState<Light | null>(null)
@@ -152,6 +174,7 @@ function App() {
   }, [])
   useEffect(() => {
     const update = () => {
+      prepare(href(), true)
       setPath(href())
       setView(history.state?.light ? last.current : null)
     }
@@ -175,52 +198,35 @@ function App() {
     }
     setView(history.state?.light ? last.current : null)
   }, [cloud, photos])
-  if (!ready && page === '')
-    return (
-      <>
-        <Header page="" prepare={prepare} photos={photos} />
-        <main key={path} className="opening-wait" role="status" aria-label="正在加载封面" />
-      </>
-    )
-  if (!ready && !(cloud && page === 'admin'))
-    return (
-      <div className="empty" role="status" aria-label="正在加载照片">
-        <Camera />
-      </div>
-    )
   if (page === 'admin')
     return (
-      <Suspense fallback={<p className="empty">正在打开照片管理…</p>}>
-        <Admin />
-        <RoutePosition path={path} page={page} />
-      </Suspense>
-    )
-  if (warning)
-    return (
-      <div className="empty" role="alert">
-        <p>{warning}</p>
-        <button onClick={() => void refreshPublic()}>重新加载</button>
-        <a href="#/admin">照片管理</a>
-      </div>
+      <PageBoundary>
+        <Suspense fallback={<p className="empty">正在打开照片管理…</p>}>
+          {ready || cloud ? <Admin /> : <p className="empty">正在打开照片管理…</p>}
+          <RoutePosition path={path} page={page} />
+        </Suspense>
+      </PageBoundary>
     )
   return (
     <>
       <Header page={page} prepare={prepare} photos={photos} />
       <main key={path} tabIndex={-1}>
-        <Suspense
-          fallback={
-            <div className="empty" role="status" aria-label="正在打开展厅">
-              <Camera />
-            </div>
-          }
-        >
-          <Presentation.Provider value={present}>
-            <Exhibition path={path} library={library} open={show} />
-          </Presentation.Provider>
-          <RoutePosition path={path} page={page} />
-        </Suspense>
+        {!ready ? (
+          <Waiting path={path} />
+        ) : warning ? (
+          <Unavailable message={warning} again={() => void refreshPublic()} />
+        ) : (
+          <PageBoundary>
+            <Suspense fallback={<Waiting path={path} />}>
+              <Presentation.Provider value={present}>
+                <Exhibition path={path} library={library} open={show} />
+              </Presentation.Provider>
+              <RoutePosition path={path} page={page} />
+            </Suspense>
+          </PageBoundary>
+        )}
       </main>
-      {!['teacher', 'kids', 'find'].includes(page) && path !== '#/dates' && (
+      {ready && !warning && !['teacher', 'kids', 'find'].includes(page) && path !== '#/dates' && (
         <footer>
           <a
             href="#/"
@@ -241,22 +247,24 @@ function App() {
         </footer>
       )}
       {view && (
-        <Suspense
-          fallback={
-            <div className="viewer-wait" role="status" aria-label="正在打开原幅">
-              <Camera />
-            </div>
-          }
-        >
-          <Viewer
-            {...view}
-            onClose={() => history.back()}
-            onIndex={(index) => {
-              last.current = { ...view, index }
-              setView(last.current)
-            }}
-          />
-        </Suspense>
+        <PageBoundary overlay>
+          <Suspense
+            fallback={
+              <div className="viewer-wait" role="status" aria-label="正在打开原幅">
+                <Camera />
+              </div>
+            }
+          >
+            <Viewer
+              {...view}
+              onClose={() => history.back()}
+              onIndex={(index) => {
+                last.current = { ...view, index }
+                setView(last.current)
+              }}
+            />
+          </Suspense>
+        </PageBoundary>
       )}
     </>
   )

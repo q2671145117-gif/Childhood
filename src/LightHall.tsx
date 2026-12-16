@@ -5,7 +5,6 @@ import { GalleryPrint } from './GalleryPrint'
 import { FrameSteps, ordinal } from './ExhibitTools'
 import { sceneStyle } from './scene'
 import { mod, useTrack, quiet, interrupted } from './useTrack'
-import { canPrefetch } from './network'
 import type { GalleryProps, Photo } from './types'
 import './lightHall.css'
 
@@ -21,7 +20,7 @@ const Print = memo(function Print({ photo, sharp }: { photo: Photo; sharp: boole
   return (
     <span className="oak-frame">
       <span className="mount">
-        <GalleryPrint photo={photo} sharp={sharp} sizes="(orientation:portrait) 80vw, 50vw" />
+        <GalleryPrint photo={photo} sharp={sharp} anticipate sizes="(orientation:portrait) 80vw, 50vw" />
         <Scan className="expand-frame" strokeWidth={1.3} />
       </span>
     </span>
@@ -59,7 +58,7 @@ function HallPanel({
         onClick={choose}
         aria-current={active ? 'true' : undefined}
       >
-        <Print photo={photo} sharp={active || canPrefetch()} />
+        <Print photo={photo} sharp={active} />
         <Plaque index={index} photo={photo} />
       </button>
     </div>

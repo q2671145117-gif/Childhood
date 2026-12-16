@@ -1,7 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react'
 import { GalleryPrint } from './GalleryPrint'
-import { canPrefetch } from './network'
 import { Night, Moon } from './Night'
 import { TimeHead } from './TimeHead'
 import { dateCover, dayLabel, formatted, monthText, type ArchiveSet } from './days'
@@ -266,7 +265,8 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
                 <GalleryPrint
                   key={photo.id}
                   photo={photo}
-                  sharp={active || (canPrefetch() && distance < 1.1)}
+                  sharp={active}
+                  anticipate={distance < 1.1}
                   sizes="(max-width:680px) 76vw, 40vw"
                 />
               </span>

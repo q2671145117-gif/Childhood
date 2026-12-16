@@ -5,7 +5,6 @@ import { Sky, Weather } from './Sky'
 import { GalleryPrint } from './GalleryPrint'
 import { FrameSteps } from './ExhibitTools'
 import { useTrack, clamp, mod, quiet } from './useTrack'
-import { canPrefetch } from './network'
 import './dryingLine.css'
 
 const Peg = memo(function Peg() {
@@ -42,7 +41,8 @@ function Paper({
         <span className="line-image">
           <GalleryPrint
             photo={photo}
-            sharp={active || (near && canPrefetch())}
+            sharp={active}
+            anticipate={near}
             sizes="(max-width: 650px) 78vw, 36vw"
           />
           {active && <Scan strokeWidth={1.3} aria-hidden />}
