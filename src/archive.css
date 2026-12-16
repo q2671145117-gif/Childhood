@@ -444,38 +444,11 @@
 .ar-jump a {
   gap: 5px;
 }
-.ar-day-head {
-  text-align: center;
-  padding: clamp(42px, 8vh, 90px) 0;
-}
-.ar-day-head h1 {
-  font: 400 clamp(36px, 4.6vw, 82px) var(--ar-numbers);
-  letter-spacing: 0.035em;
-}
-.ar-day-head p,
 .ar-total,
 .ar-years {
   color: var(--ar-muted);
   font-size: 13px;
   margin-top: 16px;
-}
-.ar-contact {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: clamp(12px, 1.8vw, 28px);
-}
-.ar-contact button {
-  min-width: 0;
-  overflow: hidden;
-}
-.ar-contact img {
-  height: auto;
-  object-fit: contain;
-  max-height: 72svh;
-}
-.ar-contact button:only-child img {
-  max-height: 82svh;
 }
 .ar-search {
   display: flex;
@@ -638,7 +611,6 @@
   line-height: 1.95;
   white-space: pre-wrap;
 }
-.ar-contact img,
 .ar-pages img {
   transition: transform 0.85s cubic-bezier(0.15, 0.7, 0.25, 1);
 }
@@ -653,7 +625,6 @@
     box-shadow: 15px 2px 13px -9px #33281940;
   }
   .ar-preview:hover img,
-  .ar-contact button:hover img,
   .ar-pages button:hover img {
     transform: scale(1.035);
   }
@@ -866,12 +837,6 @@
     font-size: 12px;
     gap: 4px;
   }
-  .ar-day-head h1 {
-    font-size: 34px;
-  }
-  .ar-contact img {
-    max-height: none;
-  }
   .ar-shelf .ar-bar {
     flex-wrap: wrap;
     align-items: end;
@@ -1013,8 +978,5 @@
   .ar-date-info {
     margin-top: 10px;
     gap: 6px;
-  }
-  .ar-day-head {
-    padding: 20px 0 32px;
   }
 }

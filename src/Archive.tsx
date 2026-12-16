@@ -2,8 +2,8 @@ import { useContext, useMemo, useState, useRef } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Presentation } from './scene'
-import { Orbit, Annual } from './rooms'
-import { Back, Empty, More, groupByDay, preview, useView } from './archiveTools'
+import { Day, Orbit, Annual } from './rooms'
+import { Empty, More, groupByDay, preview, useView } from './archiveTools'
 import { TimeHead } from './TimeHead'
 import { weekdays, dayLabel, dateCover, formatted, monthText } from './days'
 type Props = GalleryProps & { selection: string }
@@ -330,63 +330,6 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
           {visible.length > limit && <More load={more} />}
         </div>
       </div>
-    </section>
-  )
-}
-
-function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
-  const { limit, more } = useView(36)
-  if (!photos.length) return <Empty detail isDate />
-  const album = photos[0]?.album
-  const index = dates.indexOf(selection)
-  const previous = dates[index + 1],
-    next = dates[index - 1]
-  return (
-    <section className="ar ar-detail">
-      <div className="ar-bar">
-        <Back isDate />
-        <nav className="ar-jump" aria-label="相邻拍摄日">
-          {previous && (
-            <a href={'#/dates/' + previous}>
-              <ChevronLeft size={16} /> 上一辑
-            </a>
-          )}
-          {next && (
-            <a href={'#/dates/' + next}>
-              下一辑 <ChevronRight size={16} />
-            </a>
-          )}
-        </nav>
-      </div>
-      <header className="ar-day-head">
-        <h1>{formatted(selection)}</h1>
-        {typeof album?.title === 'string' && album.title && album.title !== selection && <p>{album.title}</p>}
-        {typeof album?.story === 'string' && album.story && <p>{album.story}</p>}
-        <p>
-          {dayLabel(selection)}　·　{photos.length} 张照片
-        </p>
-      </header>
-      <div className="ar-contact">
-        {photos.slice(0, limit).map((p, i) => {
-          const ratio = p.width / p.height || 1
-          return (
-            <button
-              key={p.id}
-              style={{ flexGrow: ratio, flexBasis: ratio * 290 }}
-              onClick={() => open(photos, i)}
-              aria-label={'查看原幅，' + p.title}
-            >
-              <img
-                style={{ aspectRatio: ratio }}
-                {...preview(p, '(max-width: 740px) 88vw, 42vw')}
-                alt={p.title}
-                loading="lazy"
-              />
-            </button>
-          )
-        })}
-      </div>
-      {photos.length > limit && <More load={more} />}
     </section>
   )
 }

@@ -7,8 +7,8 @@ export type FrameReadiness = { photo: Photo; status: 'waiting' | 'ready' | 'erro
 
 // A projection has its own clock. Images belong to the normal three-slide
 // strip. The clock never fetches another copy or asks for a download URL.
-export function useProjection(current: Photo, next: Photo, advance: () => void) {
-  const [playing, run] = useState(false)
+export function useProjection(current: Photo, next: Photo, advance: () => void, autoplay = false) {
+  const [playing, run] = useState(() => autoplay && current !== next && !document.hidden)
   const [due, setDue] = useState<Photo>()
   const [error, fail] = useState('')
   const [front, monitor] = useState<FrameReadiness>()

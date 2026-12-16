@@ -1,4 +1,4 @@
-import { createElement, use, type ComponentType } from 'react'
+import { createElement, lazy, type ComponentType } from 'react'
 import { canPrefetch } from './network'
 
 // Read a prepared room synchronously. A React.lazy wrapper around a second
@@ -7,9 +7,11 @@ function room<P extends object>(load: () => Promise<ComponentType<P>>) {
   let pending: Promise<ComponentType<P>> | undefined
   let loaded: ComponentType<P> | undefined
   const prepare = () => (pending ??= load().then((module) => (loaded = module)))
+  // Direct loads can arrive before the module. Use React's own lazy
+  // boundary in that case, sharing the same in-flight promise.
+  const Loading = lazy(() => prepare().then((Component) => ({ default: Component })))
   function Room(props: P) {
-    const View = loaded ?? use(prepare())
-    return createElement(View, props)
+    return loaded ? createElement(loaded, props) : createElement(Loading, props)
   }
   return Object.assign(Room, { prepare })
 }
@@ -27,6 +29,7 @@ export const PhotoWall = room(() => import('./PhotoWall').then((m) => m.default)
 export const Spreads = room(() => import('./Spreads').then((m) => m.default))
 export const Contact = room(() => import('./Contact').then((m) => m.default))
 export const Orbit = room(() => import('./Orbit').then((m) => m.default))
+export const Day = room(() => import('./Day').then((m) => m.default))
 export const Annual = room(() => import('./Annual').then((m) => m.default))
 
 // Load the frame, chosen presentation and public catalogue concurrently.
@@ -56,6 +59,7 @@ export async function prepare(path: string, direct = false) {
   if (!direct && !canPrefetch()) return
   const name = path.replace(/^#\/?/, '')
   const frame = chapter.get(name.split('/')[0])
+  const display = /^dates\/\d{4}-\d\d-\d\d$/.test(name) ? Day : interior.get(name)
   // The matching room rethrows the rejection inside the page boundary.
-  await Promise.all([frame?.prepare(), interior.get(name)?.prepare()]).catch(() => undefined)
+  await Promise.all([frame?.prepare(), display?.prepare()]).catch(() => undefined)
 }

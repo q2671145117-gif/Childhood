@@ -64,3 +64,31 @@ export function atHeight(rows: Row[], y: number) {
   }
   return Math.min(low, Math.max(0, rows.length - 1))
 }
+
+// A single portrait has its own height budget. Small groups can occupy a
+// complete spread. A long roll is justified by aspect ratio at a gentler size.
+export function dayLayout(items: PrintSize[], width: number, viewport: number, dense: boolean) {
+  const compact = width < 680
+  const gap = dense ? 4 : compact ? 6 : Math.max(7, Math.round(width * 0.0065))
+  const count = items.length
+  if (count === 1) {
+    const ratio = ratioOf(items[0])
+    const height = Math.min(width / ratio, viewport * (compact ? 0.68 : 0.64))
+    return { rows: [{ y: 0, height, start: 0, end: 1, widths: [ratio * height] }], height, gap }
+  }
+  const short = count <= 4
+  const scale = dense ? (compact ? 0.23 : 0.139) : compact ? (short ? 0.69 : 0.442) : short ? 0.365 : 0.234
+  const span =
+    short && count && !compact
+      ? (width - gap * (count - 1)) / items.reduce((sum, p) => sum + ratioOf(p), 0)
+      : Infinity
+  // Three broad frames read better side by side than as a pair and a
+  // larger, unrelated final frame. Portraits remain height-limited.
+  const target = Math.min(width * scale, viewport * (compact ? 0.63 : 0.57), Math.max(width * 0.155, span))
+  const sheet = contactLayout(items, width, Math.max(1, target), gap, 0)
+  return { rows: sheet.rows, height: Math.max(0, sheet.height - gap), gap }
+}
+
+export function dayWindow(rows: Row[], top: number, height: number) {
+  return { start: atHeight(rows, top - height * 0.85), end: atHeight(rows, top + height * 1.85) + 1 }
+}

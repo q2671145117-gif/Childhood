@@ -17,7 +17,13 @@ import { Film } from './Film'
 import { useProjection, PlayButton, type FrameReadiness } from './Projector'
 import './viewer.css'
 
-type Props = { list: Photo[]; index: number; onClose: () => void; onIndex: (index: number) => void }
+type Props = {
+  autoplay?: boolean
+  list: Photo[]
+  index: number
+  onClose: () => void
+  onIndex: (index: number) => void
+}
 type Point = { x: number; y: number }
 type Transform = Point & { k: number }
 type Gesture = {
@@ -131,7 +137,7 @@ function Exposure({
   )
 }
 
-export default function Viewer({ list, index, onIndex, onClose }: Props) {
+export default function Viewer({ list, index, onIndex, onClose, autoplay }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const spring = useRef<Animation | null>(null)
@@ -161,10 +167,15 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   const download = photo.cloud ? photo.downloadAllowed && photo.downloadSrc : photo.src
   const many = list.length > 1
   const wrap = (n: number) => (n + list.length) % list.length
-  const projection = useProjection(photo, list[wrap(index + 1)], () => {
-    fading.current = true
-    onIndex(wrap(index + 1))
-  })
+  const projection = useProjection(
+    photo,
+    list[wrap(index + 1)],
+    () => {
+      fading.current = true
+      onIndex(wrap(index + 1))
+    },
+    autoplay,
+  )
   const { playing, stop } = projection
   const show = awake || details || !!projection.notice
   const prefetch = projection.ready && canPrefetch()

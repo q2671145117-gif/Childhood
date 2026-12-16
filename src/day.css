@@ -1,0 +1,407 @@
+.ar.ar-detail {
+  --day-line: #463d2829;
+  --day-ink: #805831;
+  padding: clamp(106px, 12vh, 135px) 5.15vw max(8svh, 64px);
+  max-width: 2050px;
+}
+.ar-detail .ar-bar {
+  border-bottom: 1px solid var(--day-line);
+  padding-bottom: 10px;
+}
+.ar-detail .ar-jump a,
+.ar-detail .ar-back {
+  min-height: 40px;
+  font-size: clamp(13px, 0.93vw, 17px);
+  color: #5f655c;
+}
+.ar-detail .ar-jump a:hover,
+.ar-detail .ar-back:hover {
+  color: var(--day-ink);
+}
+.ar-detail .ar-jump {
+  gap: clamp(20px, 3vw, 54px);
+}
+.ar-day-head {
+  position: relative;
+  min-height: clamp(160px, min(15vw, 23vh), 270px);
+  padding: clamp(20px, 3.4vh, 42px) 0 clamp(18px, 2.4vh, 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ar-detail .ar-day-head h1 {
+  position: relative;
+  letter-spacing: 0.025em;
+  font: 400 clamp(54px, 5.5vw, 108px)/1 var(--roman);
+  font-feature-settings: 'lnum' on;
+  margin-left: -0.03em;
+}
+.ar-day-head > div:last-child {
+  display: flex;
+  gap: 1.3em;
+  margin-top: 0.8em;
+  align-items: center;
+  font-size: clamp(13px, 0.98vw, 18px);
+  color: #555d56;
+  position: relative;
+}
+.ar-day-head i {
+  background: #716d58;
+  width: 2px;
+  height: 2px;
+}
+.ar-day-head em {
+  font: 400 2.02em/1 var(--hand);
+  color: #a1703d;
+  display: inline-block;
+  rotate: -4deg;
+  margin-left: 0.7em;
+}
+.day-paint {
+  position: absolute;
+  width: 61%;
+  height: 100%;
+  top: 3%;
+  right: -1.7%;
+  pointer-events: none;
+  transition: opacity 0.45s;
+  animation: paint-day 1.22s cubic-bezier(0.15, 0.64, 0.28, 1) both;
+}
+@keyframes paint-day {
+  from {
+    clip-path: inset(0 0 0 90%);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+.day-paint canvas,
+.day-paint svg {
+  top: 50%;
+  right: 0;
+  position: absolute;
+  translate: 0 -50%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+}
+.day-paint svg {
+  animation: skimming 9s ease-in-out alternate infinite;
+  aspect-ratio: 640/172;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+}
+@keyframes skimming {
+  to {
+    translate: -1.3% -54%;
+  }
+}
+.day-story {
+  padding-block: 1.1em 2.15em;
+  max-width: 72ch;
+  font: 400 clamp(15px, 1.2vw, 22px)/2 var(--serif);
+  letter-spacing: 0.1em;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.day-story h2 {
+  font-size: 1.36em;
+}
+.day-story p:not(:first-child) {
+  margin-top: 1em;
+}
+.day-tools {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  min-height: 62px;
+  background: var(--paper);
+  border-top: 1px solid var(--day-line);
+  isolation: isolate;
+  position: sticky;
+  top: 73px;
+  z-index: 3;
+  color: #424a44;
+  font-size: clamp(14px, 1vw, 17px);
+}
+.day-tools > button,
+.day-scope,
+.day-scope > button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.day-scope {
+  gap: clamp(20px, 2.7vw, 50px);
+}
+.day-scope > button {
+  position: relative;
+  opacity: 0.67;
+}
+.day-scope > button[aria-pressed='true'] {
+  opacity: 1;
+}
+.day-scope > button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 6%;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: #d99539;
+  rotate: -2deg;
+  border-radius: 50%;
+}
+.day-play {
+  margin-left: auto;
+  gap: 10px;
+}
+.day-play svg {
+  width: 29px;
+  height: 29px;
+  padding: 8px;
+  color: #955e24;
+  border: 1px solid #b39260a3;
+  border-radius: 50%;
+  transition:
+    transform 0.4s,
+    background 0.4s;
+}
+.day-play:hover svg {
+  background: #eec6863a;
+  transform: scale(1.09);
+}
+.day-density svg {
+  width: 20px;
+}
+.ar-contact {
+  position: relative;
+  overflow-anchor: none;
+}
+.day-row {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+}
+.day-row button {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: #eae8df;
+  cursor: zoom-in;
+  min-width: 0;
+  scroll-margin: 140px 0 18px;
+}
+.day-row button:focus-visible {
+  outline: 2px solid #ab7827;
+  outline-offset: 2px;
+}
+.ar .day-row img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.48s ease-out;
+}
+.ar .day-row img[data-on] {
+  opacity: 1;
+}
+.day-legend {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  padding: 36px clamp(14px, 1.25vw, 22px) clamp(12px, 1.2vw, 21px);
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.1em;
+  opacity: 0;
+  color: white;
+  background: linear-gradient(transparent, #261b0d99);
+  font: 400 clamp(14px, 0.89vw, 18px)/1.45 var(--serif);
+  transition: opacity 0.33s ease;
+  text-shadow: 0 2px 6px #0007;
+}
+.day-legend i {
+  font: 500 1.2em/1 var(--roman);
+}
+.day-legend > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-legend svg {
+  margin-left: auto;
+  width: 1.3em;
+}
+.day-row button:focus-visible .day-legend {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .day-row button:hover .day-legend {
+    opacity: 1;
+  }
+}
+.day-end {
+  margin-top: clamp(38px, 5svh, 64px);
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  align-items: center;
+  padding-top: 1.4em;
+  border-top: 1px solid var(--day-line);
+}
+.day-end a,
+.day-end button {
+  font: 500 clamp(16px, 1.33vw, 24px)/1.5 var(--roman);
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  gap: 0.75em;
+}
+.day-end a:last-child {
+  justify-self: end;
+}
+.day-end button {
+  justify-self: stretch;
+  justify-content: center;
+  rotate: 180deg;
+  border: 1px solid var(--day-line);
+  border-radius: 50%;
+}
+@media (max-width: 850px) {
+  .ar.ar-detail {
+    padding-top: max(78px, 56px + env(safe-area-inset-top));
+  }
+  .day-tools {
+    top: max(71px, 47px + env(safe-area-inset-top));
+  }
+  .ar-day-head {
+    min-height: 144px;
+  }
+  .day-paint {
+    width: 57%;
+  }
+  .ar-detail .ar-day-head h1 {
+    font-size: clamp(35px, 6vw, 48px);
+  }
+  .ar-day-head em {
+    margin-left: 0;
+  }
+  .day-tools {
+    min-height: 54px;
+  }
+}
+@media (max-width: 600px) {
+  .ar.ar-detail {
+    padding-inline: 5vw;
+  }
+  .ar-detail .ar-bar {
+    padding-bottom: 4px;
+  }
+  .ar-detail .ar-jump a,
+  .ar-detail .ar-back {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .ar-day-head {
+    padding-block: 22px 16px;
+    min-height: 128px;
+    overflow: hidden;
+  }
+  .day-paint {
+    width: 82%;
+    height: 100%;
+    right: -3%;
+    top: 5%;
+    mask-image: linear-gradient(to right, transparent 25%, black 54%);
+  }
+  .ar-detail .ar-day-head h1 {
+    font-size: clamp(29px, 7.5vw, 43px);
+    letter-spacing: 0.01em;
+  }
+  .ar-day-head > div:last-child {
+    gap: 0.7em;
+    font-size: 12px;
+  }
+  .ar-day-head em {
+    display: none;
+  }
+  .day-tools {
+    font-size: 13px;
+    letter-spacing: 0.045em;
+    gap: 2.5vw;
+    min-height: 54px;
+  }
+  .day-scope {
+    gap: 4.4vw;
+  }
+  .day-play {
+    gap: 6px;
+  }
+  .day-play svg {
+    width: 26px;
+    height: 26px;
+    padding: 7px;
+  }
+  .ar-contact,
+  .day-tools {
+    margin-inline: -2vw;
+  }
+  .day-tools {
+    padding-inline: 2vw;
+  }
+  .day-end a {
+    font-size: 15px;
+    gap: 0.38em;
+  }
+  .day-density {
+    min-width: 32px;
+    justify-content: center;
+  }
+  .day-tools:has(.day-density) .day-scope ~ .day-play span {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .day-play span {
+    display: none;
+  }
+  .day-end a {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .ar.ar-detail {
+    padding-top: calc(var(--compact-header) + 2px);
+    padding-inline: max(5vw, env(safe-area-inset-left)) max(5vw, env(safe-area-inset-right));
+  }
+  .ar-detail .ar-bar {
+    padding-bottom: 0;
+  }
+  .ar-day-head {
+    padding: 12px 0;
+    min-height: 70px;
+  }
+  .ar-detail .ar-day-head h1 {
+    font-size: 32px;
+  }
+  .ar-day-head > div:last-child {
+    font-size: 11px;
+    margin-top: 4px;
+  }
+  .ar-day-head em {
+    font-size: 16px;
+  }
+  .day-tools {
+    position: relative;
+    top: 0;
+    min-height: 40px;
+    font-size: 13px;
+  }
+}

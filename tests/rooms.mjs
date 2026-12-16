@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const fixture = `
 const originals = seed.slice()
 const mode = new URLSearchParams(location.search).get('case')
-const size=mode==='large'?5000:mode==='mixed'?240:1
+const size=mode==='large'||mode==='burst'?5000:mode==='mixed'?240:1
 const days=mode==='large'?472:mode==='mixed'?13:1
 const films=[]
 const seasons=Array.from({length:days},(_,i)=>new Date(Date.UTC(2025,11,12)-i*86400000).toISOString().slice(0,10))
@@ -171,6 +171,59 @@ try {
     assert.equal(await get('.flat-leaf .folio-number').innerText(), '472')
     await page.close()
     console.log('Large archive and virtual sheets passed at ' + width)
+  }
+  {
+    // The number of dates says nothing about the length of a single day.
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      const { page, get, goto } = await studio(width, height, 'burst')
+      await goto('dates/2025-12-12', '.ar-contact button')
+      await get('.day-play').click()
+      await get('dialog[data-playing="true"]').waitFor()
+      await page.goBack()
+      await get('dialog').waitFor({ state: 'detached' })
+      await page.goForward()
+      await get('dialog[data-playing="false"]').waitFor()
+      await page.goBack()
+      await get('dialog').waitFor({ state: 'detached' })
+      await get('.day-scope button:last-child').click()
+      await get('.ar-contact button').focus()
+      await page.keyboard.press('End')
+      await get('.ar-contact button[data-number="4999"]:focus').waitFor()
+      await page.keyboard.press('Enter')
+      assert.equal(await get('.pv-heading strong').innerText(), '测试作品 5000')
+      await page.goBack()
+      await get('dialog').waitFor({ state: 'detached' })
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.47))
+      await get('.ar-contact button[data-number="2350"]').waitFor()
+      const anchor = await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll('.ar-contact button')]
+        const distance = (b) => Math.abs(b.getBoundingClientRect().top + b.clientHeight / 2 - innerHeight / 2)
+        return buttons.sort((a, b) => distance(a) - distance(b))[0].dataset.number
+      })
+      const stillHere = async () => {
+        await page.waitForFunction((i) => {
+          const r = document
+            .querySelector('.ar-contact button[data-number="' + i + '"]')
+            ?.getBoundingClientRect()
+          return r && r.top < innerHeight * 0.8 && r.bottom > innerHeight * 0.2
+        }, anchor)
+        assert((await page.locator('.ar-contact button').count()) < 220)
+      }
+      await get('.day-density').click()
+      await get('.ar-contact[data-dense="true"]').waitFor()
+      await stillHere()
+      await page.waitForFunction(() => Math.abs(history.state.y - scrollY) < 2)
+      await page.reload()
+      await get('.day-density[aria-pressed=true]').waitFor()
+      await stillHere()
+      await page.setViewportSize({ width: height, height: width })
+      await stillHere()
+      await page.close()
+      console.log('Long shooting day, projection, density, restoration and rotation passed at ' + width)
+    }
   }
   {
     const { page, get, goto } = await studio(320, 568, 'single')

@@ -58,7 +58,7 @@ export type Edits = Partial<
 >
 export type UploadReport = { saved: number; duplicates: string[]; failed: { id: string; message: string }[] }
 export type Settings = { covers: string[]; intro: string; letter: string }
-export type GalleryProps = { photos: Photo[]; open: (list: Photo[], index: number) => void }
+export type GalleryProps = { photos: Photo[]; open: (list: Photo[], index: number, mode?: 'play') => void }
 export type Progress = (done: number, total: number) => void
 export type Change =
   | { uploads: Upload[]; onProgress?: Progress }

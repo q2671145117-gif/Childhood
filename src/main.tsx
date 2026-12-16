@@ -36,7 +36,7 @@ const decode = (token = '') => {
 history.scrollRestoration = 'manual'
 // A viewer history entry holds no picture data. Discard a stale marker on reload.
 if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
-type Light = { list: Photo[]; index: number }
+type Light = { list: Photo[]; index: number; autoplay?: boolean }
 function savePosition() {
   if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
     history.replaceState({ ...history.state, y: scrollY }, '')
@@ -160,11 +160,12 @@ function App() {
   const [, page = ''] = path.split('/')
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
-  const show = useCallback((list: Photo[], index: number) => {
+  const show = useCallback<GalleryProps['open']>((list, index, mode) => {
     savePosition()
     history.pushState({ ...history.state, light: true }, '', location.href)
     last.current = { list, index }
-    setView(last.current)
+    // Playback is a gesture, not a history preference. Forward opens still.
+    setView({ ...last.current, autoplay: mode === 'play' })
   }, [])
   useEffect(() => {
     const update = () => {
@@ -251,7 +252,7 @@ function App() {
               {...view}
               onClose={() => history.back()}
               onIndex={(index) => {
-                last.current = { ...view, index }
+                last.current = { list: view.list, index }
                 setView(last.current)
               }}
             />
