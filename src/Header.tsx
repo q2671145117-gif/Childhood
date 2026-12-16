@@ -279,7 +279,7 @@ export function Header({ page, prepare, photos }: HeaderProps) {
           <span aria-hidden>{selected.length}</span>
         </a>
       )}
-      <Sound />
+      <Sound page={page} />
       <button
         ref={toggle}
         className="toggle"

@@ -1,3 +1,4 @@
+import { cue } from './cue'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CalendarDays, ChevronDown, Wind, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
@@ -123,6 +124,7 @@ export default function DryingLine({ photos, open }: GalleryProps) {
   function gust() {
     if (performance.now() - launch.current < 700 || count < 2) return
     launch.current = performance.now()
+    cue('wind')
     step(Math.min(count - 1, 2 + Math.floor(Math.random() * 2)))
     if (quiet()) return
     const el = stage.current!

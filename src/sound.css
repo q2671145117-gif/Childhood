@@ -43,3 +43,34 @@
     transform: none;
   }
 }
+.cil-sound[aria-busy='true'] svg {
+  animation: breathe-in 0.82s ease-in-out infinite alternate;
+}
+@keyframes breathe-in {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.cil-sound:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+.cil-sound[data-unavailable] {
+  position: relative;
+}
+.sound-fault {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  color: #fbf8ef;
+  background: #211e1ae3;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 12px/1.5 var(--ui);
+  letter-spacing: 0.05em;
+  padding: 10px 15px;
+  border-radius: 3px;
+}

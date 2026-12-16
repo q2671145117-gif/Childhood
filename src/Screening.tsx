@@ -1,3 +1,4 @@
+import { cue } from './cue'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
   ArrowLeft,
@@ -58,6 +59,9 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
     play(false)
     fail(id)
   }
+  useEffect(() => {
+    if (before) cue('slide')
+  }, [exposed])
   useEffect(() => {
     if (!before) return
     const timer = window.setTimeout(() => show((shot) => ({ ...shot, before: '' })), 680)

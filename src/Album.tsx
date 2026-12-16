@@ -1,3 +1,4 @@
+import { cue } from './cue'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronDown, RotateCcw, Scan } from 'lucide-react'
 import { GalleryPrint } from './GalleryPrint'
@@ -177,7 +178,11 @@ function Spread({
     distance: () => paper * 0.77,
     loop: false,
     wheel: false,
-    remember: (i) => history.replaceState({ ...history.state, bookPosition: pageAt(i, double) }, ''),
+    remember: (i) => {
+      const bookPosition = pageAt(i, double)
+      cue('paper', Math.sign(bookPosition - start))
+      history.replaceState({ ...history.state, bookPosition }, '')
+    },
   })
   const lower = clamp(Math.floor(position), 0, count - 1)
   const upper = clamp(Math.ceil(position), 0, count - 1)

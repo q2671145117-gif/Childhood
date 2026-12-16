@@ -1,3 +1,4 @@
+import { cue } from './cue'
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Pipette, Scan } from 'lucide-react'
 import { colorName, nearest, sample, sheet, similarity, type Drop, type Pigments } from './pigment'
@@ -299,6 +300,10 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
       ? ranked.sort((a, b) => a.score - b.score)
       : ranked
   }, [library, index, photos, tone, group])
+  function chooseTone(drop: Drop) {
+    setPicked(drop)
+    cue('pigment', drop.L)
+  }
   function pick(i: number, c?: Drop) {
     setIndex(i)
     setPicked(c)
@@ -312,10 +317,10 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
           photo={current}
           tone={tone}
           study={study}
-          select={setPicked}
+          select={chooseTone}
           show={() => open(photos, index)}
         />
-        <Wash tone={tone} study={study} pick={setPicked} />
+        <Wash tone={tone} study={study} pick={chooseTone} />
       </div>
       {matches.length > 0 && (
         <Matches

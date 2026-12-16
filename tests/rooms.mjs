@@ -571,6 +571,55 @@ try {
     await page.close()
     console.log('Screening, reorder, remove, resume and forget passed', width)
   }
+  {
+    const { page, get, goto } = await studio(390, 844, 'originals')
+    await page.addInitScript(() => {
+      const device = window.AudioContext
+      window.devices = []
+      window.rustles = 0
+      const source = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (!this.loop) window.rustles++
+        return source.call(this, ...args)
+      }
+      window.AudioContext = class extends device {
+        constructor() {
+          super()
+          window.devices.push(this)
+        }
+        resume() {
+          return window.devices.length === 1 ? new Promise(() => {}) : super.resume()
+        }
+      }
+    })
+    await goto('kids', '.send-wind')
+    const sound = get('.cil-sound')
+    assert.equal(await page.evaluate(() => window.devices.length), 0)
+    await sound.click()
+    await get('.cil-sound[aria-busy=true]').waitFor()
+    await sound.click()
+    await page.waitForFunction(() => window.devices[0].state === 'closed')
+    await sound.click()
+    await get('.cil-sound[aria-pressed=true]').waitFor()
+    await get('.send-wind').click()
+    assert.equal(await page.evaluate(() => window.rustles), 2)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction(() => window.devices[1].state === 'suspended')
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction(() => window.devices[1].state === 'running')
+    await sound.click()
+    await page.waitForFunction(() => window.devices[1].state === 'suspended')
+    await get('.send-wind').click()
+    assert.equal(await page.evaluate(() => window.rustles), 2)
+    await page.close()
+    console.log('Opt-in sound, cancelled start, hide, resume and mute passed')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

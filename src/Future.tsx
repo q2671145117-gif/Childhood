@@ -1,3 +1,4 @@
+import { cue } from './cue'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, Mail, Printer, X } from 'lucide-react'
 import { gsap } from 'gsap'
@@ -89,6 +90,7 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
         .set('.mail-pocket', { opacity: 1 }, 0.325)
         .to('.envelope', { scale: 0.84, yPercent: 26, duration: 0.65 }, 0.23)
         .to('.wax', { scale: 1.34, rotation: 23, yPercent: 24, autoAlpha: 0, duration: 0.28 }, 0.56)
+        .call(() => cue(action.reversed() ? 'paper' : 'seal'), [], 0.71)
         .to('.flap', { rotationX: 178, duration: 0.46, ease: 'sine.inOut' }, 0.64)
         .set('.flap', { zIndex: 1 }, 0.87)
         .to('.slip', { yPercent: -98, duration: 0.59, ease: 'power2.inOut' }, 0.91)
