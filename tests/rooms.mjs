@@ -21,8 +21,10 @@ for(let n=0;n<size+5;n++){
   films.push({...p,id:'test-'+n,category:photographer,date:stamp,child:'',
     caption:'',title,cloud:true,published:true,thumb:p.thumb+'?print='+n})
 }
-seed.splice(0,seed.length,...films)
-defaults.covers=seed.slice(0,5).map(p=>p.id)
+if(mode!=='originals'){
+  seed.splice(0,seed.length,...films)
+  defaults.covers=seed.slice(0,5).map(p=>p.id)
+}
 `
 const app = await createServer({
   mode: 'test',
@@ -313,6 +315,55 @@ try {
     assert(await get('.unseal').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
     await page.close()
     console.log('Touch drag and click separation passed')
+  }
+  {
+    // A slow image, a failed one and an explicit retry exercise the projector
+    // without changing the app's clock or requesting originals outside the demo.
+    const { page, get, goto } = await studio(1280, 800, 'originals', 'no-preference')
+    const gate = Promise.withResolvers()
+    let fail = true
+    await page.route('**/photos/h1.webp', async (route) => {
+      await gate.promise
+      await route.continue()
+    })
+    await page.route('**/photos/p1.webp', (route) => (fail ? route.abort() : route.continue()))
+    await goto('find', '.contact button')
+    await get('.contact button').click()
+    await get('[data-slot="0"] .pv-loaded').waitFor()
+    const name = get('.pv-heading strong')
+    const depth = await page.evaluate(() => history.length)
+    await get('.pv-play').click()
+    await get('.pv-notice').waitFor({ timeout: 13000 })
+    assert.equal(await name.innerText(), '停在指尖的夏天')
+    gate.resolve()
+    await page.waitForFunction(() => document.querySelector('.pv-heading strong').innerText === '风的形状')
+    await get('.pv-play[aria-pressed="false"]').waitFor({ timeout: 13000 })
+    assert.match(await get('.pv-notice').innerText(), /暂停/)
+    fail = false
+    await page.keyboard.press(' ')
+    await page.waitForFunction(
+      () => document.querySelector('.pv-heading strong').innerText === '换你来拍',
+      null,
+      { timeout: 13000 },
+    )
+    assert.equal(await page.evaluate(() => history.length), depth)
+    await page.keyboard.press('+')
+    await get('.pv-reset').waitFor()
+    assert.equal(await get('dialog').getAttribute('data-playing'), 'false')
+    await page.keyboard.press('Escape')
+    const scale = await get('.pv-seek input').boundingBox()
+    await page.mouse.move(scale.x + 4, scale.y + scale.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(scale.x + scale.width - 3, scale.y + scale.height / 2, { steps: 8 })
+    await get('.pv-seek output').waitFor()
+    assert.equal(await name.innerText(), '换你来拍')
+    await page.mouse.up()
+    assert.equal(await name.innerText(), '太阳下班了')
+    await page.goBack()
+    await get('dialog').waitFor({ state: 'detached' })
+    assert.equal(new URL(page.url()).hash, '#/find')
+    await page.close()
+    console.log('Projection, stalled exposure, retry and seek passed')
   }
   assert.deepEqual(errors, [])
 } finally {

@@ -1,16 +1,20 @@
+import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-  type KeyboardEvent,
-} from 'react'
-import { ChevronLeft, ChevronRight, ExternalLink, Info, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Info,
+  Maximize,
+  Minimize,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import type { Photo } from './types'
 import { canPrefetch } from './network'
+import { Film } from './Film'
+import { useProjection, PlayButton, type FrameReadiness } from './Projector'
 import './viewer.css'
 
 type Props = { list: Photo[]; index: number; onClose: () => void; onIndex: (index: number) => void }
@@ -31,77 +35,6 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const translate = (x: number, y: number) => 'translate3d(' + x + 'px,' + y + 'px,0)'
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-// Use native scrolling for inertia, but mount just the visible thumbnails and a buffer.
-const Film = memo(function Film({
-  list,
-  index,
-  select,
-  wake,
-}: Pick<Props, 'list' | 'index'> & {
-  select: (i: number) => void
-  wake: () => void
-}) {
-  const el = useRef<HTMLDivElement>(null)
-  const step = 49
-  const [center, setCenter] = useState(index)
-  const [width, setWidth] = useState(0)
-  const edge = Math.max((width - list.length * step) / 2, Math.min(0.12 * width, 84))
-  const centerOffset = (width - step) / 2 - edge
-  const radius = Math.ceil(width / (2 * step)) + 3
-  const first = Math.max(0, center - radius)
-  useLayoutEffect(() => {
-    const measure = () => setWidth(el.current!.clientWidth)
-    const observer = new ResizeObserver(measure)
-    observer.observe(el.current!)
-    measure()
-    return () => observer.disconnect()
-  }, [])
-  useLayoutEffect(() => {
-    const strip = el.current!
-    // A jump can unmount a focused thumbnail. Keep subsequent keys in the modal.
-    if (strip.contains(document.activeElement)) strip.closest('dialog')?.focus({ preventScroll: true })
-    const left = index * step - centerOffset
-    const animate = Math.abs(strip.scrollLeft - left) < strip.clientWidth && !reducedMotion()
-    strip.scrollTo({ left, behavior: animate ? 'smooth' : 'instant' })
-    if (!animate) setCenter(Math.round((strip.scrollLeft + centerOffset) / step))
-  }, [index, centerOffset, width])
-  return (
-    <div
-      ref={el}
-      className="pv-film"
-      role="group"
-      aria-label="照片缩略图"
-      onScroll={(e) => {
-        wake()
-        setCenter(Math.round((e.currentTarget.scrollLeft + centerOffset) / step))
-      }}
-      onWheel={(e) => {
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
-      }}
-    >
-      <div style={{ width: list.length * step + 2 * edge }}>
-        {width > 0 &&
-          list.slice(first, center + radius + 1).map((photo, offset) => {
-            const n = first + offset
-            return (
-              <button
-                type="button"
-                key={photo.id}
-                style={{ left: edge + n * step + (step - 44) / 2 }}
-                aria-label={'第 ' + (n + 1) + ' 张，' + photo.title}
-                aria-current={n === index ? 'true' : undefined}
-                tabIndex={n === index ? 0 : -1}
-                onClick={() => select(n)}
-              >
-                <img src={photo.thumb} alt="" draggable="false" />
-              </button>
-            )
-          })}
-      </div>
-    </div>
-  )
-})
-
 // Keep the existing layer in view while a sharper image loads. Only zoom can
 // request an original, and the separate, permissioned download URL stays a link.
 function Exposure({
@@ -109,13 +42,15 @@ function Exposure({
   active,
   zoom,
   prefetch,
-  onReady,
+  onStatus,
+  preparing,
 }: {
   photo: Photo
   active: boolean
   zoom: Transform
   prefetch: boolean
-  onReady: (id: string) => void
+  onStatus?: (state: FrameReadiness) => void
+  preparing: boolean
 }) {
   const srcSet = typeof photo.metadata?.srcSet === 'string' ? photo.metadata.srcSet : undefined
   const full = photo.originalSrc || photo.src
@@ -123,9 +58,20 @@ function Exposure({
   const [detail, setDetail] = useState<'waiting' | 'ready' | 'error'>('waiting')
   const requestDetail = (zoom.k > 1 || detail === 'ready') && (full !== photo.src || !!srcSet)
   const status = requestDetail ? detail : display
-  useEffect(() => {
-    if (active && status === 'ready') onReady(photo.id)
-  }, [active, status, photo.id, onReady])
+  useLayoutEffect(() => {
+    if (preparing && display === 'error') setDisplay('waiting')
+  }, [preparing])
+  useLayoutEffect(() => {
+    onStatus?.({ photo, status: display })
+  }, [onStatus, photo, display])
+
+  function developed(image: HTMLImageElement, notify: () => void) {
+    const finish = () => {
+      if (image.isConnected && image.complete && image.naturalWidth) notify()
+    }
+    if (typeof image.decode === 'function') void image.decode().then(finish, finish)
+    else finish()
+  }
 
   return (
     <>
@@ -147,7 +93,7 @@ function Exposure({
             srcSet={srcSet}
             src={photo.src}
             className={display === 'ready' ? 'pv-loaded' : undefined}
-            onLoad={() => setDisplay('ready')}
+            onLoad={(e) => developed(e.currentTarget, () => setDisplay('ready'))}
             onError={() => setDisplay('error')}
           />
         )}
@@ -158,7 +104,7 @@ function Exposure({
             src={full}
             decoding="async"
             className={detail === 'ready' ? 'pv-loaded' : undefined}
-            onLoad={() => setDetail('ready')}
+            onLoad={(e) => developed(e.currentTarget, () => setDetail('ready'))}
             onError={() => setDetail('error')}
           />
         )}
@@ -197,18 +143,59 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   const view = useRef<Transform>(original)
   const paint = useRef(0)
   const bounds = useRef({ width: 0, height: 0 })
-  const [ready, setReady] = useState('')
+  const [screen, setScreen] = useState(false)
+  const fullscreen = useRef(false)
+  const fading = useRef(false)
+  const dissolve = useRef<Animation | null>(null)
   const [zoom, setZoom] = useState(original)
   const [dragging, setDragging] = useState(false)
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
   const photo = list[index]
-  const byline = photo.cloud ? photo.photographerLabel : photo.child
+  const byline = photo.cloud ? photo.photographerLabel : photo.category === 'kids' ? photo.child : ''
+  const subjects = photo.cloud
+    ? photo.subjects?.map((person) => person.name).join('、')
+    : photo.category === 'teacher'
+      ? photo.child
+      : ''
   const download = photo.cloud ? photo.downloadAllowed && photo.downloadSrc : photo.src
   const many = list.length > 1
   const wrap = (n: number) => (n + list.length) % list.length
-  const show = awake || details
-  const prefetch = ready === photo.id && canPrefetch()
+  const projection = useProjection(photo, list[wrap(index + 1)], () => {
+    fading.current = true
+    onIndex(wrap(index + 1))
+  })
+  const { playing, stop } = projection
+  const show = awake || details || !!projection.notice
+  const prefetch = projection.ready && canPrefetch()
+  function togglePlayback() {
+    if (!many) return
+    if (playing) stop()
+    else {
+      clearTap()
+      setDetails(false)
+      if (view.current.k > 1) magnify(1)
+      dialog.current?.focus({ preventScroll: true })
+      projection.start()
+    }
+    wake()
+  }
+  function toggleInfo() {
+    stop()
+    setDetails(!details)
+    wake()
+  }
+  async function toggleScreen() {
+    try {
+      if (fullscreen.current && document.fullscreenElement) await document.exitFullscreen()
+      else if (!document.fullscreenElement) {
+        fullscreen.current = true
+        await document.documentElement.requestFullscreen()
+      }
+    } catch {
+      fullscreen.current = false
+    }
+  }
 
   const wake = useCallback(() => {
     setAwake(true)
@@ -222,6 +209,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
 
   // Pan limits follow the actual contained photo, excluding its letterbox space.
   function magnify(scale: number, start: Point = original, end = start, base = view.current) {
+    stop()
+    dissolve.current?.cancel()
     const { width: w, height: h } = bounds.current
     const contain = Math.min(w / photo.width, h / photo.height)
     const k = Math.max(1, Math.min(8, scale))
@@ -253,6 +242,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   }
   const select = useCallback(
     (n: number, dir = Math.sign(n - index), drag = 0) => {
+      stop()
+      dissolve.current?.cancel()
       if (n === index) {
         settle({ x: drag, y: 0 })
         return
@@ -263,7 +254,7 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
       setZoom(original)
       onIndex(n)
     },
-    [index, list.length, onIndex],
+    [index, list.length, onIndex, stop],
   )
   function step(direction: number, drag = 0) {
     select(wrap(index + direction), direction, drag)
@@ -276,17 +267,43 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
     page.style.overflow = 'hidden'
     modal.showModal()
     modal.focus({ preventScroll: true })
+    const onScreen = () => {
+      const active = !!document.fullscreenElement
+      setScreen(active)
+      if (!active) fullscreen.current = false
+    }
+    document.addEventListener('fullscreenchange', onScreen)
     return () => {
       clearTap()
       window.clearTimeout(idle.current)
       page.style.overflow = overflow
+      document.removeEventListener('fullscreenchange', onScreen)
+      if (fullscreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+      dissolve.current?.cancel()
+      spring.current?.cancel()
       modal.close()
     }
   }, [])
 
   useLayoutEffect(() => {
     clearTap()
-    wake()
+    if (!fading.current) wake()
+    dissolve.current?.cancel()
+    if (fading.current && !reducedMotion()) {
+      // React has just moved the preceding, fully developed exposure into
+      // the adjacent slot. Dissolve this same layer over the decoded one.
+      const side = list.length === 2 ? 1 : -1
+      const past = track.current!.querySelector<HTMLElement>('[data-slot="' + side + '"]')!
+      const transform = translate(-side * (track.current!.clientWidth + gap), 0)
+      dissolve.current = past.animate(
+        [
+          { transform, opacity: 1, zIndex: 1 },
+          { transform, opacity: 0, zIndex: 1 },
+        ],
+        { duration: 1220, easing: 'cubic-bezier(.44,0,.27,1)' },
+      )
+    }
+    fading.current = false
     fingers.current.clear()
     gesture.current = null
     setDragging(false)
@@ -309,6 +326,7 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
       gesture.current = null
       setDragging(false)
       move(0, 0)
+      dissolve.current?.cancel()
       bounds.current = { width: w, height: h }
       const { k, x, y } = view.current
       if (k > 1 && width && height) {
@@ -337,6 +355,11 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   function down(e: PointerEvent) {
     const pointers = fingers.current
     if (e.button !== 0 || pointers.size >= 2) return
+    dissolve.current?.cancel()
+    if (playing) {
+      stop()
+      wake()
+    }
     window.clearTimeout(tap.current?.timer)
     e.currentTarget.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, point(e))
@@ -421,7 +444,15 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
   function keys(e: KeyboardEvent) {
     e.stopPropagation()
     if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return
     switch (e.key) {
+      case ' ':
+        if (e.target instanceof HTMLElement && e.target.closest('button,a')) return
+        if (!e.repeat) togglePlayback()
+        break
+      case 'f':
+        if (!e.repeat && document.fullscreenEnabled) void toggleScreen()
+        break
       case 'ArrowRight':
         step(1)
         break
@@ -445,7 +476,7 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
         magnify(1)
         break
       case 'i':
-        setDetails(!details)
+        toggleInfo()
         break
       case 'Escape':
         if (details) setDetails(false)
@@ -465,6 +496,8 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
       className="pv"
       aria-label="查看照片"
       data-show={show}
+      data-playing={playing}
+      data-long={list.length > 24}
       onKeyDown={keys}
       onCancel={(e) => {
         e.preventDefault()
@@ -492,32 +525,45 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
               <div
                 className="pv-slide"
                 aria-hidden={slot !== 0}
-                key={list.length === 2 ? item.id + '/' + slot : item.id}
+                data-slot={slot}
+                key={list.length === 2 && slot === -1 ? item.id + '/copy' : item.id}
                 style={{ left: 'calc(' + slot * 100 + '% + ' + slot * gap + 'px)' }}
               >
+                <img className="pv-spill" src={item.thumb} alt="" draggable={false} aria-hidden />
                 <Exposure
                   photo={item}
                   active={!slot}
                   zoom={!slot ? zoom : original}
-                  prefetch={prefetch}
-                  onReady={setReady}
+                  prefetch={prefetch || (slot === 1 && playing)}
+                  preparing={playing && slot >= 0}
+                  onStatus={slot === 0 ? projection.monitor : slot === 1 ? projection.queue : undefined}
                 />
               </div>
             )
           })}
         </div>
       </div>
+      {projection.notice && (
+        <p role="status" className="pv-notice">
+          {projection.notice}
+        </p>
+      )}
       <div className="pv-controls" onClick={wake}>
         <div className="pv-bar">
-          <div className="pv-heading" aria-live="polite" aria-atomic="true">
+          <div className="pv-heading" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
             <span>
               {number(index + 1)} <i>/</i> {number(list.length)}
             </span>
             <div>
               <strong>{photo.title}</strong>
-              <time dateTime={photo.date}>{photo.date.replaceAll('-', '.')}</time>
+              {!photo.title.includes(photo.date) && (
+                <time dateTime={photo.date}>{photo.date.replaceAll('-', '.')}</time>
+              )}
             </div>
           </div>
+          {many && zoom.k === 1 && (
+            <PlayButton projection={projection} toggle={togglePlayback} id={photo.id} />
+          )}
           {zoom.k > 1 && (
             <button aria-label="恢复原幅" title="恢复原幅" onClick={() => magnify(1)} className="pv-reset">
               {Number(zoom.k.toFixed(1))}×
@@ -529,16 +575,20 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
           <button aria-label="放大" disabled={zoom.k === 8} onClick={() => magnify(zoom.k * 1.6)}>
             <ZoomIn />
           </button>
-          <button
-            aria-label="照片信息"
-            aria-expanded={details}
-            onClick={() => {
-              setDetails(!details)
-              wake()
-            }}
-          >
+          <button aria-label="照片信息" aria-expanded={details} onClick={toggleInfo}>
             <Info />
           </button>
+          {document.fullscreenEnabled && (
+            <button
+              className="pv-expand"
+              aria-label={screen ? '退出全屏' : '全屏观看'}
+              title="全屏观看（F）"
+              aria-keyshortcuts="F"
+              onClick={() => void toggleScreen()}
+            >
+              {screen ? <Minimize /> : <Maximize />}
+            </button>
+          )}
           <button aria-label="关闭" onClick={onClose}>
             <X />
           </button>
@@ -551,21 +601,26 @@ export default function Viewer({ list, index, onIndex, onClose }: Props) {
             <button className="pv-next" aria-label="下一张" onClick={() => step(1)}>
               <ChevronRight />
             </button>
-            <Film list={list} index={index} select={select} wake={wake} />
+            <Film list={list} index={index} select={select} pause={stop} wake={wake} playing={playing} />
           </>
         )}
       </div>
       {details && (
         <aside className="pv-info" key={photo.id} aria-label="作品详情">
-          <p>
+          <p className="pv-source">
             {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
             {byline && '　/　' + byline}
           </p>
           <h2>{photo.title}</h2>
-          <time dateTime={photo.date}>{photo.date.replaceAll('-', '.')}</time>
+          <time dateTime={photo.date}>{photo.date.replaceAll('-', ' . ')}</time>
           {photo.caption && <p>{photo.caption}</p>}
           {photo.creator && <p>作品创作　{photo.creator.name}</p>}
-          {!!photo.subjects?.length && <p>出镜　{photo.subjects.map((person) => person.name).join('、')}</p>}
+          {subjects && <p>出镜　{subjects}</p>}
+          {!download && (
+            <small className="pv-print-size">
+              {photo.width} × {photo.height}
+            </small>
+          )}
           {download && (
             <a href={download} target="_blank" rel="noopener noreferrer">
               {photo.cloud ? '下载照片' : '查看原图'}　{photo.width} × {photo.height}{' '}
