@@ -437,6 +437,140 @@ try {
     await page.close()
     console.log('Projection, stalled exposure, retry and seek passed')
   }
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    const { page, get, goto } = await studio(width, height, 'originals')
+    const mobile = width < 800
+    const held = Promise.withResolvers()
+    let network = 'pick'
+    // These prints are seen in the finder, then retrieved independently
+    // by the slide projector. Don't let Chromium cache the second print.
+    if (!mobile) {
+      await page.route('**/photos/h1.webp', async (route) => {
+        if (network === 'pick') return route.abort()
+        if (network === 'hold') await held.promise
+        return route.continue()
+      })
+      await page.route(/\/photos\/p1(-t)?\.webp$/, (route) =>
+        network === 'retry' ? route.continue() : route.abort(),
+      )
+    }
+    const title = get('.slide-note strong')
+    const lit = get('.projected-slide[data-visible="true"] img')
+    await goto('find', '.contact button')
+    await get('.contact button').click()
+    await get('.pv-star').click()
+    assert.equal(await get('.pv-star').getAttribute('aria-pressed'), 'true')
+    assert.match(await get('.pv-mark').innerText(), /刷新后清空/)
+    for (let i = 0; i < (mobile ? 8 : 3); i++) {
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('s')
+    }
+    await page.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    await get('.projection-link').click()
+    await lit.waitFor()
+    assert.equal(await title.innerText(), '停在指尖的夏天')
+    assert.equal(await get('.projection-link span').innerText(), mobile ? '9' : '4')
+    const tray = get('.slide-tray')
+    const dragHandle = (n) => get('.card-mount[data-slide="' + n + '"] .slide-grip')
+    const current = get('.card-mount[aria-current]')
+    const nth = async () => Number(await current.getAttribute('data-slide'))
+    if (!mobile) {
+      network = 'hold'
+      await page.keyboard.press('ArrowRight')
+      await get('.screen-preparing').waitFor()
+      assert.equal(await lit.getAttribute('alt'), '停在指尖的夏天')
+      held.resolve()
+      await page.waitForFunction(() => document.querySelector('.slide-note strong').innerText === '风的形状')
+      await page.keyboard.press('ArrowRight')
+      await get('.lamp-fault').waitFor()
+      assert.equal(await lit.getAttribute('alt'), '风的形状')
+      network = 'retry'
+      await get('.lamp-fault').click()
+      await page.waitForFunction(() => document.querySelector('.slide-note strong').innerText === '换你来拍')
+      await page.keyboard.press('Home')
+      await get('.lamp-switch').click()
+      await page.waitForFunction(
+        () => document.querySelector('.slide-note strong').innerText === '风的形状',
+        null,
+        { timeout: 12000 },
+      )
+      await get('.lamp-switch').click()
+      assert.equal(await get('.lamp-switch').getAttribute('aria-pressed'), 'false')
+      await lit.click()
+      await get('.pv').waitFor()
+      assert.equal(await get('.pv-heading strong').innerText(), '风的形状')
+      await page.goBack()
+      await get('.pv').waitFor({ state: 'detached' })
+    }
+    await page.keyboard.press('Home')
+    await get('.screen-head button').click()
+    await dragHandle(0).waitFor()
+    const from = await dragHandle(0).boundingBox()
+    const to = await dragHandle(2).boundingBox()
+    if (mobile) {
+      const touch = await page.context().newCDPSession(page)
+      const area = await tray.boundingBox()
+      const down = (type, x, y) =>
+        touch.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+        })
+      const x = from.x + from.width * 0.74
+      await down('touchStart', x, from.y + from.height * 0.2)
+      await down('touchMove', x, to.y)
+      await down('touchMove', x, area.y + area.height - 8)
+      await page.waitForFunction(() => document.querySelector('.slide-tray').scrollTop > 140)
+      await down('touchEnd')
+      await touch.detach()
+      assert((await nth()) >= 6)
+    } else {
+      const middle = (box) => [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(...middle(from))
+      await page.mouse.down()
+      await page.mouse.move(...middle(to), { steps: 7 })
+      await page.mouse.up()
+      assert.equal(await nth(), 2)
+    }
+    assert.match(await current.getAttribute('aria-label'), /停在指尖的夏天/)
+    const prev = await nth()
+    await current.focus()
+    await page.keyboard.press('Shift+ArrowLeft')
+    assert.equal(await nth(), prev - 1)
+    assert.equal(await current.evaluate((el) => el === document.activeElement), true)
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await nth(), prev - 2)
+    assert.equal(await current.evaluate((el) => el === document.activeElement), true)
+    await get('.order-tools button:nth-child(3)').click()
+    assert.equal(await nth(), prev - 1)
+    await get('.order-tools button:last-child').click()
+    await get('.order-tools button').click()
+    await get('.order-tools button:nth-child(4)').click()
+    assert.equal(await get('.projection-link span').innerText(), mobile ? '8' : '3')
+    await get('.screen-head button').click()
+    await lit.waitFor()
+    const name = await title.innerText()
+    await get('.screen-head a').click()
+    await get('.finder-input').waitFor()
+    await page.goBack()
+    await lit.waitFor()
+    assert.equal(await title.innerText(), name)
+    assert.equal(new URL(page.url()).hash, '#/screening')
+    if (mobile) {
+      await page.reload()
+    } else {
+      await get('.screen-head button').click()
+      await get('.order-tools button:last-child').click()
+      await get('.order-tools button:last-child').click()
+    }
+    await get('.screen-empty a').waitFor()
+    assert.equal(await page.locator('.projection-link').count(), 0)
+    await page.close()
+    console.log('Screening, reorder, remove, resume and forget passed', width)
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

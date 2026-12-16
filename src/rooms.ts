@@ -21,6 +21,7 @@ export const Gallery = room(() => import('./Gallery').then((m) => m.Gallery))
 export const Archive = room(() => import('./Archive').then((m) => m.Archive))
 export const Growth = room(() => import('./Growth').then((m) => m.default))
 export const Future = room(() => import('./Future').then((m) => m.default))
+export const Screening = room(() => import('./Screening').then((m) => m.default))
 export const Find = room(() => import('./Find').then((m) => m.default))
 export const LightHall = room(() => import('./LightHall').then((m) => m.default))
 export const DryingLine = room(() => import('./DryingLine').then((m) => m.default))
@@ -43,6 +44,7 @@ const chapter = new Map<string, Room>([
   ['growth', Growth],
   ['future', Future],
   ['find', Find],
+  ['screening', Screening],
 ])
 const interior = new Map<string, Room>([
   ['teacher', LightHall],

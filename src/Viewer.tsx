@@ -11,6 +11,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { tray, useSelection } from './selection'
+import { Star } from './Star'
 import type { Photo } from './types'
 import { canPrefetch } from './network'
 import { Film } from './Film'
@@ -158,6 +160,21 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
   const photo = list[index]
+  const selected = useSelection()
+  const lit = selected.includes(photo.id)
+  const selectable = tray.available(photo.id)
+  const [message, report] = useState('')
+  useLayoutEffect(() => {
+    if (!message) return
+    const timeout = window.setTimeout(() => report(''), 2600)
+    return () => window.clearTimeout(timeout)
+  }, [message])
+  function star() {
+    const result = tray.toggle(photo.id)
+    if (!result) return
+    report(result.add ? '放映室已选 ' + result.count + ' 张　·　刷新后清空' : '已从放映室移出')
+    wake()
+  }
   const byline = photo.cloud ? photo.photographerLabel : photo.category === 'kids' ? photo.child : ''
   const subjects = photo.cloud
     ? photo.subjects?.map((person) => person.name).join('、')
@@ -461,6 +478,9 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
         if (e.target instanceof HTMLElement && e.target.closest('button,a')) return
         if (!e.repeat) togglePlayback()
         break
+      case 's':
+        if (!e.repeat && selectable) star()
+        break
       case 'f':
         if (!e.repeat && document.fullscreenEnabled) void toggleScreen()
         break
@@ -554,9 +574,10 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
           })}
         </div>
       </div>
-      {projection.notice && (
-        <p role="status" className="pv-notice">
-          {projection.notice}
+      {(projection.notice || message) && (
+        <p role="status" className={'pv-notice' + (projection.notice ? '' : ' pv-mark')}>
+          {!projection.notice && <Star lit={lit} />}
+          {projection.notice || message}
         </p>
       )}
       <div className="pv-controls" onClick={wake}>
@@ -580,7 +601,24 @@ export default function Viewer({ list, index, onIndex, onClose, autoplay }: Prop
               {Number(zoom.k.toFixed(1))}×
             </button>
           )}
-          <button aria-label="缩小" disabled={zoom.k === 1} onClick={() => magnify(zoom.k / 1.6)}>
+          {selectable && (
+            <button
+              className="pv-star"
+              aria-label={lit ? '从放映室移出' : '加入放映室'}
+              aria-pressed={lit}
+              aria-keyshortcuts="S"
+              onClick={star}
+              title={(lit ? '从放映室移出' : '加入放映室') + '（S）'}
+            >
+              <Star lit={lit} />
+            </button>
+          )}
+          <button
+            className="pv-minus"
+            aria-label="缩小"
+            disabled={zoom.k === 1}
+            onClick={() => magnify(zoom.k / 1.6)}
+          >
             <ZoomOut />
           </button>
           <button aria-label="放大" disabled={zoom.k === 8} onClick={() => magnify(zoom.k * 1.6)}>

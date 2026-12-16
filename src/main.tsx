@@ -18,8 +18,9 @@ import { Camera } from './Marks'
 import { Header } from './Header'
 import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
-import { Home, Gallery, Archive, Growth, Future, Find, prepare } from './rooms'
+import { Home, Gallery, Archive, Growth, Future, Find, Screening, prepare } from './rooms'
 import type { GalleryProps, Photo } from './types'
+import { tray } from './selection'
 import { Presentation } from './scene'
 import { href, usePage } from './passage'
 
@@ -50,7 +51,9 @@ function RoutePosition({ path, page }: { path: string; page: string }) {
         ? '照片管理'
         : page === 'find'
           ? '找照片'
-          : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
+          : page === 'screening'
+            ? '我的放映室'
+            : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
     // A menu link remains mounted across visits. Put keyboard control back on
@@ -104,6 +107,8 @@ const Exhibition = memo(function Exhibition({
     />
   ) : page === 'find' ? (
     <Find {...props} />
+  ) : page === 'screening' ? (
+    <Screening {...props} />
   ) : page === 'dates' ? (
     <Archive {...props} />
   ) : page === 'growth' ? (
@@ -156,6 +161,9 @@ class PageBoundary extends Component<{ children: ReactNode; overlay?: boolean },
 function App() {
   const library = useLibrary()
   const { photos, settings, ready, cloud, warning } = library
+  useLayoutEffect(() => {
+    if (ready) tray.catalog(warning ? [] : photos)
+  }, [ready, warning, photos])
   const { path, present } = usePage()
   const [, page = ''] = path.split('/')
   const [view, setView] = useState<Light | null>(null)
@@ -219,26 +227,29 @@ function App() {
           </PageBoundary>
         )}
       </main>
-      {ready && !warning && !['teacher', 'kids', 'find'].includes(page) && path !== '#/dates' && (
-        <footer>
-          <a
-            href="#/"
-            onClick={() => {
-              if (page === '') window.scrollTo(0, 0)
-            }}
-          >
-            Childhood in Light
-          </a>
-          <small>
-            {!cloud
-              ? 'AI 生成样片 · 人物与档案均为虚构'
-              : !settings.covers.length && page === ''
-                ? '默认封面为 AI 生成样片'
-                : ''}
-          </small>
-          <a href="#/admin">照片管理</a>
-        </footer>
-      )}
+      {ready &&
+        !warning &&
+        !['teacher', 'kids', 'find', 'screening'].includes(page) &&
+        path !== '#/dates' && (
+          <footer>
+            <a
+              href="#/"
+              onClick={() => {
+                if (page === '') window.scrollTo(0, 0)
+              }}
+            >
+              Childhood in Light
+            </a>
+            <small>
+              {!cloud
+                ? 'AI 生成样片 · 人物与档案均为虚构'
+                : !settings.covers.length && page === ''
+                  ? '默认封面为 AI 生成样片'
+                  : ''}
+            </small>
+            <a href="#/admin">照片管理</a>
+          </footer>
+        )}
       {view && (
         <PageBoundary overlay>
           <Suspense

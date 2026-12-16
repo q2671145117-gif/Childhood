@@ -666,3 +666,29 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
     animation: none;
   }
 }
+.pv .pv-star[aria-pressed='true'] svg {
+  color: #ffdb92;
+  animation: starred 0.45s cubic-bezier(0.18, 0.89, 0.33, 1.23) both;
+}
+.pv-mark {
+  animation: pv-open 0.25s both;
+  max-width: 96vw;
+}
+.pv-mark .tiny-star {
+  width: 18px;
+  color: #ffdc88;
+}
+@media (max-width: 480px) {
+  .pv .pv-bar .pv-minus:disabled {
+    display: none;
+  }
+  .pv .pv-bar:has(.pv-reset) .pv-star {
+    display: none;
+  }
+  .pv-heading span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -480,3 +480,54 @@
     animation: none !important;
   }
 }
+.top .projection-link {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  animation: starred 0.55s cubic-bezier(0.18, 0.89, 0.33, 1.28) both;
+}
+.projection-link .tiny-star {
+  width: 22px;
+  color: #ad6b1d;
+  rotate: 7deg;
+  transition: rotate 0.3s;
+  filter: drop-shadow(0 1px 2px #6b330d22);
+}
+.projection-link:hover .tiny-star {
+  rotate: -7deg;
+}
+.projection-link span {
+  position: absolute;
+  left: 69%;
+  bottom: 4%;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+@keyframes starred {
+  from {
+    rotate: -30deg;
+    scale: 0.6;
+    opacity: 0;
+  }
+  to {
+    rotate: 0deg;
+    scale: 1;
+    opacity: 1;
+  }
+}
+@media (min-width: 851px) and (max-width: 1110px) {
+  .top:has(.projection-link) nav {
+    gap: 2.22vw;
+    font-size: 13px;
+  }
+  .top:has(.projection-link) .lookup {
+    margin-left: 2.5vw;
+  }
+  .top:has(.projection-link) .lookup::before {
+    display: none;
+  }
+}

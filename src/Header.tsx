@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, type CSSProperties } from 'react'
 import { Search, ArrowUpRight, Camera as Optical, BookOpen, Mail, Calendar } from 'lucide-react'
+import { Star } from './Star'
+import { useSelection } from './selection'
 import { Camera } from './Marks'
 import { routes, ways } from './chapters'
 import Sound from './Sound'
@@ -36,6 +38,7 @@ export function Header({ page, prepare, photos }: HeaderProps) {
   const toggle = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(0)
   const [below, setBelow] = useState(scrollY > 40)
+  const selected = useSelection()
   const images = useMemo(() => prints(photos), [photos])
   const path = location.hash || '#/'
   function close() {
@@ -261,6 +264,21 @@ export function Header({ page, prepare, photos }: HeaderProps) {
       >
         <Search aria-hidden strokeWidth={1.55} />
       </a>
+      {selected.length > 0 && (
+        <a
+          className="projection-link"
+          href="#/screening"
+          onClick={() => go('#/screening')}
+          onPointerEnter={() => prepare('screening')}
+          onFocus={() => prepare('screening')}
+          aria-label={'我的放映室，已选' + selected.length + '张'}
+          title={'我的放映室 · ' + selected.length + ' 张'}
+          aria-current={page === 'screening' ? 'page' : undefined}
+        >
+          <Star lit />
+          <span aria-hidden>{selected.length}</span>
+        </a>
+      )}
       <Sound />
       <button
         ref={toggle}
