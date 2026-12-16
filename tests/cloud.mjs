@@ -251,10 +251,9 @@ async function run() {
   await unavailable(url(a) + '?download=1')
   const gallery = async (route, name) => {
     await visit(route)
-    await visitor.getByRole('button', { name: '全部作品', exact: true }).click()
+    await visitor.getByRole('link', { name: '总览', exact: true }).click()
     const grid = visitor.locator('.contact')
     await grid.waitFor()
-    while (await grid.locator('button.load').count()) await grid.locator('button.load').click()
     await grid.getByText(name, { exact: true }).waitFor()
     assert.equal(await grid.getByText(c, { exact: true }).count(), 0)
     return grid

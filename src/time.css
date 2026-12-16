@@ -1,0 +1,493 @@
+.ar.ar-dates {
+  padding-top: 84px;
+}
+.ar-dates .ar-period {
+  margin-top: 0;
+}
+.time-head {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-block: 1.8vh 3.8vh;
+  flex: none;
+  z-index: 2;
+}
+.time-head h1,
+.ar .time-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.34em;
+  font: 400 clamp(26px, 2.45vw, 46px)/1.5 var(--serif);
+  letter-spacing: 0.13em;
+  margin: 0;
+}
+.time-head h1 em {
+  font: 400 0.75em/1.2 var(--hand);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--time-amber, #996e38);
+  margin-left: 12px;
+}
+.time-room {
+  --time-amber: #f0cd8f;
+  --ink: #fffaf0;
+  --paper: #102032;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 490px;
+  overflow: hidden;
+  padding-top: 84px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.time-room .time-head {
+  margin: 1.8vh 6.5vw 3.25vh;
+}
+.time-room .scene-links {
+  --trace: var(--time-amber);
+}
+
+.top:not(.expanded):has(+ main .time-room) {
+  background: transparent;
+  --sun: #ffd38d;
+  color: #fffaf0;
+}
+.observatory-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 51%, #2c445d 4%, transparent 67%),
+    radial-gradient(ellipse at 90% 80%, #193951a1, transparent 60%),
+    linear-gradient(173deg, #0d1929, #172f46 64%, #0c1725);
+}
+.observatory-sky canvas {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  opacity: 0.88;
+  animation: crossing 58s ease-in-out alternate infinite;
+}
+@keyframes crossing {
+  from {
+    transform: rotate(-1deg) translateX(-1%);
+  }
+  to {
+    transform: rotate(1deg) translateX(1%);
+  }
+}
+.orbit {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.orbit.turning,
+.orbit.turning .dial-print {
+  cursor: grabbing;
+}
+.dial-ruler {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: calc(100% + 208px);
+  mask-image: linear-gradient(90deg, transparent, black 24% 76%, transparent);
+  overflow: visible;
+  color: var(--time-amber);
+}
+.dial-print {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  display: block;
+  cursor: pointer;
+  color: var(--ink);
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+.dial-print > * {
+  pointer-events: none;
+}
+.dial-print:focus-visible {
+  outline: 1px solid var(--time-amber);
+  outline-offset: 7px;
+}
+.dial-print time {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  font: 500 clamp(16px, 1.25vw, 28px)/1.2 var(--roman);
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+  letter-spacing: 0.11em;
+  opacity: var(--label);
+  color: var(--time-amber);
+  height: calc(0.76 * var(--gap));
+  position: absolute;
+  top: 100%;
+}
+.dial-paper {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: 1px solid #fff6df8f;
+  outline-offset: 5px;
+  background: #15263c;
+  box-shadow:
+    2px 2px 4px #0a0e1c40,
+    0 16px 54px -13px #020610a6;
+  opacity: var(--shade);
+  transition:
+    outline-color 0.5s,
+    box-shadow 0.45s;
+}
+.dial-paper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dial-print[aria-current] .dial-paper {
+  outline-color: #f8deaadb;
+  box-shadow:
+    0 0 24px #fff1bb1c,
+    0 14px 54px -14px #0206108a;
+}
+@media (hover: hover) {
+  .dial-print:hover .dial-paper {
+    opacity: 1;
+  }
+}
+.dial-details {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: clamp(47px, 7.3svh, 98px) 6.5vw max(4.8svh, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.dial-details > * {
+  pointer-events: auto;
+}
+.dial-jump,
+.dial-counter {
+  min-height: 44px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.82em;
+  width: fit-content;
+  color: #f8ecd4;
+  letter-spacing: 0.07em;
+  font: 400 clamp(14px, 1.18vw, 24px) var(--serif);
+}
+.dial-jump select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  opacity: 0;
+  font-size: 16px;
+}
+.dial-jump:focus-within {
+  outline: 1px solid var(--time-amber);
+}
+.dial-counter {
+  justify-self: end;
+  font: 500 clamp(19px, 1.49vw, 28px) var(--roman);
+  font-variant-numeric: lining-nums;
+}
+.lunar-light {
+  width: clamp(28px, 2.6vw, 48px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 22px #f7d38433;
+}
+.date-lock {
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 5vw, 96px);
+}
+.date-lock button {
+  width: clamp(46px, 3.63vw, 72px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #fff0d557;
+  aspect-ratio: 1;
+  transition:
+    background 0.4s,
+    border-color 0.4s;
+}
+.date-lock button svg {
+  width: 48%;
+  height: auto;
+  stroke-width: 1.2;
+  transition: translate 0.35s;
+}
+.date-lock button:hover {
+  background: #f8e5c91f;
+  border-color: var(--time-amber);
+}
+.date-lock button:first-child:hover svg {
+  translate: -3px;
+}
+.date-lock button:last-child:hover svg {
+  translate: 3px;
+}
+.dial-day {
+  display: grid;
+  justify-items: center;
+  gap: 1.4svh;
+}
+.dial-day time {
+  font: 400 clamp(42px, 4.3vw, 84px)/1 var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.06em;
+  color: #fbe8c9;
+  animation: celestial-date 0.64s both;
+  white-space: nowrap;
+  text-shadow: 0 0 23px #ffe9c12e;
+}
+.dial-day span {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font: 400 clamp(14px, 1.12vw, 21px)/1.5 var(--serif);
+  letter-spacing: 0.125em;
+  color: #f5f1e7;
+}
+.dial-day i {
+  width: 2px;
+  height: 2px;
+  background: currentColor;
+}
+.dial-day svg {
+  width: 1.2em;
+  height: auto;
+  stroke-width: 1.4;
+  transition: translate 0.3s;
+}
+.dial-day:hover svg {
+  translate: 3px -3px;
+}
+@keyframes celestial-date {
+  from {
+    opacity: 0.15;
+    translate: 0 0.18em;
+    filter: blur(5px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit {
+    animation: turn-back 1.25s cubic-bezier(0.16, 0.56, 0.2, 1) backwards;
+    transform-origin: 50% 300%;
+  }
+  @keyframes turn-back {
+    from {
+      opacity: 0;
+      transform: rotate(-3.2deg) translateY(3%) scale(0.964);
+    }
+  }
+}
+@media (max-width: 850px) {
+  .ar.ar-dates,
+  .time-room {
+    padding-top: 72px;
+  }
+  .time-head h1 em {
+    display: none;
+  }
+  .dial-details {
+    padding-inline: 5%;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .time-head h1,
+  .ar .time-head h1 {
+    font-size: clamp(22px, 6.5vw, 30px);
+  }
+  .time-head,
+  .time-room .time-head {
+    margin-block: 1svh 1.9svh;
+  }
+  .time-head .scene-links a {
+    font-size: 14px;
+  }
+  .time-head .scene-links {
+    gap: clamp(8px, 3.3vw, 20px);
+  }
+  .time-room .time-head h1 em {
+    display: none;
+  }
+  .dial-details {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 3svh;
+    padding: 6.4svh 6vw max(2.3svh, env(safe-area-inset-bottom));
+  }
+  .date-lock {
+    grid-row: 1;
+    grid-column: span 2;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .date-lock button {
+    width: 44px;
+  }
+  .dial-day {
+    gap: 1.6svh;
+  }
+  .dial-day time {
+    font-size: clamp(25px, 9.15vw, 52px);
+  }
+  .dial-day span {
+    font-size: 13px;
+  }
+  .dial-counter {
+    font-size: 17px;
+  }
+  .dial-paper {
+    outline-offset: 3px;
+  }
+  .dial-print time {
+    font-size: 14px;
+  }
+}
+@media (orientation: portrait) {
+  .orbit {
+    display: flex;
+    align-items: center;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .ar.ar-dates,
+  .time-room {
+    padding-top: var(--compact-header, 54px);
+  }
+  .time-head,
+  .time-room .time-head {
+    margin-block: 0 0.85svh;
+  }
+  .time-room {
+    min-height: 295px;
+  }
+  .time-head h1,
+  .ar .time-head h1 {
+    font-size: 21px;
+  }
+  .dial-details {
+    padding: 31px 5vw max(8px, env(safe-area-inset-bottom));
+  }
+  .dial-day time {
+    font-size: clamp(28px, 7svh, 40px);
+  }
+  .dial-day span {
+    font-size: 12px;
+  }
+  .date-lock {
+    gap: 2.5vw;
+  }
+  .date-lock button {
+    width: 40px;
+  }
+  .dial-jump {
+    font-size: 13px;
+  }
+  .dial-counter {
+    font-size: 17px;
+  }
+  .dial-print time {
+    font-size: 12px;
+  }
+  .dial-paper {
+    outline-offset: 2px;
+  }
+}
+
+.lunar-crown {
+  display: grid;
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  translate: -50%;
+  width: min(52vw, 245px);
+  height: 78px;
+  place-items: center;
+  color: var(--time-amber);
+}
+.lunar-crown svg {
+  position: absolute;
+  width: 100%;
+  z-index: -1;
+}
+.lunar-crown canvas {
+  width: 43px;
+}
+.lunar-crown::before {
+  content: '';
+  width: 57px;
+  height: 57px;
+  border: 1px solid #ffdead54;
+  border-radius: 50%;
+  position: absolute;
+}
+@media (min-width: 701px) {
+  .dial-details {
+    padding-inline: 5vw;
+  }
+  .dial-jump,
+  .dial-counter {
+    align-self: end;
+  }
+}
+
+.orbit-samples {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 15px);
+  z-index: 13;
+  animation: celestial-date 0.68s both;
+}
+.orbit-samples button {
+  height: 100%;
+  aspect-ratio: 1.17;
+  padding: 2px;
+  opacity: 0.69;
+  outline: 1px solid transparent;
+  transition:
+    outline-color 0.38s,
+    opacity 0.38s;
+}
+.orbit-samples button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.orbit-samples button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  opacity: 1;
+  outline-color: var(--time-amber);
+}
+.dial-paper img {
+  object-fit: contain;
+}
+@media (max-width: 700px) {
+  .dial-ruler {
+    mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,14 +12,15 @@ import {
 import type { GalleryProps, Person, Photo } from './types'
 import { growthBooks, type BookGroup } from './cloud/catalog'
 import './archive.css'
+import Orbit from './Orbit'
+import Annual from './Annual'
+import { Presentation } from './scene'
+import { TimeHead } from './TimeHead'
+import { weekdays, dayLabel, dateCover, formatted, monthText } from './days'
 import { GrowthReel, Sprout } from './GrowthReel'
 
 type Props = GalleryProps & { selection: string }
 type View = { filter: string; limit: number; expanded?: boolean }
-const weekdays = ['日', '一', '二', '三', '四', '五', '六']
-const dayLabel = (date: string) => '星期' + weekdays[new Date(date + 'T12:00:00').getDay()]
-const formatted = (date: string) => date.replaceAll('-', ' . ')
-const monthText = (date: string) => date.slice(0, 4) + ' 年 ' + date.slice(5, 7) + ' 月'
 const childRoute = (id: string) => '#/growth/' + encodeURIComponent(id)
 // Bundled images are already web-sized. Uploaded originals may be several megabytes.
 function preview(photo: Photo, sizes: string) {
@@ -81,8 +82,19 @@ function More({ load }: { load: () => void }) {
 }
 
 function Back({ isDate = false }: { isDate?: boolean }) {
+  const origin = isDate && history.state?.dateParent
+  const back = ['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)
   return (
-    <a className="ar-back" href={isDate ? '#/dates' : '#/growth'}>
+    <a
+      className="ar-back"
+      href={back ? origin : isDate ? '#/dates' : '#/growth'}
+      onClick={(e) => {
+        if (back && !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey) {
+          e.preventDefault()
+          history.go(-history.state.dateDepth)
+        }
+      }}
+    >
       <ArrowLeft size={17} /> {isDate ? '时光相册' : '成长小册'}
     </a>
   )
@@ -100,16 +112,6 @@ function Empty({ isDate, detail }: { isDate?: boolean; detail?: boolean }) {
         </a>
       )}
     </section>
-  )
-}
-
-function dateCover(photos: Photo[]) {
-  const coverId = photos[0]?.album?.coverId
-  return (
-    photos.find((p) => p.id === coverId) ??
-    photos.find((p) => p.width > p.height && p.category === 'teacher') ??
-    photos.find((p) => p.width > p.height) ??
-    photos[0]
   )
 }
 
@@ -400,13 +402,11 @@ function DateIndex({ groups, dates }: { groups: Map<string, Photo[]>; dates: str
   if (!dates.length) return <Empty isDate />
   return (
     <section className="ar ar-dates">
+      <TimeHead view="calendar">
+        <Clock key={active} />
+      </TimeHead>
       <div className="ar-split">
         <aside className="ar-side">
-          <p className="ar-kicker">Time archive</p>
-          <h1>
-            时光相册
-            <Clock key={active} />
-          </h1>
           <MonthStrip entries={entries} filter={active} select={choose} />
           <Calendar
             months={months}
@@ -502,7 +502,15 @@ function Day({ photos, open, selection, dates }: Props & { dates: string[] }) {
 export function Archive({ photos, open, selection }: Props) {
   const groups = useMemo(() => groupByDay(photos), [photos])
   const dates = useMemo(() => [...groups.keys()].sort().reverse(), [groups])
-  return selection ? (
+  const present = useContext(Presentation)
+  if (!dates.length) return <Empty isDate />
+  const content = !selection ? (
+    <Orbit groups={groups} dates={dates} />
+  ) : selection === 'calendar' ? (
+    <DateIndex groups={groups} dates={dates} />
+  ) : selection === 'year' ? (
+    <Annual groups={groups} dates={dates} />
+  ) : (
     <Day
       key={selection}
       photos={groups.get(selection) ?? []}
@@ -510,8 +518,25 @@ export function Archive({ photos, open, selection }: Props) {
       selection={selection}
       dates={dates}
     />
-  ) : (
-    <DateIndex groups={groups} dates={dates} />
+  )
+  // Remember which index the actual visit started in. A pasted URL still
+  // has a plain, safe link back to the default album. Modified clicks open
+  // standard links without changing this tab's selection or history.
+  return (
+    <div
+      className="archive-visit"
+      onClick={(e) => {
+        if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        const destination = (e.target as Element).closest('a')?.hash
+        if (!destination || !/^#\/dates\/\d{4}-\d\d-\d\d$/.test(destination)) return
+        const origin = history.state?.dateParent || location.hash
+        if (!['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)) return
+        e.preventDefault()
+        present(destination, { dateParent: origin, dateDepth: (history.state?.dateDepth || 0) + 1 }, true)
+      }}
+    >
+      {content}
+    </div>
   )
 }
 

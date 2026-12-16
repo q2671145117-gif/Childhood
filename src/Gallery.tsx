@@ -8,13 +8,22 @@ import {
   GalleryHorizontal,
   PanelsTopLeft,
   Scan,
-  ArrowDown,
+  Wind,
+  Landmark,
+  Palette,
+  Pin,
 } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import './gallery.css'
 import { GalleryPrint, ReflectedLight } from './GalleryPrint'
 import PhotoWall from './PhotoWall'
 import Spreads from './Spreads'
+import LightHall from './LightHall'
+import DryingLine from './DryingLine'
+import ColorStudy from './ColorStudy'
+import Contact from './Contact'
+import { Scenes } from './scene'
+import { mod } from './useTrack'
 
 function remember(values: object) {
   history.replaceState({ ...history.state, ...values }, '')
@@ -197,30 +206,6 @@ function Reel({ photos, open }: GalleryProps) {
     </div>
   )
 }
-function Index({ photos, open }: GalleryProps) {
-  const [count, more] = useState<number>(history.state?.gridCount || 48)
-  return (
-    <div className="contact">
-      {photos.slice(0, count).map((p, i) => (
-        <button key={p.id} onClick={() => open(photos, i)}>
-          <img loading="lazy" src={p.thumb} alt="" />
-          <span>{p.title}</span>
-        </button>
-      ))}
-      {photos.length > count && (
-        <button
-          className="load"
-          onClick={() => {
-            more(count + 48)
-            remember({ gridCount: count + 48 })
-          }}
-        >
-          继续浏览 <ArrowDown size={16} />
-        </button>
-      )}
-    </div>
-  )
-}
 const authorKey = (photo: Photo) => (photo.cloud ? photo.photographer?.id : photo.child)
 
 function photographers(photos: Photo[]) {
@@ -236,10 +221,34 @@ function photographers(photos: Photo[]) {
   return names
 }
 
-export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }) {
-  const [grid, setGrid] = useState(!!history.state?.grid)
-  const [spread, setSpread] = useState(!kids && !!history.state?.spreadMode)
-  const [dimmed, dim] = useState(!kids && !!history.state?.dimmed)
+const childrenModes = [
+  { path: '#/kids', icon: Wind, label: '晒照片', description: '晾在风里的照片' },
+  { path: '#/kids/wall', icon: Pin, label: '画布', description: '在方格纸上自由浏览' },
+  { path: '#/kids/colors', icon: Palette, label: '拾色', description: '在照片里挑一种颜色，寻找相近的作品' },
+  { path: '#/kids/index', icon: LayoutGrid, label: '总览', description: '全部作品' },
+]
+const teacherModes = [
+  { path: '#/teacher', icon: Landmark, label: '光廊', description: '在光影里漫游' },
+  { path: '#/teacher/single', icon: GalleryHorizontal, label: '单幅', description: '逐幅欣赏' },
+  { path: '#/teacher/spreads', icon: PanelsTopLeft, label: '组照', description: '一组一组地看' },
+  { path: '#/teacher/index', icon: LayoutGrid, label: '总览', description: '全部作品' },
+]
+
+export function Gallery({
+  photos,
+  open,
+  kids,
+  selection,
+}: GalleryProps & { kids: boolean; selection: string }) {
+  const modes = kids ? childrenModes : teacherModes
+  const current = modes.find((m) => m.path.split('/')[2] === selection) ?? modes[0]
+  const grid = selection === 'index'
+  const spread = !kids && selection === 'spreads'
+  const wall = kids && selection === 'wall'
+  const hall = current.path === '#/teacher'
+  const colors = kids && selection === 'colors'
+  const airing = kids && !grid && !wall && !colors
+  const [dimmed, dim] = useState(!kids && !grid && !!history.state?.dimmed)
   function setLight(value: boolean) {
     remember({ dimmed: value })
     dim(value)
@@ -252,13 +261,6 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
     window.addEventListener('keydown', exit)
     return () => window.removeEventListener('keydown', exit)
   }, [dimmed])
-  function setView(mode: 'reel' | 'spread' | 'grid') {
-    if (mode === 'grid' && dimmed) setLight(false)
-    setGrid(mode === 'grid')
-    setSpread(mode === 'spread')
-    remember({ grid: mode === 'grid', spreadMode: mode === 'spread' })
-    window.scrollTo(0, 0)
-  }
   const [author, choose] = useState<string>(history.state?.author || '')
   const names = photographers(kids ? photos : [])
   const active = names.has(author) ? author : ''
@@ -266,7 +268,13 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
   return (
     <section
       className={
-        'gallery ' + (kids ? 'children' : 'mine') + (grid ? ' is-grid' : '') + (dimmed ? ' dimmed' : '')
+        'gallery ' +
+        (kids ? 'children' : 'mine') +
+        (hall ? ' salon' : '') +
+        (colors ? ' pigments' : '') +
+        (airing ? ' airing' : '') +
+        (grid ? ' is-grid' : '') +
+        (dimmed ? ' dimmed' : '')
       }
     >
       <div className="gallery-head">
@@ -274,7 +282,7 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
           {kids ? '小小摄影师' : '我的镜头'}
           <em>{kids ? 'Through their eyes' : 'Through my eyes'}</em>
         </h1>
-        {kids && (
+        {kids && names.size > 0 && (
           <select
             aria-label="选择小小摄影师"
             value={active}
@@ -282,11 +290,11 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
               const value = e.target.value
               remember({
                 author: value,
+                position: 0,
                 wallX: 0,
                 wallY: 0,
                 wallZoom: 1,
                 wallTarget: undefined,
-                gridCount: 48,
               })
               choose(value)
             }}
@@ -299,44 +307,46 @@ export function Gallery({ photos, open, kids }: GalleryProps & { kids: boolean }
             ))}
           </select>
         )}
-        {kids ? (
-          <button onClick={() => setView(grid ? 'reel' : 'grid')} aria-label={grid ? '返回展厅' : '全部作品'}>
-            {grid ? <GalleryHorizontal /> : <LayoutGrid />}
-            <span>{grid ? '返回展厅' : '全部作品'}</span>
-          </button>
-        ) : (
-          <div className="gallery-modes" role="group" aria-label="浏览方式">
-            <button aria-pressed={!spread && !grid} onClick={() => setView('reel')}>
-              <GalleryHorizontal />
-              单幅
+        <Scenes
+          choices={modes}
+          active={current.path}
+          state={(path) => {
+            const centered =
+              wall && history.state?.wallTarget
+                ? list.findIndex((p) => p.id === history.state.wallTarget)
+                : -1
+            const index = centered < 0 ? mod(history.state?.position || 0, list.length || 1) : centered
+            return {
+              dimmed: dimmed && !path.endsWith('/index'),
+              wallTarget: list[index]?.id,
+              position: index,
+            }
+          }}
+        >
+          {!kids && !grid && (
+            <button
+              className="gallery-lamp"
+              aria-label={dimmed ? '开灯' : '熄灯'}
+              title={dimmed ? '开灯，显示导航（Esc）' : '熄灯，专注欣赏'}
+              onClick={() => setLight(!dimmed)}
+            >
+              {dimmed ? <Sun /> : <Moon />}
+              <span>{dimmed ? '开灯' : '熄灯'}</span>
             </button>
-            <button aria-label="组照" aria-pressed={spread} onClick={() => setView('spread')}>
-              <PanelsTopLeft />
-              组照
-            </button>
-            <button aria-label="全部作品" aria-pressed={grid} onClick={() => setView('grid')}>
-              <LayoutGrid />
-              总览
-            </button>
-            {!grid && (
-              <button
-                className="gallery-lamp"
-                aria-label={dimmed ? '开灯' : '熄灯'}
-                title={dimmed ? '开灯，显示导航（Esc）' : '熄灯，专注欣赏'}
-                onClick={() => setLight(!dimmed)}
-              >
-                {dimmed ? <Sun /> : <Moon />}
-                <span>{dimmed ? '开灯' : '熄灯'}</span>
-              </button>
-            )}
-          </div>
-        )}
+          )}
+        </Scenes>
       </div>
       {!list.length ? (
         <p className="empty">还没有作品</p>
       ) : grid ? (
-        <Index photos={list} open={open} />
-      ) : kids ? (
+        <Contact key={active} photos={list} open={open} />
+      ) : hall ? (
+        <LightHall dark={dimmed} photos={list} open={open} />
+      ) : colors ? (
+        <ColorStudy key={active} photos={list} open={open} />
+      ) : airing ? (
+        <DryingLine key={active} photos={list} open={open} />
+      ) : wall ? (
         <PhotoWall key={active} photos={list} open={open} />
       ) : spread ? (
         <Spreads photos={photos} open={open} />

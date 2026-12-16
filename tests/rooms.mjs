@@ -1,0 +1,172 @@
+// Browser load & gesture tests. This test-only Vite transform uses existing
+// demonstration pictures, in a fresh browser context, with no network service.
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+import { existsSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+const fixture = `
+const originals = seed.slice()
+const mode = new URLSearchParams(location.search).get('case')
+const size=mode==='large'?5000:mode==='mixed'?240:1
+const days=mode==='large'?472:mode==='mixed'?13:1
+const films=[]
+const seasons=Array.from({length:days},(_,i)=>new Date(Date.UTC(2025,11,12)-i*86400000).toISOString().slice(0,10))
+for(let n=0;n<size+5;n++){
+  const photographer=n<5?'teacher':'kids'
+  const i=photographer==='teacher'?n:n-5
+  const p=originals[(i*7)%originals.length]
+  const stamp=seasons[Math.floor(i/size*days)]||seasons[0]
+  const title=mode==='mixed'?stamp+' · '+String(i+1).padStart(2,'0'):'测试作品 '+(i+1)
+  films.push({...p,id:'test-'+n,category:photographer,date:stamp,child:'',
+    caption:'',title,cloud:true,published:true,thumb:p.thumb+'?print='+n})
+}
+seed.splice(0,seed.length,...films)
+defaults.covers=seed.slice(0,5).map(p=>p.id)
+`
+const app = await createServer({
+  mode: 'test',
+  cacheDir: 'node_modules/.vite-rooms',
+  server: { host: '127.0.0.1', port: 0, hmr: false },
+  plugins: [
+    {
+      name: 'isolated-photo-studies',
+      enforce: 'pre',
+      transform(source, id) {
+        if (id.split('?')[0].endsWith('/src/seed.ts')) return source + '\n' + fixture
+      },
+    },
+  ],
+})
+await app.listen()
+const url = app.resolvedUrls.local[0]
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+})
+const errors = []
+async function studio(width, height, mode, motion = 'reduce') {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    reducedMotion: motion,
+    hasTouch: true,
+    isMobile: width < 900,
+  })
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (req) => {
+    if (!req.url().startsWith(url) && /^https?:/.test(req.url())) errors.push('Unexpected remote request')
+  })
+  const get = (s) => page.locator(s).first()
+  const goto = async (route, selector) => {
+    await page.goto(url + '?case=' + mode + '#/' + route, { waitUntil: 'commit' })
+    await get(selector).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      'No horizontal overflow on ' + route,
+    )
+  }
+  return { page, get, goto }
+}
+try {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    const { page, get, goto } = await studio(width, height, 'large')
+    await goto('kids', '.line-print[aria-current]')
+    assert.equal(await get('.frame-steps span').innerText(), '5000')
+    assert((await page.locator('.line-print').count()) <= 7)
+    await page.keyboard.press('End')
+    assert.equal(await get('.frame-steps strong').innerText(), '5000')
+    await get('.scene-links a[href="#/kids/index"]').click()
+    const last = get('.contact button[data-place="4999"]')
+    await last.waitFor()
+    assert(await last.evaluate((el) => el.getBoundingClientRect().top < innerHeight))
+    assert((await page.locator('.contact button').count()) < 180)
+    await last.click()
+    await get('.pv').waitFor()
+    assert.equal(await get('.pv-heading strong').innerText(), '测试作品 5000')
+    await page.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    await get('.index-search input').fill('作品4002')
+    assert.equal(await page.locator('.contact button').count(), 1)
+    await get('.index-search input').fill('')
+    await get('.contact button').focus()
+    await page.keyboard.press('End')
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-place') === '4999')
+    await get('[aria-label="紧凑排列"]').click()
+    assert(await get('.index-viewport').evaluate((el) => el.scrollWidth === el.clientWidth))
+    await goto('kids/colors', '.paintbox button')
+    assert((await page.locator('.pigment-roll button').count()) <= 23)
+    await get('.pigment-actions button:last-child').click()
+    await get('.paintbox button').waitFor()
+    await goto('dates', '.dial-day')
+    assert.equal(await page.locator('.dial-jump option').count(), 472)
+    assert((await page.locator('.dial-print').count()) < 12)
+    await get('.dial-jump select').selectOption({ index: 471 })
+    const expected = await get('.dial-jump select').inputValue()
+    await get('.dial-day').click()
+    await get('.ar-detail').waitFor()
+    assert.equal(new URL(page.url()).hash, '#/dates/' + expected)
+    await page.goBack()
+    await get('.time-room').waitFor()
+    assert.equal(await get('.dial-jump select').inputValue(), expected)
+    await goto('dates/year', '.date-stamp')
+    assert.equal(await page.locator('.date-stamp').count(), 30)
+    await get('.annual-more').click()
+    assert.equal(await page.locator('.date-stamp').count(), 60)
+    await page.close()
+    console.log('Large archive and virtual sheets passed at ' + width)
+  }
+  {
+    const { page, get, goto } = await studio(320, 568, 'single')
+    await goto('kids', '.line-print[aria-current]')
+    assert.equal(await page.locator('.line-print').count(), 1)
+    assert.equal(await page.locator('.frame-steps').count(), 0)
+    await goto('kids/colors', '.drop')
+    await goto('dates', '.dial-day')
+    assert.equal(await page.locator('.dial-print').count(), 1)
+    await goto('dates/year', '.date-stamp')
+    assert.equal(await page.locator('.date-stamp').count(), 1)
+    await page.close()
+    console.log('Single picture and single date passed')
+  }
+  {
+    const { page, get, goto } = await studio(390, 844, 'mixed', 'no-preference')
+    const touch = await page.context().newCDPSession(page)
+    async function swipe(selector) {
+      const rect = await get(selector).boundingBox()
+      const x = rect.x + rect.width * 0.69,
+        y = rect.y + rect.height * 0.56
+      for (let i = 0; i < 9; i++)
+        await touch.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: x - i * 22, y }],
+        })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await goto('kids', '.line-print[aria-current]')
+    await swipe('.sun-line')
+    await page.waitForFunction(() => document.querySelector('.frame-steps strong')?.innerText === '02')
+    assert.equal(await page.locator('dialog').count(), 0)
+    await goto('teacher', '.hung-print[aria-current]')
+    await swipe('.hall')
+    await page.waitForFunction(() => document.querySelector('.frame-steps strong')?.innerText === '02')
+    assert.equal(await page.locator('dialog').count(), 0)
+    await goto('dates', '.dial-print[aria-current]')
+    const before = await get('.dial-jump select').inputValue()
+    await swipe('.orbit')
+    assert.equal(new URL(page.url()).hash, '#/dates')
+    assert.notEqual(await get('.dial-jump select').inputValue(), before)
+    await touch.detach()
+    await page.close()
+    console.log('Touch drag and click separation passed')
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await app.close()
+}

@@ -1,0 +1,90 @@
+.frame-steps,
+.frame-steps > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.45vw, 30px);
+}
+.frame-steps > div {
+  gap: 12px;
+  font: 500 clamp(16px, 1.24vw, 22px)/1 var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.055em;
+}
+.frame-steps span {
+  opacity: 0.7;
+}
+.frame-steps strong {
+  font-weight: 600;
+}
+.frame-steps input {
+  cursor: ew-resize;
+  touch-action: pan-y;
+  width: clamp(92px, 10vw, 220px);
+  height: 44px;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: linear-gradient(
+      90deg,
+      currentColor calc(var(--cursor) * 100%),
+      color-mix(in srgb, currentColor 28%, transparent) 0
+    )
+    center/100% 1px no-repeat;
+}
+.frame-steps input::-webkit-slider-thumb {
+  appearance: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.frame-steps input::-moz-range-thumb {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  border: none;
+}
+.frame-steps button {
+  width: clamp(44px, 3.28vw, 64px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 29%, transparent);
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.36s,
+    border-color 0.36s;
+}
+.frame-steps button svg {
+  stroke-width: 1.25;
+  width: 46%;
+  height: 46%;
+  transition: translate 0.42s;
+}
+@media (hover: hover) {
+  .frame-steps button:hover {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    border-color: currentColor;
+  }
+  .frame-steps button:first-child:hover svg {
+    translate: -3px 0;
+  }
+  .frame-steps button:last-child:hover svg {
+    translate: 3px 0;
+  }
+}
+@media (max-height: 500px), (max-width: 640px) {
+  .frame-steps {
+    gap: 8px;
+  }
+  .frame-steps > div {
+    gap: 8px;
+    font-size: 15px;
+  }
+  .frame-steps input {
+    width: 65px;
+  }
+}

@@ -1,0 +1,126 @@
+.fair-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 5% 4%, #fffdf1c9, transparent 52%),
+    linear-gradient(166deg, #afd6ee 0%, #a5d5ef 34%, #b5deef 58%, #fff2cd 100%);
+}
+.fair-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 66%, #fffdeb44);
+}
+.fair-clouds {
+  position: absolute;
+  width: 116%;
+  left: -6%;
+  bottom: -2%;
+  height: min(76svh, 48vw);
+  opacity: 0;
+  transition: opacity 1.6s;
+  animation: fair-weather 60s ease-in-out infinite alternate;
+}
+.fair-clouds.painted {
+  opacity: 0.92;
+}
+@keyframes fair-weather {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+.fair-weather {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.swallows {
+  position: absolute;
+  left: 27%;
+  top: 7%;
+  color: #436075;
+  width: clamp(90px, 9vw, 216px);
+  opacity: 0.62;
+  animation: flight-float 20s ease-in-out infinite alternate;
+}
+.swallows g path:nth-child(-n + 2) {
+  animation: wing-stroke 2.1s infinite alternate;
+}
+.swallows g:nth-child(2) path {
+  animation-delay: -0.74s;
+}
+.swallows g:nth-child(3) path {
+  animation-delay: -1.35s;
+}
+@keyframes wing-stroke {
+  0%,
+  70% {
+    transform: scaleY(1);
+  }
+  85% {
+    transform: scaleY(-0.32);
+  }
+  100% {
+    transform: scaleY(0.83);
+  }
+}
+@keyframes flight-float {
+  from {
+    transform: translate(-48%, 25%) rotate(0);
+  }
+  to {
+    transform: translate(114%, -62%) rotate(11deg);
+  }
+}
+.fair-kite {
+  position: absolute;
+  width: clamp(92px, 10vw, 214px);
+  top: 1%;
+  right: 14%;
+  transform-origin: 8% 98%;
+  animation: kite-float 9s ease-in-out alternate infinite;
+}
+@keyframes kite-float {
+  from {
+    transform: rotate(-18deg) translateY(3%);
+  }
+  to {
+    transform: rotate(11deg) translateY(-5%);
+  }
+}
+@media (orientation: portrait) {
+  .fair-clouds {
+    height: 57svh;
+    width: 183%;
+    left: -26%;
+    bottom: -1%;
+  }
+  .swallows {
+    top: 8%;
+    left: 20%;
+  }
+  .fair-kite {
+    top: 7%;
+    right: 15%;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .fair-kite,
+  .swallows {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .fair-kite {
+    width: clamp(49px, 9svh, 97px);
+  }
+  .swallows {
+    width: clamp(60px, 10svh, 86px);
+  }
+}

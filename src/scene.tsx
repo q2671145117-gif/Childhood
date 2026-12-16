@@ -1,0 +1,54 @@
+import { createContext, useContext, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import './scene.css'
+
+// A change of presentation is still the same visit. Keep a shareable URL
+// without making Back step through every layout the visitor tried.
+export type Present = (path: string, state: Record<string, unknown>, push?: boolean) => void
+export const Presentation = createContext<Present>(() => {})
+type Choice = { path: string; label: string; icon: LucideIcon; description?: string }
+export function Scenes({
+  choices,
+  active,
+  children,
+  state,
+  label = '浏览方式',
+}: {
+  choices: Choice[]
+  active: string
+  children?: ReactNode
+  state?: (path: string) => Record<string, unknown>
+  label?: string
+}) {
+  const present = useContext(Presentation)
+  function activate(e: MouseEvent<HTMLAnchorElement>, next: string) {
+    if (e.button || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    if (next !== active) present(next, state?.(next) ?? {})
+  }
+  return (
+    <nav className="scene-links" aria-label={label}>
+      {choices.map(({ path, label, icon: Icon, description }) => (
+        <a
+          href={path}
+          key={path}
+          aria-current={active === path ? 'page' : undefined}
+          title={description}
+          onClick={(e) => activate(e, path)}
+          aria-label={label}
+        >
+          <Icon size={17} strokeWidth={1.45} aria-hidden />
+          <span>{label}</span>
+          <svg aria-hidden className="scene-trace" viewBox="0 0 80 6" preserveAspectRatio="none">
+            <path pathLength={1} fill="none" d="M2 4 Q31 0.5 78 2.6 Q49 2.5 26 5" strokeLinecap="round" />
+          </svg>
+        </a>
+      ))}
+      {children}
+    </nav>
+  )
+}
+
+export function sceneStyle(style: Record<`--${string}`, string | number>): CSSProperties {
+  return style as CSSProperties
+}

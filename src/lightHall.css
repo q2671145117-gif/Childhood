@@ -1,0 +1,458 @@
+.gallery.salon {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  --ink: #362f24;
+  --warm: #916539;
+  --quiet: #575447;
+  --rim: #4d44345c;
+  --sun: #d89528;
+  color: var(--ink);
+  background: #f2ede1;
+}
+.gallery.salon.dimmed {
+  --ink: #fffaf0;
+  --warm: #f0c784;
+  --quiet: #f4e9d3;
+  --rim: #ffeacc99;
+  color: var(--ink);
+  background: #181611;
+}
+.top:not(.expanded):has(+ main .salon) {
+  background: transparent;
+  --sun: #bb7612;
+}
+.salon .gallery-head {
+  position: relative;
+  z-index: 4;
+}
+.hall {
+  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 168 168' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t'%3E%3CfeTurbulence baseFrequency='.73' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23t)' opacity='.131' d='M0 0H168V168H0Z'/%3E%3C/svg%3E");
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y pinch-zoom;
+  --frame: min(2.1svh, 1.4vw);
+}
+.hall-far {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #eae3d3 3%, transparent 44%),
+    linear-gradient(90deg, #f0e9df 12%, #fffdf4 18%, #eee3cd 20%, #fff9e6 76%, #f8f5ec 84%, #fbf6e4 94%),
+    #d5cabb;
+}
+.hall-floor {
+  position: absolute;
+  inset: calc(var(--eye) + var(--bottom) * 0.42) 0 0;
+  overflow: hidden;
+  background:
+    var(--grain) 0 0/168px,
+    linear-gradient(108deg, #f3e5ce63, transparent 41%, #ffe8b643 78%),
+    linear-gradient(180deg, #b6aa98 0, #c6baa4 32%, #e1d8c7 63%, #eee6d6);
+}
+.hall-floor::before {
+  content: '';
+  position: absolute;
+  inset: 0 -80% -100%;
+  transform-origin: 50% 0;
+  transform: perspective(67vw) rotateX(65deg);
+  background:
+    repeating-linear-gradient(90deg, #4a3c2d29 0, transparent 0.1%, transparent 7%),
+    repeating-linear-gradient(0deg, #39291a1a 0, transparent 0.15%, transparent 26%);
+  opacity: 0.65;
+}
+.hall-floor::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: linear-gradient(
+    111deg,
+    transparent 8%,
+    #fffbda8c 8.1% 14%,
+    transparent 14.16% 16%,
+    #fffbdf99 16.2% 23%,
+    transparent 23.1% 69%,
+    #fffbdd6b 69.25% 81%,
+    transparent 81.25%
+  );
+  filter: blur(2px);
+}
+.hall-camera {
+  position: absolute;
+  inset: 0;
+  perspective: var(--depth);
+  perspective-origin: calc(50% + var(--pan, 0%)) calc(var(--eye) + var(--rise, 0%));
+  transition: perspective-origin 0.94s cubic-bezier(0.19, 0.56, 0.34, 0.9);
+  animation: enter-hall 1.16s cubic-bezier(0.2, 0.67, 0.3, 1) backwards;
+}
+@keyframes enter-hall {
+  from {
+    opacity: 0.24;
+    scale: 0.976;
+  }
+}
+.hall-panel {
+  position: absolute;
+  top: var(--eye);
+  left: 50%;
+  margin-left: calc(var(--panel) * -0.5);
+  height: 0;
+  width: var(--panel);
+  will-change: transform;
+
+  backface-visibility: hidden;
+}
+.sculpture {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dapple {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain) 0 0/168px;
+}
+.branch-shade {
+  position: absolute;
+  pointer-events: none;
+  width: min(52vw, 92vh);
+  bottom: 9%;
+  left: 12%;
+  opacity: 0.12;
+  transform-origin: 0 95%;
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  transition: opacity 0.67s;
+
+  animation: hall-wind 16s ease-in-out alternate infinite;
+}
+@keyframes hall-wind {
+  from {
+    transform: translate(-2%) skew(1deg);
+  }
+  to {
+    transform: translateX(5%) rotate(6deg) skew(-6deg);
+  }
+}
+.hung-print,
+.wall-label {
+  --width: min(79%, calc(var(--limit) * var(--ratio)));
+  position: absolute;
+}
+.hung-print {
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--width);
+  cursor: pointer;
+}
+.hung-print > * {
+  pointer-events: none;
+}
+.hung-print[aria-current] {
+  cursor: zoom-in;
+}
+.hall.walking,
+.hall.walking .hung-print {
+  cursor: grabbing;
+}
+.oak-frame {
+  display: block;
+  padding: var(--frame);
+  background: #f7f4ec;
+  outline: 1px solid #fff7db59;
+  border: clamp(2px, 0.45svh, 8px) solid #7e603d;
+  border-color: #a88355 #8d6d43 #795939 #a57f4e;
+  box-shadow:
+    0 0 0 1px #74583482,
+    0 1px 2px #24150975,
+    0.26svh 0.34svh 0 #6e5132,
+    0.41svh 0.55svh 0 #5b4127,
+    0.46svh 0.71svh 3px #321d0999,
+    0.9svh 1.45svh 1svh #462e1470,
+    1.3svh 2.1svh 2.4svh #472e122e,
+    inset 1px 2px 2px #42332450;
+}
+.mount {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ratio);
+  overflow: hidden;
+  background: #ded5c3;
+  box-shadow:
+    0 -1px 0 #735a364d,
+    inset 0 1px 4px #503d215e,
+    0 1px 1px white;
+}
+.mount img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mount::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 1px 3px #3621064a;
+  background: linear-gradient(104deg, #fff2, transparent 17%, transparent 63%, #fff1 81%, transparent 81.2%);
+}
+.expand-frame {
+  position: absolute;
+  bottom: 5%;
+  right: 4%;
+  width: clamp(20px, 1.91vw, 38px);
+  height: auto;
+  color: white;
+  opacity: 0;
+  transition: opacity 0.4s;
+  filter: drop-shadow(0 1px 3px #161617bf);
+}
+.hung-print[aria-current]:is(:focus-visible, :hover) .expand-frame {
+  opacity: 1;
+}
+.wall-label {
+  left: 104%;
+  top: 73%;
+  background: #faf7ef;
+  padding: 0.7em 1em;
+  display: grid;
+  justify-items: start;
+  font: 500 clamp(4px, 0.48vw, 12px) var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.055em;
+  color: #5e5143;
+  white-space: nowrap;
+  box-shadow:
+    0 1px #55432c77,
+    1px 2px 3px #24180f40;
+}
+.wall-label b {
+  font-size: 2.1em;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.hall-atmosphere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    #faf8f2 1%,
+    #faf8f2ed calc(var(--light-end) - 4vh),
+    transparent calc(var(--light-end) + 8vh),
+    transparent 79%,
+    #f8f5eca1 100%
+  );
+}
+.hall-controls {
+  position: relative;
+  margin-top: auto;
+  display: grid;
+  padding: 1.8svh var(--edge) max(4.8svh, env(safe-area-inset-bottom));
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  pointer-events: none;
+}
+.hall-controls > * {
+  pointer-events: auto;
+}
+.hall-credit {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 1.4vw;
+  justify-self: start;
+  animation: appear 0.65s both;
+  max-width: 95%;
+}
+.hall-credit h2 {
+  font: 400 clamp(16px, 1.3vw, 28px)/1.55 var(--serif);
+  letter-spacing: 0.105em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hall-credit a,
+.hall-tour {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.54em;
+  min-height: 44px;
+}
+.hall-credit time {
+  font: 500 clamp(17px, 1.3vw, 23px) var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.092em;
+}
+.hall-tour {
+  gap: 1em;
+  justify-self: end;
+  font: 400 clamp(15px, 1.16vw, 22px) var(--serif);
+  letter-spacing: 0.12em;
+}
+.hall-tour svg {
+  width: 18px;
+  stroke-width: 1.4;
+}
+.hall-tour:hover,
+.hall-credit a:hover {
+  color: var(--warm);
+}
+.dimmed .hall-far {
+  background: linear-gradient(#161613 14%, #24221e 69%, #65543d);
+}
+
+.dimmed .hall-floor {
+  background: radial-gradient(ellipse at 50% 60%, #6f5c42 0%, #27221f 46%, #141411);
+}
+.dimmed .hall-floor::after {
+  opacity: 0.046;
+}
+.dimmed .hall-atmosphere {
+  background: linear-gradient(#101111ce, transparent 24%, transparent 77%, #0b090766);
+}
+
+.dimmed .oak-frame {
+  background: #e8e1d6;
+}
+.dimmed .wall-label {
+  background: #bdb5a9;
+}
+@media (orientation: portrait) {
+  .hall {
+    --frame: 2.1vw;
+  }
+  .hall-controls {
+    grid-template-columns: 1fr auto;
+    row-gap: 2vh;
+    padding-top: 0;
+  }
+  .hall-controls .frame-steps {
+    grid-row: 1;
+    grid-column: span 2;
+  }
+  .hall-controls .frame-steps input {
+    width: 30vw;
+  }
+  .hall-tour {
+    font-size: 15px;
+  }
+  .hall-credit {
+    display: grid;
+    gap: 6px;
+  }
+  .hall-credit a {
+    min-height: 20px;
+  }
+  .hall-credit h2 {
+    font-size: 17px;
+  }
+  .hung-print {
+    width: min(91%, calc(var(--limit) * var(--ratio)));
+  }
+  .wall-label {
+    top: calc(100% + 1.8svh);
+    left: auto;
+    right: 0;
+    font-size: 6px;
+  }
+  .branch-shade {
+    width: 116%;
+    bottom: 27%;
+    left: -9%;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .hall-controls {
+    padding: 1vh max(3vw, env(safe-area-inset-left)) max(2px, env(safe-area-inset-bottom));
+  }
+  .hall-credit {
+    display: grid;
+  }
+  .hall-credit h2 {
+    font-size: 14px;
+  }
+  .hall-credit a {
+    min-height: 22px;
+  }
+  .hall-credit time {
+    font-size: 14px;
+  }
+  .hall-tour {
+    font-size: 14px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 645px) {
+  .wall-label {
+    display: none;
+  }
+}
+
+.hung-print::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #221c14;
+  opacity: 0.16;
+  transition: opacity 0.83s;
+}
+.hung-print[aria-current]::after {
+  opacity: 0;
+}
+
+.sculpture stop {
+  transition: stop-color 0.61s;
+}
+.sculpture .slant {
+  transition: opacity 0.6s;
+}
+.dimmed .dapple .branch-shade {
+  opacity: 0;
+}
+.museum-glow {
+  pointer-events: none;
+  position: absolute;
+  width: min(40vw, 64svh);
+  height: min(33svh, 28vw);
+  top: calc(var(--eye) + var(--bottom) + 1svh);
+  left: 50%;
+  translate: -50% 0;
+  mask-image: linear-gradient(transparent 0%, black 14%, transparent 67%);
+  animation: glass-reflection 0.75s 0.3s both ease-out;
+}
+.museum-glow img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleY(-1);
+  filter: blur(14px) saturate(0.74);
+}
+@keyframes glass-reflection {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  to {
+    opacity: 0.14;
+    transform: scale(1);
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .museum-glow {
+    width: 75vw;
+    height: 40vw;
+  }
+}
+@media (max-width: 395px) and (orientation: portrait) {
+  .salon .scene-links a {
+    gap: 0.35em;
+  }
+}

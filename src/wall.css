@@ -379,12 +379,12 @@
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .gallery.children:not(.is-grid) {
+  .gallery.children {
     padding-top: var(--compact-header, 54px);
   }
 }
 @media (max-height: 510px) {
-  .gallery.children:not(.is-grid) {
+  .gallery.children {
     min-height: 320px;
   }
   .wall-tools {

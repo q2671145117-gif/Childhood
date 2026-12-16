@@ -1,0 +1,301 @@
+.gallery.airing {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  color: #203c4b;
+  --ink: #203c4b;
+}
+.top:not(.expanded):has(+ main .airing) {
+  color: #203c4b;
+  background: transparent;
+  --sun: #d98221;
+}
+.airing .gallery-head em {
+  color: #386b89;
+}
+.airing .scene-links {
+  --trace: #cf7718;
+}
+.sun-line {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  width: 100%;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
+  perspective: 1400px;
+  animation: hang-up 1s backwards cubic-bezier(0.19, 0.62, 0.2, 1);
+}
+@keyframes hang-up {
+  from {
+    opacity: 0;
+    translate: 0 -4vh;
+    filter: blur(8px);
+  }
+}
+.twine {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 0.7px #2a2e2820);
+}
+.line-print {
+  position: absolute;
+  container-type: inline-size;
+  transform-origin: 50% 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  perspective: 950px;
+}
+.line-print[aria-current] {
+  cursor: zoom-in;
+}
+.line-print > * {
+  pointer-events: none;
+}
+.is-dragging,
+.is-dragging .line-print {
+  cursor: grabbing;
+}
+.line-paper {
+  display: block;
+  position: relative;
+  background: linear-gradient(145deg, #fffef7 0%, #fff 45%, #fffdf3 94%, #f2efdf);
+  box-shadow:
+    0 1px 1px #6f624540,
+    0 0.6cqw 1.7cqw #2d4d601f,
+    2cqw 4cqw 8cqw #2f65912b;
+  padding: 3.9cqw 3.9cqw 0;
+  margin-top: -1cqw;
+  border-radius: 1px 1px 4px 1px;
+  transform-origin: 50% 0;
+  animation: paper-breeze var(--time) var(--wait) infinite alternate ease-in-out;
+  transition: rotate 0.46s;
+  rotate: var(--pendulum);
+}
+.line-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    #fff6 0%,
+    #fff1 12%,
+    transparent 38%,
+    #45170006 69%,
+    #fff1 93%,
+    #fff3 99%
+  );
+  border-radius: inherit;
+}
+@keyframes paper-breeze {
+  0% {
+    transform: rotateZ(-1.9deg) rotateX(6deg) rotateY(1deg);
+  }
+  35% {
+    transform: rotateZ(-0.9deg) rotateX(3deg);
+  }
+  60% {
+    transform: rotateZ(0.3deg) rotateX(1deg) rotateY(-1deg);
+  }
+  84% {
+    transform: rotateZ(2deg) rotateX(5deg) rotateY(0deg);
+  }
+  100% {
+    transform: rotateZ(1.3deg) rotateX(2deg);
+  }
+}
+.peg {
+  position: absolute;
+  left: 50%;
+  top: -2.9cqw;
+  translate: -50% -50%;
+  rotate: var(--peg-turn);
+  width: clamp(8px, 3.6cqw, 23px);
+  height: clamp(26px, 13.7cqw, 86px);
+  border-radius: 1px;
+  box-shadow:
+    -2px 1px #a47845,
+    1px 1px #fff1c6,
+    3px 3px 5px #311b0547;
+  background: linear-gradient(91deg, #deb17a 1%, #ebc497 6%, #e7b883 37%, #f1cc9a 78%, #ecc599 95%);
+}
+.peg::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: repeating-linear-gradient(87deg, transparent 0 2px, #813e111c 3px, #fff2 4px);
+}
+.peg i {
+  position: absolute;
+  top: 39%;
+  left: -12%;
+  height: 9%;
+  width: 111%;
+  border-radius: 15%;
+  background: linear-gradient(#675343, #f9f3e7 23%, #807663 52%, #eee6ce 66%, #574534);
+  box-shadow: 0 1px 1px #6d3b1ba3;
+}
+.line-image {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio);
+  background: #ece9df;
+  overflow: hidden;
+}
+.line-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.line-image svg {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  color: white;
+  filter: drop-shadow(1px 1px 4px #1116);
+  width: 22px;
+  opacity: 0;
+  transition: opacity 0.32s;
+}
+.line-print:is(:hover, :focus-visible) .line-image svg {
+  opacity: 1;
+}
+.line-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  height: 15cqw;
+  color: #45443c;
+  font: 400 clamp(10px, 4.5cqw, 30px)/1.45 var(--serif);
+  letter-spacing: 0.09em;
+}
+.line-legend span,
+.line-legend small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.line-legend small {
+  opacity: 0.8;
+  max-width: 32%;
+  flex: none;
+  font-size: 0.8em;
+}
+.gust-lines {
+  position: absolute;
+  top: 48%;
+  width: 76%;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 115;
+}
+.fair-controls {
+  padding: 1vh var(--edge) max(5.2svh, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  position: relative;
+  z-index: 115;
+}
+.sun-date,
+.send-wind {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  justify-self: start;
+  min-height: 44px;
+  gap: 0.72em;
+}
+.sun-date time {
+  font: 500 clamp(17px, 1.32vw, 26px)/1.3 var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.075em;
+}
+.sun-date svg:first-child {
+  width: 1.2em;
+  stroke-width: 1.5;
+}
+.sun-date select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+.sun-date:has(:focus-visible) {
+  outline: 2px solid;
+  outline-offset: 3px;
+}
+.send-wind {
+  justify-self: end;
+  font: 400 16px var(--serif);
+  letter-spacing: 0.1em;
+}
+.send-wind svg {
+  transition: translate 0.35s;
+}
+.send-wind:hover svg {
+  translate: 5px 0;
+}
+@media (max-width: 690px) and (orientation: portrait) {
+  .fair-controls {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 0 max(3svh, env(safe-area-inset-bottom));
+    row-gap: 3.5svh;
+  }
+  .fair-controls .frame-steps {
+    grid-column: span 2;
+    grid-row: 1;
+  }
+  .fair-controls .frame-steps input {
+    width: 28vw;
+  }
+  .send-wind {
+    font-size: 14px;
+  }
+  .sun-date {
+    gap: 6px;
+  }
+  .sun-date time {
+    font-size: 16px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .fair-controls {
+    padding-block: 0 max(2px, env(safe-area-inset-bottom));
+    padding-inline: max(3vw, env(safe-area-inset-left)) max(3vw, env(safe-area-inset-right));
+  }
+  .send-wind {
+    font-size: 14px;
+  }
+  .sun-date {
+    gap: 4px;
+  }
+  .sun-date time {
+    font-size: 14px;
+  }
+}
+@media (max-width: 630px) and (orientation: landscape) {
+  .fair-controls {
+    padding-inline: 2.5vw;
+  }
+  .sun-date svg:first-child,
+  .send-wind svg {
+    display: none;
+  }
+  .fair-controls .frame-steps input {
+    width: 11vw;
+  }
+}

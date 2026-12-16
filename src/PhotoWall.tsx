@@ -72,7 +72,7 @@ function frame(value: number, count: number, span: number) {
   return clamp(value - span / 2, Math.min(0, value - 0.56), Math.max(count - span, value + 0.56 - span))
 }
 function remember({ x, y, zoom, target }: View) {
-  if (location.hash === '#/kids' && !history.state?.light)
+  if (location.hash === '#/kids/wall' && !history.state?.light)
     history.replaceState(
       {
         ...history.state,

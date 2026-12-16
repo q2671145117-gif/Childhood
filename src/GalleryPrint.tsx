@@ -1,4 +1,5 @@
 import { memo, useState } from 'react'
+import './galleryPrint.css'
 import type { Photo } from './types'
 
 // Cross-fade two small, blurred prints. Retain only the last fully developed

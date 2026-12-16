@@ -1,0 +1,81 @@
+.scene-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.1vw, 48px);
+  --trace: #d6912d;
+}
+.scene-links a {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 44px;
+  gap: 0.53em;
+  font: 400 clamp(14px, 1vw, 20px)/1.4 var(--ui);
+  letter-spacing: 0.11em;
+  color: inherit;
+  opacity: 0.72;
+  transition: opacity 0.32s;
+}
+.scene-links a:hover,
+.scene-links a:focus-visible,
+.scene-links a[aria-current] {
+  opacity: 1;
+}
+.scene-links a > svg:first-child {
+  width: 1.25em;
+  height: 1.25em;
+  transition:
+    rotate 0.4s,
+    translate 0.4s;
+}
+.scene-links a:hover > svg:first-child {
+  translate: 0 -2px;
+  rotate: -8deg;
+}
+.scene-links a .scene-trace {
+  position: absolute;
+  inset: auto 0 3px;
+  width: 100%;
+  height: 5px;
+  stroke-width: 1.4px;
+  stroke: var(--trace);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  pointer-events: none;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.21, 0.65, 0.32, 1);
+}
+.scene-links a[aria-current] .scene-trace {
+  animation: scene-underline 0.8s 0.08s both;
+  stroke-dashoffset: 0;
+}
+@keyframes scene-underline {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 1020px) {
+  .scene-links {
+    gap: 14px;
+  }
+  .scene-links a {
+    font-size: 14px;
+    letter-spacing: 0.06em;
+  }
+}
+@media (max-width: 700px) {
+  .scene-links {
+    gap: clamp(8px, 3vw, 16px);
+  }
+  .scene-links a {
+    min-width: 36px;
+    font-size: 13px;
+  }
+  .scene-links a > svg:first-child {
+    display: none;
+  }
+}

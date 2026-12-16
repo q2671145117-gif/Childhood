@@ -1,5 +1,6 @@
 :root {
   --paper: #faf9f5;
+  --ui: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --ink: #292e27;
   --serif: 'Noto Serif CJK SC', 'Songti SC', SimSun, serif;
   --hand: 'Caveat Variable', cursive;

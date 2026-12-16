@@ -9,6 +9,7 @@ import { useLibrary, refreshPublic } from './store'
 import { Home, Future } from './Home'
 import type { GalleryProps, Photo } from './types'
 import { canPrefetch } from './network'
+import { Presentation, type Present } from './scene'
 
 const gallery = () => import('./Gallery')
 const books = () => import('./Archive')
@@ -185,7 +186,12 @@ const Exhibition = memo(function Exhibition({
   const [, page = '', selection] = path.split('/')
   const props = { photos, open, selection: decode(selection) }
   return page === 'teacher' || page === 'kids' ? (
-    <Gallery photos={photos.filter((p) => p.category === page)} open={open} kids={page === 'kids'} />
+    <Gallery
+      photos={photos.filter((p) => p.category === page)}
+      open={open}
+      kids={page === 'kids'}
+      selection={props.selection}
+    />
   ) : page === 'dates' ? (
     <Archive {...props} />
   ) : page === 'growth' ? (
@@ -202,6 +208,11 @@ function App() {
   const { photos, settings, ready, cloud, warning } = library
   const [path, setPath] = useState(href)
   const [, page = ''] = path.split('/')
+  const present = useCallback<Present>((next, state, push) => {
+    if (push) history.pushState(state, '', next)
+    else history.replaceState({ ...history.state, ...state, y: 0 }, '', next)
+    setPath(next)
+  }, [])
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
   const show = useCallback((list: Photo[], index: number) => {
@@ -274,11 +285,13 @@ function App() {
             </div>
           }
         >
-          <Exhibition path={path} library={library} open={show} />
+          <Presentation.Provider value={present}>
+            <Exhibition path={path} library={library} open={show} />
+          </Presentation.Provider>
           <RoutePosition path={path} page={page} />
         </Suspense>
       </main>
-      {!['teacher', 'kids'].includes(page) && (
+      {!['teacher', 'kids'].includes(page) && path !== '#/dates' && (
         <footer>
           <a href="#/">Childhood in Light</a>
           <small>
