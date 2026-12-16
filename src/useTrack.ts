@@ -85,6 +85,17 @@ export function useTrack({
   useLayoutEffect(() => {
     latest.current = { jump, step }
   })
+  // A public update may remove frames in the middle of a drag. The next
+  // position must be a whole valid frame, even if the old animation stopped.
+  useLayoutEffect(() => {
+    cancelAnimationFrame(animation.current)
+    hand.current = null
+    setDragging(false)
+    const next = count ? (loop ? mod(initial, count) : fit(initial)) : 0
+    slide.current = next
+    setTarget(next)
+    paint(next)
+  }, [count])
   // Date selectors can contain hundreds of choices. A stable command lets
   // them stay completely still while the continuous position is changing.
   const go = useCallback((n: number, auto = false) => latest.current.jump(n, auto), [])
@@ -98,6 +109,12 @@ export function useTrack({
         e.ctrlKey ||
         interrupted() ||
         (e.target instanceof Element && e.target.closest('input,select,textarea,[contenteditable=true]'))
+      )
+        return
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('.hand-note') &&
+        !['ArrowRight', 'ArrowLeft'].includes(e.key)
       )
         return
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
@@ -124,12 +141,14 @@ export function useTrack({
     if (e.pointerId !== hand.current?.id) return
     hand.current = null
     setDragging(false)
-    jump(slide.current, true)
+    if (interrupted()) paint(slide.current)
+    else jump(slide.current, true)
   }
   const gestures = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      if (!e.isPrimary || e.button !== 0 || !count) return
+      if (!e.isPrimary || e.button !== 0 || !count || interrupted()) return
       moved.current = false
+      if (e.pointerType === 'mouse' && (e.target as HTMLElement).closest('.hand-note')) return
       hand.current = {
         x: e.clientX,
         y: e.clientY,

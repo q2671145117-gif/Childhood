@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Maximize, Pause, Play, RotateCcw, X } from 'luci
 import type { GalleryProps, Person, Photo } from './types'
 import './growth.css'
 
-type Page = { date: string } & ({ photo: Photo; index: number } | { text: string; heading?: string })
+export type Page = { date: string } & ({ photo: Photo; index: number } | { text: string; heading?: string })
 type Props = GalleryProps & Pick<Person, 'name' | 'wish' | 'letter'> & { pages: Page[] }
 
 export function Sprout() {

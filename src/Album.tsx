@@ -1,0 +1,357 @@
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowUpRight, ChevronDown, RotateCcw, Scan } from 'lucide-react'
+import { GalleryPrint } from './GalleryPrint'
+import { canPrefetch } from './network'
+import { FrameSteps, ordinal } from './ExhibitTools'
+import { BranchShade } from './BranchShade'
+import { Herbarium } from './Herbarium'
+import { Sprout, type Page } from './GrowthReel'
+import { Postmark } from './Postmark'
+import { pageAt, paperBend, spreadAt } from './binding'
+import { formatted } from './days'
+import { sceneStyle } from './scene'
+import { useTrack, clamp } from './useTrack'
+import type { GalleryProps } from './types'
+import './album.css'
+
+export type AlbumProps = GalleryProps & {
+  name: string
+  pages: Page[]
+  shared: boolean
+  back: ReactNode
+  years: string[]
+  year: string
+  select: (year: string) => void
+  modes: ReactNode
+  projector: ReactNode
+}
+
+type Leaves = {
+  pages: Page[]
+  name: string
+  summary: string
+  inspect: (index: number) => void
+  restart: () => void
+}
+const Leaf = memo(function Leaf({
+  entry,
+  n,
+  album,
+  left,
+  copy = false,
+}: {
+  entry?: Page
+  n: number
+  album: Leaves
+  left: boolean
+  copy?: boolean
+}) {
+  const photo = entry && 'photo' in entry ? entry.photo : undefined
+  const named = photo?.title && !/^\d{4}-\d{2}-\d{2}(?:\s*[·•]\s*\d+)?$/.test(photo.title)
+  return (
+    <div className={'leaf ' + (left ? 'verso' : 'recto')}>
+      {n < 0 ? (
+        <div className="bookplate">
+          <div className="pressed">
+            <Herbarium />
+            <i />
+          </div>
+          <h2>{album.name}</h2>
+          <p>{album.summary}</p>
+        </div>
+      ) : !entry ? (
+        <div className="book-end">
+          <Postmark />
+          <a href="#/future">
+            写给未来 <ArrowUpRight strokeWidth={1.2} />
+          </a>
+          <button onClick={album.restart}>
+            <RotateCcw size={15} strokeWidth={1.35} />
+            从头翻阅
+          </button>
+        </div>
+      ) : 'photo' in entry ? (
+        <div className="scrap">
+          <div className="mounted">
+            <button
+              className="keepsake"
+              aria-label={'查看原幅 ' + entry.photo.title}
+              onClick={() => album.inspect(entry.index)}
+              style={sceneStyle({ '--ratio': entry.photo.width / entry.photo.height })}
+            >
+              {copy ? (
+                <img src={entry.photo.thumb} alt="" draggable={false} />
+              ) : (
+                <GalleryPrint photo={entry.photo} sharp sizes="(orientation:portrait) 82vw, 41vw" />
+              )}
+              <i />
+              <i />
+              <i />
+              <i />
+              <Scan size={21} strokeWidth={1.2} />
+            </button>
+          </div>
+          <div className="keepsake-caption">
+            <a href={'#/dates/' + entry.date}>
+              <time dateTime={entry.date}>{formatted(entry.date)}</time>
+              <ArrowUpRight size={14} strokeWidth={1.35} />
+            </a>
+            {named && <h2>{entry.photo.title}</h2>}
+            {entry.photo.caption && <p>{entry.photo.caption}</p>}
+          </div>
+        </div>
+      ) : (
+        <div className="hand-note" tabIndex={copy ? -1 : 0}>
+          {entry.date && <time dateTime={entry.date}>{formatted(entry.date)}</time>}
+          {entry.heading && <h2>{entry.heading}</h2>}
+          <p>{entry.text}</p>
+        </div>
+      )}
+      {entry && <small className="folio-number">{ordinal(n + 1)}</small>}
+    </div>
+  )
+})
+
+function TurningLeaf({
+  progress,
+  front,
+  back,
+  width,
+  album,
+  double,
+}: {
+  progress: number
+  front: number
+  back: number
+  width: number
+  album: Leaves
+  double: boolean
+}) {
+  return (
+    <div className="page-turn" aria-hidden inert>
+      {paperBend(width, progress).map(({ x, z, angle, offset, width: segment, shade, reverse }, i) => {
+        if (reverse && !double) return null
+        const n = reverse ? back : front
+        return (
+          <div
+            className="bend"
+            key={i}
+            style={{
+              width: segment + 0.9,
+              transform: 'translate3d(' + x + 'px,0,' + z + 'px) rotateY(' + -angle + 'rad)',
+              ...sceneStyle({ '--shade': shade }),
+            }}
+          >
+            <div
+              className="bend-texture"
+              style={{ width, left: -offset, transform: reverse ? 'scaleX(-1)' : '' }}
+            >
+              <Leaf album={album} n={n} entry={album.pages[n]} left={reverse} copy />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Spread({
+  album,
+  width,
+  height,
+  double,
+}: {
+  album: Leaves
+  width: number
+  height: number
+  double: boolean
+}) {
+  const size = album.pages.length
+  const count = spreadAt(size - 1, double) + 1
+  const paper = double ? width * 0.5 : width
+  const start = clamp(history.state?.bookPosition || 0, 0, size - 1)
+  const { position, step, jump, index, gestures, dragging } = useTrack({
+    count,
+    initial: spreadAt(start, double),
+    duration: 950,
+    distance: () => paper * 0.77,
+    loop: false,
+    wheel: false,
+    remember: (i) => history.replaceState({ ...history.state, bookPosition: pageAt(i, double) }, ''),
+  })
+  const lower = clamp(Math.floor(position), 0, count - 1)
+  const upper = clamp(Math.ceil(position), 0, count - 1)
+  const left = lower * 2 - 1
+  const right = double ? upper * 2 : upper
+  const from = double ? lower * 2 : lower
+  const turned = upper !== lower
+  const fraction = position - lower
+  const lift = Math.sin(fraction * Math.PI)
+  const folio = useMemo(() => ({ ...album, restart: () => jump(0) }), [album, jump])
+  const first = pageAt(index, double)
+  // A moving page uses only a contact print. Hold the neighbouring thumbs
+  // in the cache so the backs of the leaves will not turn blank on a slow turn.
+  useEffect(() => {
+    if (!canPrefetch()) return
+    const timer = window.setTimeout(() => {
+      for (const i of [first - 1, double ? index * 2 + 1 : index + 1]) {
+        const page = album.pages[i]
+        if (page && 'photo' in page) {
+          const thumb = new Image()
+          thumb.fetchPriority = 'low'
+          thumb.src = page.photo.thumb
+        }
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [index, first, double, album.pages])
+  if (!size) return null
+  return (
+    <>
+      <div className={'album-holder' + (double ? ' open-pair' : ' one-page')}>
+        <div
+          className={'binding' + (dragging ? ' leafing' : '')}
+          role="region"
+          aria-label="相册，可左右翻页"
+          style={{
+            width,
+            height,
+            ...sceneStyle({
+              '--leaf-width': paper + 'px',
+              '--cover-gap': Math.min(height * 0.02, 13) + 'px',
+            }),
+          }}
+          {...gestures}
+        >
+          <div className="book-cloth">
+            <i />
+          </div>
+          {!double && (
+            <div className="book-sprig" aria-hidden>
+              <Herbarium />
+            </div>
+          )}
+          <div className="page-block" />
+          <div className="sheets">
+            {double && (
+              <div className="flat-leaf odd" key={'left-' + left}>
+                <Leaf entry={album.pages[left]} n={left} album={folio} left />
+              </div>
+            )}
+            <div className="flat-leaf even" key={'right-' + right}>
+              <Leaf entry={album.pages[right]} n={right} album={folio} left={false} />
+            </div>
+            {turned && (
+              <>
+                <i
+                  className="fold-shadow"
+                  style={{
+                    opacity: lift * 0.51,
+                    transform:
+                      'translateX(' +
+                      (double ? 100 * (1 - fraction) : 0) +
+                      '%) scaleX(' +
+                      (1 - lift * 0.45) +
+                      ')',
+                  }}
+                />
+                <TurningLeaf
+                  progress={double ? fraction : 0.65 * fraction}
+                  front={from}
+                  back={right - 1}
+                  width={paper}
+                  album={folio}
+                  double={double}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="book-controls">
+        {double && <span className="book-colophon">Childhood in Light</span>}
+        {count > 1 ? (
+          <FrameSteps step={step} jump={jump} count={count} index={index} loop={false} unit="" noun="页" />
+        ) : (
+          <span className="last-page">{album.summary}</span>
+        )}
+        {double && (
+          <span className="book-date" aria-live="polite">
+            {album.pages[first]?.date ? formatted(album.pages[first].date) : '寄语'}
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
+
+export default function Album({
+  name,
+  pages,
+  photos,
+  open,
+  shared,
+  back,
+  years,
+  year,
+  select,
+  modes,
+  projector,
+}: AlbumProps) {
+  const desk = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0, double: false })
+  useLayoutEffect(() => {
+    const el = desk.current!
+    function measure() {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      const double = w / h > 1.14 && w >= 455
+      const ratio = double ? 1.77 : 0.779
+      const height = Math.min(w / ratio, h)
+      setSize({ height, width: height * ratio, double })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    measure()
+    return () => observer.disconnect()
+  }, [])
+  const summary = shared ? '选自时光相册　·　' + photos.length + ' 个拍摄日' : pages.length + ' 页'
+  const album = { pages, name, summary, inspect: (index: number) => open(photos, index), restart: () => {} }
+  return (
+    <section className="album-room">
+      <div className="album-table" aria-hidden>
+        <BranchShade />
+        <div className="album-pencil" />
+      </div>
+      <div className="album-head">
+        <div className="book-back">
+          {back}
+          <h1>{shared ? '成长小册' : name}</h1>
+          {shared && <Sprout />}
+        </div>
+        {years.length > 1 && (
+          <label className="book-year">
+            {year ? year + ' 年' : '全部年份'} <ChevronDown size={16} strokeWidth={1.3} />
+            <select aria-label="成长年份" value={year} onChange={(e) => select(e.target.value)}>
+              <option value="">全部年份</option>
+              {years.map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {modes}
+        {projector}
+      </div>
+      {!size.double && shared && (
+        <div className="mini-colophon">
+          <span>{name}</span>
+          {summary}
+        </div>
+      )}
+      <div className="book-workspace" ref={desk}>
+        {size.width > 0 && <Spread key={name + year + size.double} album={album} {...size} />}
+      </div>
+    </section>
+  )
+}

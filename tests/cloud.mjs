@@ -96,6 +96,8 @@ async function run() {
   let n = 0
   const visit = (route) => visitor.goto(app + '/?visit=' + ++n + '#/' + route)
   await visit('growth/kid-a')
+  await visitor.locator('.binding').waitFor()
+  await visitor.locator('.scene-links').getByText('长卷').click()
   const book = visitor.locator('.ar-pages')
   for (const label of [teacher.title, child.title, '测试日记'])
     await book.getByText(label, { exact: true }).waitFor()

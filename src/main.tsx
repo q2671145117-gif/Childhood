@@ -183,7 +183,7 @@ const Exhibition = memo(function Exhibition({
   open: GalleryProps['open']
 }) {
   const { photos, settings, people } = library
-  const [, page = '', selection] = path.split('/')
+  const [, page = '', selection, reading] = path.split('/')
   const props = { photos, open, selection: decode(selection) }
   return page === 'teacher' || page === 'kids' ? (
     <Gallery
@@ -195,7 +195,7 @@ const Exhibition = memo(function Exhibition({
   ) : page === 'dates' ? (
     <Archive {...props} />
   ) : page === 'growth' ? (
-    <Growth {...props} people={people} />
+    <Growth {...props} people={people} reading={reading} />
   ) : page === 'future' ? (
     <Future letter={settings.letter} photos={photos} />
   ) : (

@@ -1,6 +1,8 @@
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  BookOpen,
+  ScrollText,
   ArrowRight,
   CalendarDays,
   ChevronDown,
@@ -14,13 +16,14 @@ import { growthBooks, type BookGroup } from './cloud/catalog'
 import './archive.css'
 import Orbit from './Orbit'
 import Annual from './Annual'
-import { Presentation } from './scene'
+import { sceneStyle, Presentation, Scenes } from './scene'
+import Album from './Album'
 import { TimeHead } from './TimeHead'
 import { weekdays, dayLabel, dateCover, formatted, monthText } from './days'
 import { GrowthReel, Sprout } from './GrowthReel'
 
 type Props = GalleryProps & { selection: string }
-type View = { filter: string; limit: number; expanded?: boolean }
+type View = { filter: string; limit: number; start?: number; expanded?: boolean }
 const childRoute = (id: string) => '#/growth/' + encodeURIComponent(id)
 // Bundled images are already web-sized. Uploaded originals may be several megabytes.
 function preview(photo: Photo, sizes: string) {
@@ -55,7 +58,8 @@ function useView(size: number) {
   }
   return {
     ...view,
-    select: (filter: string) => update({ ...view, filter, limit: size }),
+    select: (filter: string) => update({ ...view, filter, start: 0, limit: size }),
+    earlier: () => update({ ...view, start: Math.max(0, (view.start || 0) - size) }),
     toggle: () => update({ ...view, expanded: !view.expanded }),
     more: () => update({ ...view, limit: view.limit + size }),
   }
@@ -81,21 +85,26 @@ function More({ load }: { load: () => void }) {
   )
 }
 
-function Back({ isDate = false }: { isDate?: boolean }) {
+function Back({ isDate = false, compact = false }: { isDate?: boolean; compact?: boolean }) {
   const origin = isDate && history.state?.dateParent
   const back = ['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)
   return (
     <a
       className="ar-back"
+      aria-label={isDate ? '回到时光相册' : '回到成长小册'}
       href={back ? origin : isDate ? '#/dates' : '#/growth'}
       onClick={(e) => {
-        if (back && !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey) {
+        if (e.button || e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
+        if (!isDate && history.state?.bookShelf) {
+          e.preventDefault()
+          history.back()
+        } else if (back) {
           e.preventDefault()
           history.go(-history.state.dateDepth)
         }
       }}
     >
-      <ArrowLeft size={17} /> {isDate ? '时光相册' : '成长小册'}
+      <ArrowLeft size={compact ? 23 : 17} /> {!compact && (isDate ? '时光相册' : '成长小册')}
     </a>
   )
 }
@@ -540,12 +549,13 @@ export function Archive({ photos, open, selection }: Props) {
   )
 }
 
-function summary(person: Person, photos: Photo[]) {
+type JournalInfo = Pick<Person, 'name' | 'wish' | 'letter' | 'entries'>
+function summary(person: JournalInfo, photos: Photo[]) {
   if (photos.length) return photos.length + ' 张照片'
   return person.entries?.length ? person.entries.length + ' 则手记' : '成长寄语'
 }
 
-function bookYears(person: Person, photos: Photo[]) {
+function bookYears(person: JournalInfo, photos: Photo[]) {
   return [...new Set([...photos, ...(person.entries ?? [])].map((p) => p.date.slice(0, 4)))].sort()
 }
 
@@ -582,12 +592,21 @@ function Book({ person, photos }: BookGroup) {
 }
 
 function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
+  const present = useContext(Presentation)
   const { limit, more, filter, select } = useView(24)
   const books = [...groups.values()].filter(({ person }) =>
     person.name.toLowerCase().includes(filter.trim().toLowerCase()),
   )
   return (
-    <section className="ar ar-shelf">
+    <section
+      className="ar ar-shelf"
+      onClick={(e) => {
+        const link = (e.target as HTMLElement).closest('a[href^="#/growth/"]') as HTMLAnchorElement | null
+        if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        present(link.hash, { bookShelf: true }, true)
+      }}
+    >
       <div className="ar-bar">
         <div>
           <p className="ar-kicker">Growing up</p>
@@ -596,16 +615,22 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
             <Sprout />
           </h1>
         </div>
-        <label className="ar-search">
-          <Search size={18} />
-          <input
-            aria-label="查找小朋友"
-            placeholder="查找小朋友"
-            type="search"
-            value={filter}
-            onChange={(e) => select(e.target.value)}
-          />
-        </label>
+        <div className="shelf-index">
+          <a href="#/growth/all/album">
+            <BookOpen size={18} strokeWidth={1.36} />
+            时光合辑
+          </a>
+          <label className="ar-search">
+            <Search size={18} />
+            <input
+              aria-label="查找小朋友"
+              placeholder="查找小朋友"
+              type="search"
+              value={filter}
+              onChange={(e) => select(e.target.value)}
+            />
+          </label>
+        </div>
       </div>
       <div className="ar-books">
         {books.slice(0, limit).map((book) => (
@@ -618,8 +643,36 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
   )
 }
 
-function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
-  const { filter, select, limit, more } = useView(16)
+function Journal({
+  photos,
+  open,
+  person,
+  base,
+  shared = false,
+  shelf = true,
+  roll,
+}: GalleryProps & {
+  person: JournalInfo
+  base: string
+  shared?: boolean
+  shelf?: boolean
+  roll: boolean
+}) {
+  const { filter, select, limit, more, start = 0, earlier } = useView(16)
+  const pagesRef = useRef<HTMLDivElement>(null)
+  // Enter a long roll at the same leaf without mounting every preceding photo.
+  // Normal history restoration owns Back, reloading and closing the viewer.
+  useLayoutEffect(() => {
+    const anchor = history.state?.rollAnchor
+    if (!roll || !anchor) return
+    const id = requestAnimationFrame(() => {
+      const el = pagesRef.current?.querySelector<HTMLElement>('[data-leaf="' + anchor + '"]')
+      if (!el) return
+      el.scrollIntoView({ block: 'start', behavior: 'instant' })
+      history.replaceState({ ...history.state, rollAnchor: undefined }, '')
+    })
+    return () => cancelAnimationFrame(id)
+  }, [roll])
   const notes = person.entries ?? []
   const years = bookYears(person, photos)
   const active = years.includes(filter) ? filter : ''
@@ -629,56 +682,127 @@ function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
     ...moments.map((photo, index) => ({ date: photo.date, photo, index })),
     ...notes.filter((n) => n.date.startsWith(active)).map((note, index) => ({ ...note, index })),
   ].sort((a, b) => a.date.localeCompare(b.date))
+  const photoRoll = shared ? '#/growth/all/diary' : base + '/journal'
+  const finalPage = !active && (person.letter || person.wish)
+  const all = finalPage ? [...pages, { date: '', heading: person.wish, text: person.letter || '' }] : pages
+  function setYear(value: string) {
+    history.replaceState({ ...history.state, bookPosition: 0 }, '')
+    select(value)
+    window.scrollTo(0, 0)
+  }
+  const modes = (
+    <Scenes
+      choices={[
+        { path: base, icon: BookOpen, label: '翻阅' },
+        { path: photoRoll, icon: ScrollText, label: '长卷' },
+      ]}
+      active={roll ? photoRoll : base}
+      label="小册浏览方式"
+      state={(hash) => {
+        let page = history.state?.bookPosition ?? 0
+        if (roll && pagesRef.current) {
+          const middle = innerHeight * 0.5
+          let near = Infinity
+          for (const leaf of pagesRef.current.querySelectorAll<HTMLElement>('[data-leaf]')) {
+            const { top, bottom } = leaf.getBoundingClientRect()
+            // Retain the current leaf at the very end of a short roll,
+            // where the last print cannot scroll as high as the centre.
+            if (
+              Number(leaf.dataset.leaf) === history.state?.bookPosition &&
+              top <= innerHeight * 0.63 &&
+              bottom >= innerHeight * 0.37
+            ) {
+              page = Number(leaf.dataset.leaf)
+              break
+            }
+            const gap = Math.max(0, top - middle, middle - bottom)
+            if (gap < near) {
+              near = gap
+              page = Number(leaf.dataset.leaf)
+            }
+          }
+        }
+        const first = page > 24 ? page - 6 : 0
+        return {
+          bookPosition: page,
+          rollAnchor: roll ? 0 : page,
+          archiveView: { hash, filter: active, start: first, limit: Math.max(16, page + 12) },
+        }
+      }}
+    />
+  )
+  const projector = (
+    <GrowthReel
+      key={active}
+      name={person.name}
+      pages={pages}
+      photos={moments}
+      open={open}
+      wish={!active ? person.wish : undefined}
+      letter={!active ? person.letter : undefined}
+    />
+  )
+  if (!roll && all.length)
+    return (
+      <Album
+        name={person.name}
+        pages={all}
+        shared={shared}
+        back={shelf && <Back compact />}
+        years={years}
+        year={active}
+        select={setYear}
+        modes={modes}
+        projector={projector}
+        photos={moments}
+        open={open}
+      />
+    )
   return (
     <section className="ar ar-journal">
       <div className="ar-split">
         <aside className="ar-side">
-          <Back />
+          {shelf && <Back />}
           <div className="ar-journal-heading">
             <div>
               <h1>{person.name}</h1>
-              <p className="ar-total">{summary(person, photos)}</p>
+              <p className="ar-total">{shared ? photos.length + ' 个拍摄日' : summary(person, photos)}</p>
             </div>
-            <GrowthReel
-              key={active}
-              name={person.name}
-              pages={pages}
-              photos={moments}
-              open={open}
-              wish={!active ? person.wish : undefined}
-              letter={!active ? person.letter : undefined}
-            />
+            {projector}
           </div>
+          {modes}
           {years.length > 1 && (
             <div className="ar-chapters" aria-label="成长年份">
               {['', ...years].map((year) => (
-                <button
-                  key={year}
-                  aria-pressed={active === year}
-                  onClick={() => {
-                    select(year)
-                    window.scrollTo(0, 0)
-                  }}
-                >
+                <button key={year} aria-pressed={active === year} onClick={() => setYear(year)}>
                   {year || '全部'}
                 </button>
               ))}
             </div>
           )}
         </aside>
-        <div className="ar-pages" key={active}>
-          {pages.slice(0, limit).map((page) => {
+        <div className="ar-pages" ref={pagesRef} key={active}>
+          {start > 0 && (
+            <button className="ar-more" onClick={earlier}>
+              更早的记录
+            </button>
+          )}
+          {pages.slice(start, limit).map((page, i) => {
             if ('text' in page)
               return (
-                <article key={'note-' + page.index}>
+                <article data-leaf={i + start} key={'note-' + page.index}>
                   <time dateTime={page.date}>{formatted(page.date)}</time>
                   <p>{page.text}</p>
                 </article>
               )
             const p = page.photo
             return (
-              <article key={'photo-' + p.id}>
-                <button onClick={() => open(moments, page.index)} aria-label={'查看原幅，' + p.title}>
+              <article data-leaf={i + start} key={'photo-' + p.id}>
+                <button
+                  style={sceneStyle({ '--page-aspect': p.width / p.height })}
+                  onClick={() => open(moments, page.index)}
+                  aria-label={'查看原幅，' + p.title}
+                >
                   <img
                     loading="lazy"
                     {...preview(p, '(max-width: 740px) 88vw, 56vw')}
@@ -698,7 +822,7 @@ function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
           ) : (
             !active &&
             (person.wish || person.letter) && (
-              <article>
+              <article data-leaf={pages.length}>
                 {person.wish && <h2>{person.wish}</h2>}
                 {person.letter && <p>{person.letter}</p>}
               </article>
@@ -710,60 +834,46 @@ function Journal({ photos, open, person }: GalleryProps & { person: Person }) {
   )
 }
 
-// A public album is not evidence of anyone's identity. Until a personal
-// book is published, offer a clearly labelled projection of date covers.
-// Never guess a subject, create a profile or persist this selection.
-function SharedJournal({ photos, open }: GalleryProps) {
-  const days = groupByDay(photos.filter((p) => p.cloud && p.published && !p.deleted && !p.homeOnly))
+// The shared book has only one published cover per day. It does not create
+// an identity or imply that different photographs show the same subject.
+function SharedJournal({ photos, open, roll, shelf }: GalleryProps & { roll: boolean; shelf: boolean }) {
+  const days = groupByDay(photos.filter((p) => (!p.cloud || p.published) && !p.deleted && !p.homeOnly))
   const prints = Array.from(days.values(), dateCover).sort((a, b) => a.date.localeCompare(b.date))
   if (!prints.length) return <Empty />
-  const cover = prints[0]
   return (
-    <section className="ar ar-shelf ar-collection">
-      <div className="ar-collection-title">
-        <p className="ar-kicker">Growing up</p>
-        <h1>
-          成长小册
-          <Sprout />
-        </h1>
-      </div>
-      <div
-        className="ar-prints"
-        aria-hidden="true"
-        style={{ '--ratio': cover.width / cover.height } as CSSProperties}
-      >
-        {prints
-          .slice(0, 3)
-          .reverse()
-          .map((photo) => (
-            <img
-              key={photo.id}
-              alt=""
-              draggable={false}
-              {...(photo === cover
-                ? preview(photo, '(orientation: portrait) 76vw, 46vw')
-                : { src: photo.thumb })}
-            />
-          ))}
-      </div>
-      <div className="ar-collection-caption">
-        <h2>时光合辑</h2>
-        <p>选自时光相册　·　{prints.length} 个拍摄日</p>
-        <GrowthReel
-          name="时光合辑"
-          pages={prints.map((photo, index) => ({ date: photo.date, photo, index }))}
-          photos={prints}
-          open={open}
-        />
-      </div>
-    </section>
+    <Journal
+      person={{ name: '时光合辑' }}
+      base={shelf ? '#/growth/all/album' : '#/growth'}
+      shared
+      photos={prints}
+      open={open}
+      roll={roll}
+      shelf={shelf}
+    />
   )
 }
 
-export function Growth({ photos, open, selection, people }: Props & { people?: Person[] }) {
+export function Growth({
+  photos,
+  open,
+  selection,
+  people,
+  reading,
+}: Props & { people?: Person[]; reading?: string }) {
   const groups = useMemo(() => growthBooks(photos, people), [photos, people])
-  if (!selection)
-    return groups.size ? <Shelf groups={groups} /> : <SharedJournal photos={photos} open={open} />
+  if (!selection && groups.size) return <Shelf groups={groups} />
+  if (!selection || (selection === 'all' && ['album', 'diary'].includes(reading || '')))
+    return <SharedJournal photos={photos} open={open} shelf={!!groups.size} roll={reading === 'diary'} />
   const group = groups.get(selection)
-  return group ? <Journal key={selection} {...group} open={open} /> : <Empty detail />
+  return group ? (
+    <Journal
+      key={selection}
+      {...group}
+      base={childRoute(selection)}
+      open={open}
+      roll={reading === 'journal'}
+    />
+  ) : (
+    <Empty detail />
+  )
 }

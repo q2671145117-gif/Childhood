@@ -11,19 +11,23 @@ export function FrameSteps({
   step,
   jump,
   noun = '作品',
+  unit = '张',
+  loop = true,
 }: {
   count: number
   index: number
   step: (n: number) => void
   jump: (i: number) => void
   noun?: string
+  unit?: string
+  loop?: boolean
 }) {
   const [seek, setSeek] = useState<number | null>(null)
   const current = seek ?? index
   if (count < 2) return null
   return (
     <div className="frame-steps">
-      <button aria-label={'上一张' + noun} onClick={() => step(-1)}>
+      <button disabled={!loop && index === 0} aria-label={'上一' + unit + noun} onClick={() => step(-1)}>
         <ArrowLeft />
       </button>
       <div>
@@ -52,7 +56,11 @@ export function FrameSteps({
         />
         <span>{ordinal(count)}</span>
       </div>
-      <button aria-label={'下一张' + noun} onClick={() => step(1)}>
+      <button
+        disabled={!loop && index === count - 1}
+        aria-label={'下一' + unit + noun}
+        onClick={() => step(1)}
+      >
         <ArrowRight />
       </button>
     </div>

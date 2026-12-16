@@ -88,3 +88,7 @@
     width: 65px;
   }
 }
+.frame-steps button:disabled {
+  opacity: 0.32;
+  pointer-events: none;
+}

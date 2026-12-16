@@ -118,6 +118,20 @@ try {
     assert.equal(await page.locator('.date-stamp').count(), 30)
     await get('.annual-more').click()
     assert.equal(await page.locator('.date-stamp').count(), 60)
+    await goto('growth', '.binding')
+    assert.equal(await page.locator('.ar-book').count(), 0)
+    assert.equal(await get('.book-controls .frame-steps span').innerText(), width > 900 ? '237' : '472')
+    await page.keyboard.press('End')
+    assert.equal(await get('.flat-leaf .folio-number').innerText(), '472')
+    await get('.scene-links a[href="#/growth/all/diary"]').click()
+    await get('[data-leaf="471"]').waitFor()
+    assert((await page.locator('.ar-pages article').count()) <= 16)
+    await page.waitForFunction(
+      () => document.querySelector('[data-leaf="471"]').getBoundingClientRect().top < innerHeight * 0.69,
+    )
+    await get('.scene-links a[href="#/growth"]').click()
+    await get('.binding').waitFor()
+    assert.equal(await get('.flat-leaf .folio-number').innerText(), '472')
     await page.close()
     console.log('Large archive and virtual sheets passed at ' + width)
   }
@@ -131,6 +145,9 @@ try {
     assert.equal(await page.locator('.dial-print').count(), 1)
     await goto('dates/year', '.date-stamp')
     assert.equal(await page.locator('.date-stamp').count(), 1)
+    await goto('growth', '.binding')
+    assert.equal(await page.locator('.frame-steps').count(), 0)
+    assert.equal(await page.locator('.keepsake').count(), 1)
     await page.close()
     console.log('Single picture and single date passed')
   }
@@ -161,6 +178,20 @@ try {
     await swipe('.orbit')
     assert.equal(new URL(page.url()).hash, '#/dates')
     assert.notEqual(await get('.dial-jump select').inputValue(), before)
+    await goto('growth', '.binding')
+    await swipe('.binding')
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.frame-steps strong')?.innerText === '02' &&
+        !document.querySelector('.page-turn'),
+    )
+    assert.equal(await page.locator('dialog').count(), 0)
+    await page.setViewportSize({ width: 844, height: 390 })
+    await get('.open-pair .binding').waitFor()
+    assert.equal(await get('.odd .folio-number').innerText(), '02')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await get('.one-page .binding').waitFor()
+    assert.equal(await get('.even .folio-number').innerText(), '02')
     await touch.detach()
     await page.close()
     console.log('Touch drag and click separation passed')
