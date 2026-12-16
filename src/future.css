@@ -23,12 +23,17 @@
 }
 .mail-flight {
   width: var(--mail-width);
-  perspective: calc(3 * var(--mail-width));
   position: absolute;
   top: 53%;
   left: 32%;
-  translate: -50% -50%;
+  transform-origin: 0 0;
   transform: rotate(-6deg);
+}
+/* The timeline turns the outer pivot. Keep the centering on a separate
+   layer, even after production transform optimizations. */
+.mail-center {
+  translate: -50% -50%;
+  perspective: calc(3 * var(--mail-width));
   animation: carried-in 1.45s cubic-bezier(0.2, 0.64, 0.21, 1) backwards;
 }
 @keyframes carried-in {
@@ -486,7 +491,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .envelope .mail-hover,
-  .mail-flight {
+  .mail-center {
     animation: none;
   }
   .sealed .envelope:hover .mail-hover {

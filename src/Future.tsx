@@ -159,21 +159,23 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
       <div className="mail-shade" aria-hidden />
       <div className="mail-space">
         <div className="mail-flight">
-          <button
-            ref={post}
-            className="envelope"
-            onClick={open}
-            inert={phase !== 'sealed'}
-            aria-label="写给未来，轻触拆信"
-            aria-controls="future-letter"
-            aria-expanded={opened}
-            onPointerMove={tilt}
-            onPointerLeave={tilt}
-          >
-            <span className="mail-hover">
-              <Stationery stamp={stamp} />
-            </span>
-          </button>
+          <div className="mail-center">
+            <button
+              ref={post}
+              className="envelope"
+              onClick={open}
+              inert={phase !== 'sealed'}
+              aria-label="写给未来，轻触拆信"
+              aria-controls="future-letter"
+              aria-expanded={opened}
+              onPointerMove={tilt}
+              onPointerLeave={tilt}
+            >
+              <span className="mail-hover">
+                <Stationery stamp={stamp} />
+              </span>
+            </button>
+          </div>
         </div>
       </div>
       <div className="mail-reader">

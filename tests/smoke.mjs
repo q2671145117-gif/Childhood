@@ -566,6 +566,25 @@ try {
     await check('.pv')
     await button('关闭')
     await jump('future')
+    const centered = async () =>
+      page.waitForFunction(
+        () => {
+          const envelope = document.querySelector('.envelope')
+          if (!envelope) return false
+          const box = envelope.getBoundingClientRect()
+          const expectedX = innerWidth * (innerWidth / innerHeight < 0.94 ? 0.5 : 0.32)
+          return (
+            box.left > 0 &&
+            box.right < innerWidth &&
+            box.top > 0 &&
+            box.bottom < innerHeight &&
+            Math.abs(box.left + box.width / 2 - expectedX) < innerWidth * 0.04
+          )
+        },
+        null,
+        { timeout: 4000 },
+      )
+    await centered()
     if (mobile) {
       await page.setViewportSize({ width: 844, height: 390 })
       await click('.toggle')
@@ -573,6 +592,7 @@ try {
       assert(await get('.mobile-admin').evaluate(bottom), 'landscape menu fits above the fold')
       await page.keyboard.press('Escape')
       await check('.top:not(.expanded)')
+      await centered()
       assert(await get('.unseal').evaluate(bottom), 'landscape envelope can be opened without scrolling')
       await page.setViewportSize({ width, height: 844 })
     }
@@ -587,6 +607,7 @@ try {
     await page.emulateMedia({ media: 'screen' })
     await button('收起信纸')
     await check('.future.sealed')
+    await centered()
     await click('#root > footer a:last-child')
     await check('.admin')
     await button('批量上传')
