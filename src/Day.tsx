@@ -91,7 +91,7 @@ export default function Day({ photos, open, selection, dates }: Props) {
                 aria-pressed={id === active}
                 onClick={() => {
                   if (id === active) return
-                  history.replaceState({ ...history.state, dayCategory: id }, '')
+                  history.replaceState({ ...history.state, y: 0, dayCategory: id }, '')
                   choose(id)
                   window.scrollTo(0, 0)
                 }}
