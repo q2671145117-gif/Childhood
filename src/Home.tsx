@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Scan, MailOpen, ChevronDown } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Title } from './Marks'
@@ -487,55 +487,5 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       <PhotoRibbon photos={ribbon} open={open} />
       <HomeLinks showDates={!hasRibbon} />
     </div>
-  )
-}
-export function Future({ letter, photos }: { letter: string; photos: Photo[] }) {
-  const [reading, read] = useState(!!history.state?.reading)
-  const back = photos.find((p) => p.id === 'h5') || photos[0] || (cloud && seed.find((p) => p.id === 'h5'))
-  return (
-    <section className={'future ' + (reading ? 'reading' : '')}>
-      {back && (
-        <img
-          className="sunset"
-          alt=""
-          src={back.src}
-          srcSet={typeof back.metadata?.srcSet === 'string' ? back.metadata.srcSet : undefined}
-          sizes="100vw"
-        />
-      )}
-      <button
-        aria-expanded={reading}
-        className="envelope"
-        onClick={() => {
-          history.replaceState({ ...history.state, reading: !reading }, '')
-          read(!reading)
-        }}
-      >
-        <span className="flap" />
-        <span className="stamp">
-          <MailOpen strokeWidth={1.1} />
-        </span>
-        <span className="to">
-          写给未来<em>Dear future,</em>
-        </span>
-        <span className="unseal">
-          {reading ? '收起信纸' : '轻触拆信'} <ChevronDown size={15} />
-        </span>
-      </button>
-      {reading && (
-        <article className="letter">
-          {letter || '等待一封信。'}
-          <button
-            onClick={() => {
-              history.replaceState({ ...history.state, reading: false }, '')
-              read(false)
-              window.scrollTo(0, 0)
-            }}
-          >
-            收起信纸
-          </button>
-        </article>
-      )}
-    </section>
   )
 }

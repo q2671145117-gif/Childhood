@@ -6,12 +6,14 @@ import './style.css'
 import { Camera } from './Marks'
 import Sound from './Sound'
 import { useLibrary, refreshPublic } from './store'
-import { Home, Future } from './Home'
+import { Home } from './Home'
 import type { GalleryProps, Photo } from './types'
 import { canPrefetch } from './network'
 import { Presentation, type Present } from './scene'
 
 const gallery = () => import('./Gallery')
+const letters = () => import('./Future')
+const Future = lazy(letters)
 const books = () => import('./Archive')
 const Gallery = lazy(() => gallery().then(({ Gallery }) => ({ default: Gallery })))
 const Archive = lazy(() => books().then(({ Archive }) => ({ default: Archive })))
@@ -23,7 +25,13 @@ const Viewer = lazy(() => import('./Viewer'))
 function prepare(page: string, direct = false) {
   if (!direct && !canPrefetch()) return
   const load =
-    page === 'teacher' || page === 'kids' ? gallery : page === 'dates' || page === 'growth' ? books : null
+    page === 'teacher' || page === 'kids'
+      ? gallery
+      : page === 'dates' || page === 'growth'
+        ? books
+        : page === 'future'
+          ? letters
+          : null
   if (load) void load().catch(() => {})
 }
 prepare(location.hash.split('/')[1], true)
@@ -197,7 +205,7 @@ const Exhibition = memo(function Exhibition({
   ) : page === 'growth' ? (
     <Growth {...props} people={people} reading={reading} />
   ) : page === 'future' ? (
-    <Future letter={settings.letter} photos={photos} />
+    <Future letter={settings.letter} stamp={photos.find((p) => p.id === settings.covers[0])} />
   ) : (
     <Home {...props} settings={settings} />
   )

@@ -515,8 +515,7 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
 }
 .story em,
 .gate em,
-.indexes em,
-.to em {
+.indexes em {
   font: 400 clamp(30px, 3vw, 60px)/1.1 var(--hand);
 }
 .story-note {
@@ -770,113 +769,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   font: 22px var(--hand);
   letter-spacing: 0;
 }
-.future {
-  min-height: 100svh;
-  position: relative;
-  display: grid;
-  place-content: center;
-  padding: 130px 15px 80px;
-  isolation: isolate;
-  perspective: 1200px;
-}
-.sunset {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  object-fit: cover;
-  z-index: -1;
-  filter: brightness(0.84);
-}
-.envelope {
-  position: relative;
-  width: min(540px, 84vw);
-  aspect-ratio: 1.6;
-  background: #f6efdf;
-  box-shadow: 0 22px 40px #39170752;
-  margin: auto;
-  rotate: -5deg;
-  transition:
-    rotate 0.8s,
-    transform 1s;
-  display: grid;
-  place-items: center;
-}
-.flap {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(174deg, #fdf9eb, #e7dcc7);
-  clip-path: polygon(0 0, 100% 0, 50% 56%);
-  transform-origin: top;
-  transition: transform 0.8s;
-}
-.stamp {
-  position: absolute;
-  right: 6%;
-  top: 10%;
-  color: #ac684b;
-  border: 1px dashed;
-  padding: 9px;
-  display: grid;
-}
-.to {
-  font: 400 clamp(24px, 3vw, 40px) var(--serif);
-  position: relative;
-  letter-spacing: 0.18em;
-  margin-top: 10%;
-}
-.to em {
-  display: block;
-  letter-spacing: 0;
-  color: #925942;
-  font-size: 0.85em;
-}
-.unseal {
-  position: absolute;
-  bottom: 8%;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.envelope:hover {
-  rotate: -1deg;
-}
-.reading .flap {
-  transform: rotateX(176deg);
-}
-.reading .envelope {
-  rotate: 0deg;
-  transform: scale(0.65);
-  margin-top: 8vh;
-}
-.letter {
-  position: relative;
-  white-space: pre-line;
-  max-width: 640px;
-  background: #fffaf0;
-  overflow-wrap: anywhere;
-  font: 400 clamp(16px, 1.3vw, 24px)/2.25 var(--serif);
-  letter-spacing: 0.08em;
-  padding: clamp(28px, 6vw, 84px);
-  margin: -105px auto 0;
-  animation: unfold 1s both;
-  transform-origin: 50% 0;
-}
-.letter button {
-  display: block;
-  font-size: 14px;
-  border-bottom: 1px solid;
-  margin: 40px auto 0;
-  min-height: 44px;
-}
-@keyframes unfold {
-  from {
-    opacity: 0;
-    transform: rotateX(-88deg) translateY(-25%) scale(0.7);
-  }
-}
 @media (max-width: 850px) {
   .top,
   .top.sky,
@@ -1077,16 +969,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
     width: 100%;
     order: 3;
   }
-  .stamp {
-    padding: 4px;
-  }
-  .stamp svg {
-    width: 17px;
-    height: 17px;
-  }
-  .reading .envelope {
-    margin-bottom: max(40px, 144px - 26vw);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1260,21 +1142,6 @@ main:has(.hero[data-phase='waiting'][aria-busy='true'])::before {
   }
   .scroll {
     display: none;
-  }
-  .future {
-    padding-block: calc(var(--compact-header) + 4svh) calc(4svh + env(safe-area-inset-bottom));
-  }
-  .envelope {
-    width: min(52vw, 103svh);
-  }
-  .reading .envelope {
-    margin-top: 3svh;
-    margin-bottom: 4svh;
-  }
-  .letter {
-    max-width: 84vw;
-    margin-top: -22svh;
-    padding: 8svh 8vw;
   }
 }
 @media (max-width: 850px) and (max-height: 500px) and (orientation: landscape) {

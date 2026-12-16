@@ -1,0 +1,157 @@
+.evening {
+  --waterline: 63.2%;
+  --sun-x: 74.1%;
+  --sun-y: 47.2%;
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  height: 100dvh;
+  overflow: hidden;
+  pointer-events: none;
+  color: #543738;
+  background:
+    radial-gradient(
+      circle at var(--sun-x) var(--sun-y),
+      #fffbd5 0 4vh,
+      #fcc174 4.2vh,
+      #ffa66869 18%,
+      transparent 42%
+    ),
+    linear-gradient(180deg, #32486a, #d6898a 72%, #f1a072) 0 0/100% var(--waterline) no-repeat,
+    linear-gradient(#cb8173, #614758);
+}
+.evening canvas {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  transition: opacity 1.32s;
+}
+.evening canvas.ready {
+  opacity: 1;
+}
+.eventide {
+  top: 0;
+  height: var(--waterline);
+}
+.tide {
+  bottom: 0;
+  height: calc(100% - var(--waterline) + 1px);
+}
+.evening::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #171a3459, transparent 24%),
+    radial-gradient(
+      ellipse closest-side at var(--sun-x) var(--sun-y),
+      transparent 55%,
+      #6125230a 104%,
+      #221a3252 275%
+    );
+}
+.skiff {
+  position: absolute;
+  width: clamp(84px, 12.1vw, 208px);
+  top: calc(var(--waterline) + 14.2%);
+  left: calc(var(--sun-x) + 5.7%);
+  translate: -50% -61%;
+  transform-origin: 50% 59%;
+  animation: sail 9.7s ease-in-out infinite alternate;
+}
+.wake {
+  animation: water-ring 3.6s infinite alternate ease-in-out;
+  transform-origin: 50% 62%;
+}
+.crossing {
+  position: absolute;
+  left: 60%;
+  top: 21%;
+  width: 19%;
+  color: #4c3741;
+  opacity: 0.84;
+  animation: cross-water 38s linear infinite;
+}
+.crossing g g {
+  animation: sea-wings 1.66s cubic-bezier(0.22, 0.1, 0.5, 0.94) infinite alternate;
+}
+@keyframes cross-water {
+  0% {
+    opacity: 0;
+    transform: translate(-49%, 38%) scale(0.7);
+  }
+  11% {
+    opacity: 0.87;
+  }
+  56% {
+    transform: translate(66%, -4%) scale(0.98);
+  }
+  86% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(205%, -29%) scale(0.76);
+  }
+}
+@keyframes sea-wings {
+  0%,
+  23%,
+  100% {
+    transform: scaleY(0.96);
+  }
+  48% {
+    transform: scaleY(-0.55);
+  }
+  86% {
+    transform: scaleY(1.2);
+  }
+}
+@keyframes water-ring {
+  from {
+    transform: scaleX(0.88);
+    opacity: 0.78;
+  }
+  to {
+    transform: scaleX(1.16);
+    opacity: 0.45;
+  }
+}
+@keyframes sail {
+  0% {
+    transform: translateX(-27%) rotate(-3deg);
+  }
+  24% {
+    transform: translate(-14%, 4%) rotate(2deg);
+  }
+  55% {
+    transform: translate(2%, -0.8%) rotate(-1deg);
+  }
+  84% {
+    transform: translate(12%, 4%) rotate(4deg);
+  }
+  100% {
+    transform: translate(19%, 2%) rotate(1deg);
+  }
+}
+@media (max-aspect-ratio: 94/100) {
+  .evening {
+    --waterline: 41.3%;
+    --sun-x: 67.5%;
+    --sun-y: 30.8%;
+  }
+  .crossing {
+    top: 15%;
+    left: 25%;
+    width: 36%;
+  }
+  .skiff {
+    left: 49%;
+    top: 86%;
+    width: 32vw;
+  }
+}
+.reading .evening * {
+  animation-play-state: paused;
+}
