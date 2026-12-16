@@ -11,6 +11,7 @@ import { meterCover } from './coverLight'
 import { throwLight } from './aperture'
 import { readComposition, spillLight, type Framing } from './coverComposition'
 import './opening.css'
+import './prologue.css'
 import { canPrefetch } from './network'
 import { PhotoRibbon } from './PhotoRibbon'
 import { Sunlight } from './Sunlight'
@@ -197,7 +198,12 @@ function Hero({ photos, open }: GalleryProps) {
         hero.current?.querySelector('.negative-strip')
       )
         return
-      if (scrollY > innerHeight / 2 || document.querySelector('dialog[open],.expanded')) return
+      if (
+        scrollY > innerHeight / 2 ||
+        hero.current?.hasAttribute('data-print') ||
+        document.querySelector('dialog[open],.expanded')
+      )
+        return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') move(e.key === 'ArrowRight' ? 1 : -1)
     }
     window.addEventListener('keydown', onKey)
@@ -214,9 +220,10 @@ function Hero({ photos, open }: GalleryProps) {
       aria-busy={pending && !failed}
       aria-label="封面影展"
     >
-      <div
+      <button
         className="finder"
-        aria-hidden
+        aria-label={'放大封面 ' + photo.title}
+        tabIndex={-1}
         onPointerDown={(e) => {
           tapped.current = false
           if (!e.isPrimary || e.button !== 0) {
@@ -243,10 +250,11 @@ function Hero({ photos, open }: GalleryProps) {
           if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.45) move(dx < 0 ? 1 : -1)
           else if (!g.dismiss && Math.hypot(dx, dy) < 9) tapped.current = true
         }}
-        onClick={() => {
-          if (visible && tapped.current) {
+        onClick={(e) => {
+          if (visible && (tapped.current || !e.detail)) {
             tapped.current = false
-            hero.current?.querySelector<HTMLButtonElement>('.frame-info')?.focus({ preventScroll: true })
+            if (!hero.current?.hasAttribute('data-print'))
+              hero.current?.querySelector<HTMLButtonElement>('.frame-info')?.focus({ preventScroll: true })
             open(photos, current)
           }
         }}
@@ -310,55 +318,57 @@ function Hero({ photos, open }: GalleryProps) {
           ) : null,
         )}
       </div>
-      <div className="mast-layer">{visible && <Title />}</div>
-      {failed && (
+      <div className="cover-tools">
+        <div className="mast-layer">{visible && <Title />}</div>
+        {failed && (
+          <button
+            className="retry-cover"
+            onClick={() => {
+              setFailed(false)
+              setRetries((prev) => ({ ...prev, [request.index]: (prev[request.index] || 0) + 1 }))
+            }}
+          >
+            封面未能载入，点击重试
+          </button>
+        )}
+        {photos.length > 1 && (
+          <CoverDial
+            photos={photos}
+            index={current}
+            playing={playing}
+            play={play}
+            busy={pending || failed}
+            move={move}
+            pick={(index) => {
+              play(false)
+              setFailed(false)
+              setRequest({ index, direction: index < current ? -1 : 1 })
+            }}
+          />
+        )}
         <button
-          className="retry-cover"
-          onClick={() => {
-            setFailed(false)
-            setRetries((prev) => ({ ...prev, [request.index]: (prev[request.index] || 0) + 1 }))
-          }}
+          className="scroll"
+          onClick={() =>
+            document.querySelector('.story')?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' })
+          }
         >
-          封面未能载入，点击重试
+          SCROLL
+          <i />
         </button>
-      )}
-      {photos.length > 1 && (
-        <CoverDial
-          photos={photos}
-          index={current}
-          playing={playing}
-          play={play}
-          busy={pending || failed}
-          move={move}
-          pick={(index) => {
-            play(false)
-            setFailed(false)
-            setRequest({ index, direction: index < current ? -1 : 1 })
-          }}
-        />
-      )}
-      <button
-        className="scroll"
-        onClick={() =>
-          document.querySelector('.story')?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' })
-        }
-      >
-        SCROLL
-        <i />
-      </button>
-      <button
-        className="frame-info"
-        onClick={() => open(photos, current)}
-        aria-label={'查看原幅 ' + photo.title}
-      >
-        <span key={photo.id} aria-live="polite" className={dateOnly ? 'frame-date' : undefined}>
-          {dateOnly
-            ? photo.date.replaceAll('-', '.') + (numbered?.[2] ? ' · ' + numbered[2] : '')
-            : photo.title}
-          {!dateOnly && <small>{photo.date.replaceAll('-', ' . ')}</small>}
-        </span>
-        <Scan strokeWidth={1.35} />
-      </button>
+        <button
+          className="frame-info"
+          onClick={() => open(photos, current)}
+          aria-label={'查看原幅 ' + photo.title}
+        >
+          <span key={photo.id} aria-live="polite" className={dateOnly ? 'frame-date' : undefined}>
+            {dateOnly
+              ? photo.date.replaceAll('-', '.') + (numbered?.[2] ? ' · ' + numbered[2] : '')
+              : photo.title}
+            {!dateOnly && <small>{photo.date.replaceAll('-', ' . ')}</small>}
+          </span>
+          <Scan strokeWidth={1.35} />
+        </button>
+      </div>
     </section>
   )
 }
@@ -487,44 +497,78 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
     if (!covers.length) return
     const media = gsap.matchMedia(wrapper)
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.to('.frames', {
-        yPercent: 23,
-        scale: 1.06,
-        ease: 'none',
-        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+      const hero = wrapper.current!.querySelector<HTMLElement>('.hero')!
+      const finder = hero.querySelector<HTMLButtonElement>('.finder')!
+      const tools = hero.querySelector<HTMLElement>('.cover-tools')!
+      // One print all the way from the opening shot to the page. The
+      // wrapper ends exactly one viewport later, even with a long intro.
+      const print = (small: boolean) => {
+        if (small === hero.hasAttribute('data-print')) return
+        hero.toggleAttribute('data-print', small)
+        tools.inert = small
+        finder.tabIndex = small ? 0 : -1
+      }
+      const travel = gsap.timeline({
+        scrollTrigger: {
+          trigger: '.prologue',
+          start: 'top top',
+          endTrigger: '.story',
+          end: 'top top',
+          invalidateOnRefresh: true,
+          scrub: true,
+          onUpdate: ({ progress }) => print(progress > 0.2),
+          onRefresh: ({ progress }) => print(progress > 0.2),
+        },
       })
-      gsap.to('.mast-layer', {
-        yPercent: -10,
-        opacity: 0,
-        rotation: -6,
-        scrollTrigger: { trigger: '.hero', start: 'top top', end: '55% top', scrub: true },
-      })
-      // Finish the entrance before the story reaches the header. Its resting
-      // layout also works without JS animations or with reduced motion.
+      travel
+        .to(tools, { opacity: 0, yPercent: -3, duration: 0.205, ease: 'power1.out' }, 0)
+        .to(
+          hero,
+          {
+            duration: 0.76,
+            scale: () =>
+              innerHeight <= 500 ? 0.166 : innerHeight < 670 ? 0.18 : innerWidth < 610 ? 0.218 : 0.205,
+            ease: 'power2.inOut',
+          },
+          0,
+        )
+        .to(hero, { rotation: 3.65, duration: 0.5, ease: 'power2.inOut' }, 0)
+        .to(hero, { rotation: -2.9, duration: 0.36, ease: 'sine.inOut' }, 0.5)
+        .to(
+          hero,
+          {
+            yPercent: () =>
+              innerHeight <= 500
+                ? -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
+                : innerWidth < 610
+                  ? -26
+                  : innerHeight < 700
+                    ? -25.5
+                    : -27.5,
+            duration: 0.55,
+            ease: 'power1.in',
+          },
+          0.45,
+        )
+        .to('.frames', { scale: 1.064, yPercent: 1.8, duration: 0.68, ease: 'power2.out' }, 0)
       gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
         const side = i % 2 ? 1 : -1
         const high = i === 0 || i === 3
-        gsap.from(el, {
-          xPercent: side * (high ? 65 : 48),
-          yPercent: high ? 20 : 12,
-          z: high ? -210 : -100,
-          rotation: side * 16,
-          rotationY: side * 42,
-          ease: 'power1.out',
-          scrollTrigger: {
-            trigger: '.story',
-            start: high ? 'top 95%' : 'top 63%',
-            end: high ? 'top 24%' : 'top 16%',
-            scrub: 0.24,
+        travel.from(
+          el,
+          {
+            xPercent: side * (high ? -104 : 41),
+            y: () => -hero.offsetHeight * (high ? (i === 0 ? 0.34 : 0.52) : 0.6),
+            z: high ? -340 : -180,
+            rotation: side * (high ? 19 : 11),
+            rotationY: -side * 39,
+            ease: high ? 'sine.out' : 'power2.out',
+            duration: high ? 0.66 : 0.51,
           },
-        })
+          high ? 0.16 : 0.31,
+        )
       })
-      gsap.to('.hero', {
-        scale: 0.9,
-        transformOrigin: '50% 75%',
-        ease: 'power1.inOut',
-        scrollTrigger: { trigger: '.story', start: 'top 97%', end: 'top 20%', scrub: true },
-      })
+      travel.to({}, { duration: 1 }, 0)
       gsap.from('.indexes a > svg', {
         rotation: -10,
         yPercent: 22,
@@ -534,46 +578,51 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         ease: 'power2.out',
         scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
       })
+      return () => print(false)
     })
     return () => media.revert()
   }, [coverKey, pairs.length, photos])
   return (
     <div className="home" ref={wrapper}>
-      <Hero key={coverKey} photos={covers} open={open} />
-      <section className="story">
-        <Sunlight />
-        {picks.map(
-          (p, i) =>
-            p && (
-              <button
-                className={'memory m' + i}
-                key={i}
-                style={{ '--ratio': p.width / p.height } as CSSProperties}
-                onClick={() => open(photos, photos.indexOf(p))}
-              >
-                <img
-                  src={p.thumb}
-                  srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
-                  sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
-                  loading="lazy"
-                  fetchPriority="low"
-                  alt={p.title}
-                />
-              </button>
-            ),
-        )}
-        <div className="story-note">
-          <em>Childhood in Light</em>
-          <p>
-            {settings.intro.split(/\r?\n/).map((line, i) => (
-              <span key={i} style={{ '--line': Math.min(i, 3) } as CSSProperties}>
-                {line || <br />}
-              </span>
-            ))}
-          </p>
-          <Flight />
+      <div className="prologue">
+        <div className="print-path">
+          <Hero key={coverKey} photos={covers} open={open} />
         </div>
-      </section>
+        <section className="story">
+          <Sunlight />
+          {picks.map(
+            (p, i) =>
+              p && (
+                <button
+                  className={'memory m' + i}
+                  key={i}
+                  style={{ '--ratio': p.width / p.height } as CSSProperties}
+                  onClick={() => open(photos, photos.indexOf(p))}
+                >
+                  <img
+                    src={p.thumb}
+                    srcSet={typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
+                    sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
+                    loading="lazy"
+                    fetchPriority="low"
+                    alt={p.title}
+                  />
+                </button>
+              ),
+          )}
+          <div className="story-note">
+            <em>Childhood in Light</em>
+            <p>
+              {settings.intro.split(/\r?\n/).map((line, i) => (
+                <span key={i} style={{ '--line': Math.min(i, 3) } as CSSProperties}>
+                  {line || <br />}
+                </span>
+              ))}
+            </p>
+            <Flight />
+          </div>
+        </section>
+      </div>
       <Diptychs pairs={pairs} open={open} />
       {!hasPair && (
         <section className="gates">

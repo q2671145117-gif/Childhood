@@ -37,6 +37,7 @@ export default function CoverDial({ photos, index, busy, playing, play, pick, mo
     function develop(now: number) {
       if (
         !document.hidden &&
+        !hero.hasAttribute('data-print') &&
         !history.state?.light &&
         !document.querySelector('dialog[open],.top.expanded')
       ) {
@@ -87,7 +88,7 @@ export default function CoverDial({ photos, index, busy, playing, play, pick, mo
       if (!dial.current?.contains(e.target as Node)) unroll(false)
     }
     const onScroll = () => {
-      if (scrollY > innerHeight * 0.32) unroll(false)
+      if (scrollY > innerHeight * 0.15) unroll(false)
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()

@@ -32,7 +32,11 @@
           visibility 0s 0.42s;
       }
       #root:empty + .darkroom,
-      #root:has(> .opening-wait, > main > .home > .hero[data-phase='waiting'][aria-busy='true']) + .darkroom {
+      #root:has(
+          > .opening-wait,
+          > main > .home > .prologue > .print-path > .hero[data-phase='waiting'][aria-busy='true']
+        )
+        + .darkroom {
         opacity: 1;
         visibility: visible;
         transition: none;

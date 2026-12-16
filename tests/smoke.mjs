@@ -264,8 +264,18 @@ try {
     }
     const settled = await storyPose(0.1)
     assert.equal(settled.length, 4)
+    assert(
+      await get('.hero').evaluate(
+        (el) => el.hasAttribute('data-print') && el.getBoundingClientRect().width < innerWidth * 0.28,
+      ),
+      'the original exposure becomes the central print',
+    )
+    assert(await get('.cover-tools').evaluate((el) => el.inert), 'receded controls do not catch clicks')
     await page.waitForFunction(isSharp, await intro.elementHandle())
     assert.deepEqual(await storyPose(-0.05), settled, 'story should settle before filling the viewport')
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForFunction(() => !document.querySelector('.cover-tools').inert)
+    assert(await get('.hero').evaluate((el) => el.getBoundingClientRect().width >= innerWidth - 1))
     await checkRibbonEntrance(page)
     await check('[aria-label="暂停长卷"]')
     const [upper, lower] = await sampleRibbon(page)

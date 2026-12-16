@@ -1,0 +1,184 @@
+.cover-tools {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cover-tools > :not(.mast-layer) {
+  pointer-events: auto;
+}
+.prologue {
+  position: relative;
+  isolation: isolate;
+  --view: max(450px, 100svh);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .prologue {
+    --view: max(300px, 100svh);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .print-path {
+    position: relative;
+    z-index: 3;
+    pointer-events: none;
+    height: calc(var(--view) * 2);
+    margin-bottom: calc(-1 * var(--view));
+  }
+  .print-path .hero {
+    pointer-events: auto;
+    position: sticky;
+    top: 0;
+    height: var(--view);
+    box-shadow:
+      0 0 0 clamp(16px, 1.9vw, 38px) #fffef9,
+      3px 24px 33px 23px #6c491627,
+      12px 66px 98px #7c621643;
+  }
+  .hero[data-print] .finder {
+    cursor: zoom-in;
+  }
+  .hero[data-print] .finder:focus-visible {
+    outline: 12px solid #ffcd48;
+    outline-offset: -13px;
+  }
+  .hero[data-print] .live img {
+    animation-play-state: paused;
+  }
+  .story {
+    overflow: visible;
+    padding-top: 30svh;
+    padding-bottom: 20svh;
+  }
+  .story .sunlight {
+    top: -100svh;
+    mask-image: linear-gradient(to bottom, black 85%, transparent);
+  }
+  .story .bough:not(.near) {
+    top: 38%;
+  }
+  .story .wind-seed {
+    top: 65%;
+    left: 31%;
+  }
+  .story .wind-seed:last-child {
+    top: 61%;
+    left: 33%;
+  }
+  .story .pollen {
+    top: 50%;
+  }
+  .story .m0,
+  .story .m3 {
+    top: max(17%, 100px);
+  }
+  @media (max-width: 850px) {
+    .story .wind-seed {
+      top: 67%;
+      left: 28%;
+    }
+    .story .wind-seed:last-child {
+      top: 64%;
+      left: 31%;
+    }
+    .story {
+      padding-top: 36svh;
+      padding-bottom: 23svh;
+    }
+  }
+  @media (max-width: 600px) {
+    .story .m0 {
+      left: 6%;
+      --turn: -9deg;
+    }
+    .story .m3 {
+      right: 6%;
+      --turn: 10deg;
+    }
+    .story .m0,
+    .story .m3 {
+      top: max(17%, 112px);
+    }
+    .story {
+      padding-top: max(37svh, 211px);
+      padding-bottom: max(30svh, 190px);
+    }
+    .story .wind-seed {
+      top: 68%;
+      left: 9%;
+    }
+    .story .wind-seed:last-child {
+      top: 70%;
+      left: 12%;
+    }
+  }
+}
+/* Reserve the top edge for the camera and the lower centre for the plane,
+   including when a phone is rotated halfway down the opening. */
+@media (min-width: 851px) {
+  .story p {
+    font-size: clamp(16px, min(2.52svh, 1.36vw), 28px);
+  }
+  .story em {
+    font-size: clamp(29px, min(5.2svh, 3vw), 60px);
+  }
+}
+@media (max-width: 600px) {
+  .story .m2 {
+    bottom: 7%;
+    left: 10%;
+  }
+  .story .m1 {
+    right: 10%;
+  }
+  .story .m0,
+  .story .m3 {
+    top: max(16%, 92px);
+  }
+  .story .flight {
+    width: min(38vw, 27svh);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .story {
+    min-height: 405px;
+    padding: max(38svh, 147px) 26vw max(16svh, 64px);
+    --print-height: clamp(82px, 25svh, 130px);
+  }
+  .story .m0,
+  .story .m3 {
+    top: calc(78px + env(safe-area-inset-top));
+  }
+  .story .m2,
+  .story .m0 {
+    left: 5%;
+  }
+  .story .m1,
+  .story .m3 {
+    right: 5%;
+  }
+  .story .m1,
+  .story .m2 {
+    bottom: 8%;
+  }
+  .story .memory {
+    --size: 18vw;
+  }
+  .story p {
+    margin-top: 0.9em;
+    line-height: 2.05;
+    font-size: 14px;
+    letter-spacing: 0.026em;
+  }
+  .story em {
+    font-size: 26px;
+  }
+  .story .flight {
+    width: min(26vw, 43svh);
+  }
+}
+@media (max-width: 359px) {
+  .story .m2 {
+    left: 7%;
+    bottom: 6.5%;
+  }
+}
