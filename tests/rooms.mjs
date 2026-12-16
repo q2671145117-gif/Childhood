@@ -277,6 +277,18 @@ try {
     await page.waitForFunction(() => document.querySelector('.frame-steps strong')?.innerText === '02')
     assert.equal(await page.locator('dialog').count(), 0)
     await goto('dates', '.dial-print[aria-current]')
+    assert.equal(await page.locator('.dial-ruler [transform*="NaN"],.dial-ruler [r^="-"]').count(), 0)
+    await get('.orbit-samples button:nth-child(2)').tap()
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.dial-print[aria-current]')
+      const img = el?.querySelector('img')
+      return (
+        el &&
+        img &&
+        img.naturalWidth &&
+        Math.abs(el.offsetWidth / el.offsetHeight - img.naturalWidth / img.naturalHeight) < 0.025
+      )
+    })
     const before = await get('.dial-jump select').inputValue()
     await swipe('.orbit')
     assert.equal(new URL(page.url()).hash, '#/dates')
@@ -299,10 +311,17 @@ try {
     await goto('future', '.envelope')
     await get('.tide.ready').waitFor()
     assert.equal(await get('.air-stamp img').getAttribute('alt'), '')
+    const faces = () =>
+      page.evaluate(() =>
+        ['.mail-face', '.mail-pocket'].map((s) => getComputedStyle(document.querySelector(s)).opacity),
+      )
+    assert.deepEqual(await faces(), ['1', '0'])
     await get('.envelope').click()
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.flap')).transform !== 'none')
+    assert.deepEqual(await faces(), ['0', '1'])
     await page.keyboard.press('Escape')
     await get('.future.sealed').waitFor()
+    assert.deepEqual(await faces(), ['1', '0'])
     assert.equal(await page.evaluate(() => document.activeElement.className), 'envelope')
     await get('.envelope').click()
     await get('.future.open').waitFor()

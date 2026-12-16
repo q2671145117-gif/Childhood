@@ -83,6 +83,10 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
       action
         .to('.mail-flight', { left: '50%', top: '52%', rotation: 0, duration: 0.65 }, 0)
         .to('.airmail', { rotationY: 180, duration: 0.63, ease: 'power1.inOut' }, 0.01)
+        // WebKit can composite the nested flap and wax in front of a hidden
+        // backface. At exactly 90 degrees swap the two printed surfaces.
+        .set('.mail-face', { opacity: 0 }, 0.325)
+        .set('.mail-pocket', { opacity: 1 }, 0.325)
         .to('.envelope', { scale: 0.84, yPercent: 26, duration: 0.65 }, 0.23)
         .to('.wax', { scale: 1.34, rotation: 23, yPercent: 24, autoAlpha: 0, duration: 0.28 }, 0.56)
         .to('.flap', { rotationX: 178, duration: 0.46, ease: 'sine.inOut' }, 0.64)

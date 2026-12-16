@@ -1,4 +1,4 @@
-.finder {
+.photo-finder {
   --edge: max(5.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
   padding-top: 84px;
   height: 100dvh;
@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
 }
-.finder .index-tools {
+.photo-finder .index-tools {
   flex: none;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -17,7 +17,7 @@
   margin-bottom: clamp(12px, 2svh, 38px);
   position: relative;
 }
-.finder .index-tools::after {
+.photo-finder .index-tools::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -25,11 +25,11 @@
   height: 1px;
   background: linear-gradient(90deg, #4e452b47 65%, transparent 65%) 0 0 / 9px 1px;
 }
-.finder h1 {
+.photo-finder h1 {
   font: 400 clamp(28px, 2.45vw, 48px)/1.5 var(--serif);
   letter-spacing: 0.14em;
 }
-.finder .index-tools .finder-field {
+.photo-finder .index-tools .finder-field {
   grid-column: 2 / -1;
   width: min(100%, 740px);
   position: relative;
@@ -39,7 +39,7 @@
   padding-block: 9px;
   transition: border-color 0.4s;
 }
-.finder .finder-field:focus-within {
+.photo-finder .finder-field:focus-within {
   border-color: rgb(80 58 20/62%);
 }
 .finder-input {
@@ -167,7 +167,7 @@
 .finder-scope button[aria-pressed='true']::after {
   transform: rotate(-3deg);
 }
-.finder .contact-line i {
+.photo-finder .contact-line i {
   font: 400 0.75em var(--serif);
   color: #755638;
   border: 1px solid #8b6f474f;
@@ -179,23 +179,23 @@
   place-items: center;
   flex: none;
 }
-.finder .index-count {
+.photo-finder .index-count {
   margin-left: auto;
 }
 @media (max-width: 850px) {
-  .finder {
+  .photo-finder {
     padding-top: max(72px, 48px + env(safe-area-inset-top));
   }
-  .finder .index-tools {
+  .photo-finder .index-tools {
     column-gap: 1.8vw;
     row-gap: 10px;
     margin-bottom: 14px;
     padding-block: 14px 7px;
   }
-  .finder h1 {
+  .photo-finder h1 {
     font-size: 23px;
   }
-  .finder .finder-field {
+  .photo-finder .finder-field {
     max-width: 95%;
   }
   .finder-scope {
@@ -203,10 +203,10 @@
   }
 }
 @media (max-width: 600px) {
-  .finder {
+  .photo-finder {
     --edge: 4.75vw;
   }
-  .finder h1 {
+  .photo-finder h1 {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
@@ -214,20 +214,20 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  .finder .index-tools .finder-field {
+  .photo-finder .index-tools .finder-field {
     grid-column: 1 / -1;
     gap: 0.82em;
     padding-block: 11px;
     max-width: none;
   }
-  .finder .index-tools {
+  .photo-finder .index-tools {
     padding-top: 7px;
     font-size: 13px;
   }
   .finder-scope button {
     letter-spacing: 0.03em;
   }
-  .finder .index-viewport {
+  .photo-finder .index-viewport {
     padding-bottom: max(8svh, env(safe-area-inset-bottom));
   }
   .finder-input {
@@ -239,17 +239,17 @@
   }
 }
 @media (max-width: 400px) {
-  .finder .index-tools {
+  .photo-finder .index-tools {
     column-gap: 1.25vw;
   }
-  .finder .sheet-date {
+  .photo-finder .sheet-date {
     gap: 2px;
   }
-  .finder .sheet-date span {
+  .photo-finder .sheet-date span {
     letter-spacing: 0;
     font-size: 12px;
   }
-  .finder .index-tools > button {
+  .photo-finder .index-tools > button {
     width: 36px;
   }
   .finder-scope {
@@ -257,31 +257,31 @@
   }
 }
 @media (max-width: 349px) {
-  .finder .index-tools {
+  .photo-finder .index-tools {
     font-size: 12px;
   }
   .finder-scope {
     gap: 2.3vw;
   }
-  .finder .sheet-date span {
+  .photo-finder .sheet-date span {
     max-width: 70px;
     word-spacing: -0.18em;
   }
-  .finder .sheet-date svg {
+  .photo-finder .sheet-date svg {
     width: 11px;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .finder {
+  .photo-finder {
     padding-top: var(--compact-header);
     --edge: max(var(--margin), env(safe-area-inset-left), env(safe-area-inset-right));
   }
-  .finder .index-tools {
+  .photo-finder .index-tools {
     margin-bottom: 8px;
     padding: 0;
     row-gap: 1px;
   }
-  .finder .index-tools .finder-field {
+  .photo-finder .index-tools .finder-field {
     padding: 0;
     border: 0;
   }
@@ -291,7 +291,7 @@
   .finder-input {
     font-size: 16px;
   }
-  .finder .index-empty {
+  .photo-finder .index-empty {
     padding-top: 5svh;
   }
 }

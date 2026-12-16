@@ -120,7 +120,7 @@
   pointer-events: none;
   background: var(--grain) 0 0/168px;
 }
-.branch-shade {
+.dapple .branch-shade {
   position: absolute;
   pointer-events: none;
   width: min(52vw, 92vh);
@@ -363,7 +363,7 @@
     right: 0;
     font-size: 6px;
   }
-  .branch-shade {
+  .dapple .branch-shade {
     width: 116%;
     bottom: 27%;
     left: -9%;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, Moon, Sun, Scan } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Moon, Sun, Scan, ChevronDown } from 'lucide-react'
 import { teacherModes, childrenModes } from './chapters'
 import type { GalleryProps, Photo } from './types'
 import './gallery.css'
@@ -258,29 +258,33 @@ export function Gallery({
           <em>{kids ? 'Through their eyes' : 'Through my eyes'}</em>
         </h1>
         {kids && names.size > 0 && (
-          <select
-            aria-label="选择小小摄影师"
-            value={active}
-            onChange={(e) => {
-              const value = e.target.value
-              remember({
-                author: value,
-                position: 0,
-                wallX: 0,
-                wallY: 0,
-                wallZoom: 1,
-                wallTarget: undefined,
-              })
-              choose(value)
-            }}
-          >
-            <option value="">全部作者</option>
-            {[...names].map(([id, name]) => (
-              <option value={id} key={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <label className="gallery-author">
+            <span>{names.get(active) || '全部作者'}</span>
+            <ChevronDown aria-hidden strokeWidth={1.4} size={15} />
+            <select
+              aria-label="选择小小摄影师"
+              value={active}
+              onChange={(e) => {
+                const value = e.target.value
+                remember({
+                  author: value,
+                  position: 0,
+                  wallX: 0,
+                  wallY: 0,
+                  wallZoom: 1,
+                  wallTarget: undefined,
+                })
+                choose(value)
+              }}
+            >
+              <option value="">全部作者</option>
+              {[...names].map(([id, name]) => (
+                <option value={id} key={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <Scenes
           choices={modes}

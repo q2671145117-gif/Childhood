@@ -60,7 +60,7 @@ function Finder({ query, search, category, filter, matches, count, enter }: Find
 }
 export default function Find(props: GalleryProps) {
   return (
-    <section className="finder">
+    <section className="photo-finder">
       <Contact {...props} finder={Finder} />
     </section>
   )

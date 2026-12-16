@@ -82,8 +82,7 @@
 .mail-pocket {
   position: absolute;
   inset: 0;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+
   transform-style: flat;
   background: #faf3dc;
   box-shadow:
@@ -223,6 +222,7 @@
   translate: 0.42em -0.33em;
 }
 .mail-pocket {
+  opacity: 0;
   transform: rotateY(180deg) translateZ(1px);
   background: var(--stationery-grain), linear-gradient(#eed9b4, #754b2b);
   perspective: calc(var(--mail-width) * 2.8);

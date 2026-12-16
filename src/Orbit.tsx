@@ -151,7 +151,9 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
   const day = dates[count - 1 - index]
   const entries = groups.get(day)!
   const small = w < 680
-  const base = w * (small ? 2.05 : 1.18)
+  // ResizeObserver registers after the first render. Avoid emitting an
+  // invalid circle or NaN transform before the drawing surface exists.
+  const base = Math.max(28, w * (small ? 2.05 : 1.18))
   const gap = clamp(h * 0.149, 35, 114)
   const crown = h > Math.min(w * 0.976, 587)
   const aside = entries.length > 1 && h > 380 && w < h * 1.52
@@ -165,14 +167,21 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
   }, [covers, entries, index])
   const preview = peek?.day === day && aside ? sample.find((p) => p.id === peek.id) : undefined
   const span = clamp((w / base) * 0.102, 0.096, 0.15)
-  const prints = datedPrints(covers, position, w, h, base, gap + tray, crown ? 86 : 13)
+  const negatives = useMemo(() => {
+    if (!preview || preview === covers[index]) return covers
+    const list = covers.slice()
+    list[index] = preview
+    return list
+  }, [covers, index, preview])
+  const sampling = !!preview && !dragging && position === target
+  const prints = datedPrints(negatives, position, w, h, base, gap + tray, crown ? 86 : 13)
   const here = '#/dates/' + day
   return (
     <section className="time-room">
       <Night />
       <TimeHead view="dial" />
       <div
-        className={'orbit' + (dragging ? ' turning' : '')}
+        className={'orbit' + (dragging ? ' turning' : sampling ? ' sampling' : '')}
         ref={arc}
         role="region"
         aria-label="年轮，横向拖动或用方向键切换拍摄日"
@@ -195,23 +204,25 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
             <Moon day={day} />
           </div>
         )}
-        <svg className="dial-ruler" width={w} height={h} aria-hidden>
-          <g transform={'translate(' + w / 2 + ' ' + h + ')'}>
-            <circle cy={base} r={base + 5} fill="none" stroke="currentColor" opacity=".51" />
-            <circle
-              cy={base}
-              r={base - 27}
-              fill="none"
-              stroke="currentColor"
-              opacity=".26"
-              strokeDasharray="1 5"
-            />
-            <g transform={'rotate(' + (-position % 1) * span * radToDeg + ' 0 ' + base + ')'}>
-              <Scale w={w} r={base} span={span} />
+        {w > 0 && h > 0 && (
+          <svg className="dial-ruler" width={w} height={h} aria-hidden>
+            <g transform={'translate(' + w / 2 + ' ' + h + ')'}>
+              <circle cy={base} r={base + 5} fill="none" stroke="currentColor" opacity=".51" />
+              <circle
+                cy={base}
+                r={base - 27}
+                fill="none"
+                stroke="currentColor"
+                opacity=".26"
+                strokeDasharray="1 5"
+              />
+              <g transform={'rotate(' + (-position % 1) * span * radToDeg + ' 0 ' + base + ')'}>
+                <Scale w={w} r={base} span={span} />
+              </g>
+              <path d="M0 -17L4 -11 0 -6 -4 -11ZM0 -10V27" fill="currentColor" stroke="currentColor" />
             </g>
-            <path d="M0 -17L4 -11 0 -6 -4 -11ZM0 -10V27" fill="currentColor" stroke="currentColor" />
-          </g>
-        </svg>
+          </svg>
+        )}
         {prints.map(({ photo, slot, date, width, height, angle, distance, lift }) => {
           const active = slot === target
           const radial = base + height / 2 + gap + lift + tray
@@ -253,8 +264,8 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
             >
               <span className="dial-paper">
                 <GalleryPrint
-                  key={active && preview ? preview.id : photo.id}
-                  photo={(active && preview) || photo}
+                  key={photo.id}
+                  photo={photo}
                   sharp={active || (canPrefetch() && distance < 1.1)}
                   sizes="(max-width:680px) 76vw, 40vw"
                 />
