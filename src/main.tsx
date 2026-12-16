@@ -20,12 +20,12 @@ import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
 import { Home, Gallery, Archive, Growth, Future, Find, prepare } from './rooms'
 import type { GalleryProps, Photo } from './types'
-import { Presentation, type Present } from './scene'
+import { Presentation } from './scene'
+import { href, usePage } from './passage'
 
 prepare(location.hash, true)
 const Viewer = lazy(() => import('./Viewer'))
 const Admin = lazy(() => import('./AdminGate'))
-const href = () => location.hash || '#/'
 const decode = (token = '') => {
   try {
     return decodeURIComponent(token)
@@ -156,14 +156,8 @@ class PageBoundary extends Component<{ children: ReactNode; overlay?: boolean },
 function App() {
   const library = useLibrary()
   const { photos, settings, ready, cloud, warning } = library
-  const [path, setPath] = useState(href)
+  const { path, present } = usePage()
   const [, page = ''] = path.split('/')
-  const present = useCallback<Present>((next, state, push) => {
-    if (push) history.pushState(state, '', next)
-    else history.replaceState({ ...history.state, ...state, y: 0 }, '', next)
-    prepare(next, true)
-    setPath(next)
-  }, [])
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
   const show = useCallback((list: Photo[], index: number) => {
@@ -174,8 +168,6 @@ function App() {
   }, [])
   useEffect(() => {
     const update = () => {
-      prepare(href(), true)
-      setPath(href())
       setView(history.state?.light ? last.current : null)
     }
     window.addEventListener('popstate', update)

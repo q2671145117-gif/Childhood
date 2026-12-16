@@ -18,8 +18,11 @@ export const Night = memo(function Night() {
         h = canvas.clientHeight
       if (!ctx || !w || !h) return
       const scale = Math.min(devicePixelRatio, 1.75, 2350 / w)
-      canvas.width = w * scale
-      canvas.height = h * scale
+      const width = Math.round(w * scale)
+      const height = Math.round(h * scale)
+      if (canvas.width === width && canvas.height === height) return
+      canvas.width = width
+      canvas.height = height
       ctx.scale(scale, scale)
       const random = randomSource()
       for (let i = 0; i < (w * h) / 1260; i++) {

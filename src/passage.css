@@ -1,0 +1,52 @@
+/* A soft-edged exposure from the optical centre. Both captures are viewport
+   sized, even for the long scroll. The live header stays usable throughout. */
+:root[data-exposure]::view-transition {
+  pointer-events: none;
+}
+:root[data-exposure]::view-transition-group(root),
+:root[data-exposure]::view-transition-old(root),
+:root[data-exposure]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-exposure='long']::view-transition-new(root) {
+  mask-image: radial-gradient(ellipse closest-side, #000 62%, transparent 99%);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  animation:
+    exposing 540ms cubic-bezier(0.3, 0.09, 0.27, 1) both,
+    exposure 147ms ease-out both;
+}
+:root[data-exposure='short']::view-transition-new(root) {
+  animation: exposure 290ms ease-in-out both;
+}
+@keyframes exposing {
+  from {
+    mask-size: 12% 12%;
+  }
+  to {
+    mask-size: 242% 242%;
+  }
+}
+/* Only one optical reveal. Keep the longer entrance on direct links. */
+main[data-crossed] :is(.sun-line, .hall-camera, .orbit) {
+  animation: none;
+}
+main[aria-busy='true']::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 120;
+  height: 2px;
+  background: #e6ae4e;
+  transform-origin: 0;
+  animation: pending-plate 3.4s ease-out both;
+}
+@keyframes pending-plate {
+  from {
+    scale: 0.03 1;
+  }
+  to {
+    scale: 0.92 1;
+  }
+}
