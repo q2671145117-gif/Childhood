@@ -1,0 +1,267 @@
+/* The table is the last exposure in the diary. Reserve all the silhouettes
+   before loading any drawing, so even Back to the footer is stable. */
+.indexes {
+  position: relative;
+  isolation: isolate;
+  background: var(--paper);
+}
+.indexes::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  mask-image: linear-gradient(transparent, #000 20%, #000 95%, #000e);
+  background-color: #efeadb;
+  background-image:
+    var(--stationery-grain),
+    linear-gradient(115deg, #ada6954d, transparent 24%, #ffffe8b0 49%, #eca86112 83%, #c9b98b24),
+    linear-gradient(172deg, #fffdf4, transparent 87%, #98765012);
+}
+.worktable {
+  container-type: inline-size;
+  width: min(100%, 2240px);
+  height: clamp(530px, 48vw, 1040px);
+  max-width: 100%;
+  margin: auto;
+  position: relative;
+}
+.worktable a {
+  --depth: 1;
+  position: absolute;
+  width: var(--span);
+  height: max-content;
+  left: var(--left);
+  top: var(--top);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  color: #35342b;
+}
+.table-teacher {
+  --span: 20%;
+  --left: 14%;
+  --top: 25%;
+  --caption: 2cqw;
+}
+.table-kids {
+  --span: 14%;
+  --left: 32.5%;
+  --top: 43%;
+  --caption: 2.3cqw;
+}
+.table-dates {
+  --span: 11.8%;
+  --left: 50%;
+  --top: 21%;
+  --caption: 1.54cqw;
+}
+.table-growth {
+  --span: 13.6%;
+  --left: 67.8%;
+  --top: 39%;
+  --caption: 2.5cqw;
+}
+.table-future {
+  --span: 17.5%;
+  --left: 86.7%;
+  --top: 23%;
+  --caption: 2cqw;
+}
+.worktable a span {
+  width: max-content;
+  white-space: nowrap;
+  margin-top: var(--caption);
+  font: 400 clamp(17px, 1.54cqw, 32px)/1.46 var(--serif);
+  letter-spacing: 0.12em;
+  transition: color 0.33s;
+}
+.worktable a:is(:hover, :focus-visible) span {
+  color: #37698c;
+}
+.worktable a span em {
+  display: block;
+  font: 420 clamp(18px, 1.58cqw, 34px)/1.16 var(--hand);
+  letter-spacing: 0.013em;
+  margin-top: 0.18em;
+  color: #77715d;
+}
+.worktable a:last-child span em {
+  color: #527186;
+}
+.worktable a span svg {
+  display: inline-block;
+  margin-right: -1.2em;
+  margin-left: 0.28em;
+  vertical-align: -0.02em;
+  height: 0.82em;
+  width: 0.82em;
+}
+.desk-object {
+  position: relative;
+  width: 100%;
+  font-size: var(--span);
+  isolation: isolate;
+  perspective: 75cqw;
+}
+.table-teacher .desk-object {
+  aspect-ratio: 376/231;
+  font-size: 20cqw;
+}
+.table-kids .desk-object {
+  aspect-ratio: 1;
+  font-size: 14cqw;
+}
+.table-dates .desk-object {
+  aspect-ratio: 0.97;
+  font-size: 11.8cqw;
+}
+.table-growth .desk-object {
+  aspect-ratio: 0.744;
+  font-size: 13.6cqw;
+}
+.table-future .desk-object {
+  aspect-ratio: 1.54;
+  font-size: 17.5cqw;
+}
+#root:has(.indexes) > footer {
+  background: #f0ecdf;
+  border-top: 1px solid #877c5928;
+  padding-block: 25px max(32px, env(safe-area-inset-bottom));
+}
+#root:has(.indexes) > footer a:first-child {
+  font-size: 25px;
+}
+@media (max-width: 1000px) and (min-width: 761px) {
+  .worktable {
+    height: 58vw;
+  }
+  .worktable a span {
+    font-size: 16px;
+  }
+  .worktable a span em {
+    font-size: 17px;
+  }
+}
+@media (max-width: 760px) {
+  .worktable {
+    height: calc(134vw + 136px);
+  }
+  .table-teacher {
+    --span: 38%;
+    --left: 27%;
+    --top: 13%;
+    --caption: 4.4cqw;
+  }
+  .table-kids {
+    --span: 27%;
+    --left: 72%;
+    --top: 18%;
+    --caption: 5cqw;
+  }
+  .table-dates {
+    --span: 25%;
+    --left: 27%;
+    --top: 42%;
+    --caption: 3.7cqw;
+  }
+  .table-growth {
+    --span: 26%;
+    --left: 72%;
+    --top: 51%;
+    --caption: 5.4cqw;
+  }
+  .table-future {
+    --span: 36%;
+    --left: 31%;
+    --top: 73%;
+    --caption: 4.5cqw;
+  }
+  .worktable .desk-object {
+    perspective: 164cqw;
+  }
+  .table-teacher .desk-object {
+    font-size: 38cqw;
+  }
+  .table-kids .desk-object {
+    font-size: 27cqw;
+  }
+  .table-dates .desk-object {
+    font-size: 25cqw;
+  }
+  .table-growth .desk-object {
+    font-size: 26cqw;
+  }
+  .table-future .desk-object {
+    font-size: 36cqw;
+  }
+  .worktable a span {
+    font-size: clamp(16px, 4.1cqw, 23px);
+  }
+  .worktable a span em {
+    font-size: clamp(17px, 4.2cqw, 24px);
+  }
+  #root:has(.indexes) > footer {
+    padding: 19px 6% 25px;
+  }
+  #root:has(.indexes) > footer a:first-child {
+    font-size: 22px;
+  }
+}
+.return-plane {
+  position: absolute;
+  display: grid;
+  justify-items: end;
+  right: max(6.3%, 50% - 990px);
+  bottom: 10%;
+  color: #4c7081;
+  font: 400 clamp(13px, 1vw, 18px)/1.9 var(--serif);
+  letter-spacing: 0.15em;
+}
+.return-plane svg {
+  width: 6.6em;
+  transition: transform 0.68s;
+}
+.return-plane g {
+  transition: transform 0.6s cubic-bezier(0.22, 0.77, 0.2, 1);
+}
+.return-plane:hover svg {
+  transform: translateY(-6px) rotate(-8deg);
+}
+.return-plane:hover g {
+  transform: translate(4px, -3px);
+}
+@media (max-width: 760px) {
+  .return-plane {
+    right: 16%;
+    bottom: 6%;
+  }
+  .return-plane svg {
+    width: 5.7em;
+  }
+}
+@media (max-width: 360px) {
+  .worktable {
+    height: calc(141vw + 142px);
+  }
+  .return-plane {
+    right: 13%;
+    bottom: 6%;
+  }
+}
+.worktable a:is(:hover, :focus-within) {
+  z-index: 2;
+}
+.worktable .desk-object {
+  pointer-events: none;
+}
+.indexes[data-resting] .west-window .branch-shade {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .return-plane:hover svg,
+  .return-plane:hover g {
+    transform: none;
+  }
+}

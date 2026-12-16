@@ -178,7 +178,7 @@
   display: grid;
   width: 100%;
   justify-items: center;
-  gap: clamp(6px, 1.55svh, 21px);
+  gap: clamp(12px, 2.15svh, 26px);
   transform: translateY(calc(var(--arrival) * 14svh + var(--drift) * 2.8svh));
   opacity: calc(1 - var(--arrival));
 }

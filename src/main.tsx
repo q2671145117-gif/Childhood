@@ -301,7 +301,14 @@ function App() {
       </main>
       {!['teacher', 'kids'].includes(page) && path !== '#/dates' && (
         <footer>
-          <a href="#/">Childhood in Light</a>
+          <a
+            href="#/"
+            onClick={() => {
+              if (page === '') window.scrollTo(0, 0)
+            }}
+          >
+            Childhood in Light
+          </a>
           <small>
             {!cloud
               ? 'AI 生成样片 · 人物与档案均为虚构'

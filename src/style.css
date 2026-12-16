@@ -1,4 +1,5 @@
 :root {
+  --stationery-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154'%3E%3Cfilter id='grain'%3E%3CfeTurbulence baseFrequency='.61' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.4 0 0 0 .12 .4 0 0 0 .05 .4 0 0 0 0 0 0 0 .18 0'/%3E%3C/filter%3E%3Cpath fill='%23fff' d='M0 0h154v154H0Z' filter='url(%23grain)'/%3E%3C/svg%3E");
   --paper: #faf9f5;
   --ui: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --ink: #292e27;
@@ -604,78 +605,6 @@ img {
 .indexes a:hover span svg {
   translate: 4px -4px;
 }
-.indexes {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(35px, 6vw, 152px);
-  padding: clamp(44px, 8svh, 128px) 5% clamp(85px, 14svh, 208px);
-}
-.indexes a {
-  display: flex;
-  gap: 1em;
-  align-items: center;
-  font: 400 clamp(20px, 1.82vw, 45px)/1.5 var(--serif);
-  letter-spacing: 0.12em;
-  transition: color 0.35s;
-}
-.indexes a > svg {
-  width: clamp(60px, 6.1vw, 144px);
-  transition:
-    rotate 0.6s,
-    scale 0.6s;
-}
-.indexes a:hover > svg {
-  rotate: -6deg;
-  scale: 1.08;
-}
-.indexes a:last-child:hover > svg {
-  rotate: 7deg;
-}
-.indexes a:hover {
-  color: #5487a8;
-}
-.indexes em {
-  display: block;
-  font-size: 1.05em;
-  letter-spacing: 0;
-  color: #758677;
-  margin-top: 0.22em;
-}
-.indexes a:last-child em {
-  color: #64889a;
-}
-.index-trail {
-  color: #afad94;
-  width: min(19vw, 400px);
-  animation: index-path 40s linear infinite;
-}
-@keyframes index-path {
-  to {
-    stroke-dashoffset: -100;
-  }
-}
-@media (max-width: 850px) {
-  .indexes {
-    gap: 5vw;
-  }
-  .indexes a {
-    flex-direction: column;
-    text-align: center;
-    gap: 0.58em;
-  }
-  .indexes .index-trail {
-    width: 13vw;
-    align-self: flex-start;
-    margin-top: 15px;
-  }
-  .indexes:has(.index-date) {
-    flex-wrap: wrap;
-  }
-  .index-date {
-    width: 100%;
-  }
-}
 #root > footer {
   display: flex;
   align-items: center;
@@ -850,16 +779,6 @@ img {
   }
   .flight {
     width: min(43vw, 29svh);
-  }
-  .indexes {
-    padding: 4svh 5% 10svh;
-  }
-  .indexes a {
-    font-size: clamp(16px, 4.7vw, 22px);
-    letter-spacing: 0.09em;
-  }
-  .indexes em {
-    font-size: 18px;
   }
   #root > footer {
     flex-wrap: wrap;

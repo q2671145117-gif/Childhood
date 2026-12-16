@@ -489,7 +489,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       for (const { target, isIntersecting } of entries)
         target.toggleAttribute('data-resting', !isIntersecting)
     })
-    wrapper.current?.querySelectorAll('.sunlight, .hero').forEach((el) => ambient.observe(el))
+    wrapper.current?.querySelectorAll('.sunlight, .hero, .indexes').forEach((el) => ambient.observe(el))
     return () => ambient.disconnect()
   }, [hasRibbon])
   useLayoutEffect(() => observeHomeText(wrapper.current!), [hasPair, hasRibbon])
@@ -569,15 +569,16 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         )
       })
       travel.to({}, { duration: 1 }, 0)
-      gsap.from('.indexes a > svg', {
-        rotation: -10,
-        yPercent: 22,
-        opacity: 0,
-        stagger: 0.17,
-        duration: 0.78,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
-      })
+      if (!history.state?.y)
+        gsap.from('.indexes .desk-object', {
+          rotation: -10,
+          yPercent: 22,
+          opacity: 0,
+          stagger: 0.17,
+          duration: 0.78,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
+        })
       return () => print(false)
     })
     return () => media.revert()
@@ -652,7 +653,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         </section>
       )}
       <PhotoRibbon photos={ribbon} open={open} />
-      <HomeLinks showDates={!hasRibbon} />
+      <HomeLinks photos={photos} />
     </div>
   )
 }

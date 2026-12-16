@@ -354,6 +354,19 @@ try {
     await check('.time-room')
     await page.goBack()
     await check('.ribbon')
+    await get('.indexes').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await check('.rangefinder')
+    assert.equal(await page.locator('.worktable a').count(), 5)
+    assert(
+      await get('.rangefinder').evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        const lens = el.querySelector('.engraved-ring').getBoundingClientRect()
+        return Math.abs(lens.x + lens.width / 2 - (b.x + b.width / 2)) < b.width * 0.08
+      }),
+      'the camera lens stays centred with reduced motion',
+    )
+    await click('.return-plane')
+    await page.waitForFunction(() => scrollY === 0)
     await jump('teacher')
     await check('.hall .hung-print[aria-current]')
     await button('下一张作品')

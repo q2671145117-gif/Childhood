@@ -11,7 +11,6 @@
 }
 .future {
   --mail-width: clamp(420px, min(42vw, 71svh), 780px);
-  --stationery-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154'%3E%3Cfilter id='grain'%3E%3CfeTurbulence baseFrequency='.61' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.4 0 0 0 .12 .4 0 0 0 .05 .4 0 0 0 0 0 0 0 .18 0'/%3E%3C/filter%3E%3Cpath fill='%23fff' d='M0 0h154v154H0Z' filter='url(%23grain)'/%3E%3C/svg%3E");
   overflow: clip;
 }
 .future .mail-shade {
