@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { createHandler } from '../supabase/functions/childhood-media/handler.ts'
+import { checkEditorCopy } from '../scripts/edge-editor.mjs'
 
 const origin = 'https://archive.example.invalid'
 const destination = 'bucket.example.invalid'
@@ -93,6 +94,19 @@ function gallery(t) {
   const view = (suffix = '', method = 'GET') => request('/media/' + name + suffix, method, null, '')
   return { state, source, stored, receipts, calls, request, copy, view, sourceId, updated }
 }
+
+test('the single file for Supabase Dashboard matches the CLI function', checkEditorCopy)
+
+test('the public startup check never reads storage, exposes configuration or grants access', async (t) => {
+  const { request, calls } = gallery(t)
+  const check = await request('/health', 'GET', null, '')
+  assert.equal(check.status, 200)
+  assert.deepEqual(await check.json(), { service: 'childhood-media', status: 'ok' })
+  assert.match(check.headers.get('cache-control'), /no-store/)
+  assert.equal((await request('/health', 'POST', null, '')).status, 401)
+  assert.equal((await request('/health/inventory', 'GET', null, '')).status, 401)
+  assert.deepEqual(calls, [])
+})
 
 test('private operations need an administrator and bind list and inventory to the configured bucket', async (t) => {
   const { request, calls } = gallery(t)

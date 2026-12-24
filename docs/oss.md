@@ -48,11 +48,25 @@
 | `PHOTO_OSS_KEY_ID` | 上述 RAM 用户的 AccessKey ID |
 | `PHOTO_OSS_KEY_SECRET` | 配套的 AccessKey Secret |
 
-4. 用已登录的 Supabase CLI 在本仓库根目录只部署新函数。把 `PROJECT_REF` 换成原项目编号。不要覆盖 `archive` 或更改其 JWT 设置。
+4. 只部署新函数 `childhood-media`。网页和命令行任选其一。不要覆盖 `archive`、更改它的 JWT 设置或修改项目的签名密钥。如果凭证曾外泄，请先在 RAM 禁用旧密钥，生成新凭证并替换上面两项密钥。
+
+**网页部署**
+
+1. 在原项目打开 **Edge Functions → Functions → Deploy a new function → Via Editor**。若已有同名函数，先核实其用途并备份代码。
+2. 打开[网页编辑器单文件版](childhood-media.ts)，点击 Raw 复制完整源码，替换编辑器中 `index.ts` 的全部示例代码。密钥从 Secrets 自动读取，无需填入源码。
+3. 将 **Function name** 填为 `childhood-media`，点击 **Deploy function**。部署成功后在这个新函数的 **Settings → Function configuration** 中关闭 **Verify JWT with legacy secret** 并点 **Save changes**。新函数会逐次验证图片访问及管理员权限。保留其他函数的现有设置。
+
+**命令行部署**
+
+用已登录的 Supabase CLI 在本仓库根目录执行下列命令，把 `PROJECT_REF` 换成原项目编号。
 
 ```sh
 supabase functions deploy childhood-media --project-ref PROJECT_REF --no-verify-jwt
 ```
+
+**核对部署**
+
+用未登录的浏览器打开 `https://PROJECT_REF.supabase.co/functions/v1/childhood-media/health`。应返回 `{"service":"childhood-media","status":"ok"}`。这只确认函数能启动并接收匿名请求，未读取文件或验证 OSS 读写权限。
 
 新函数的图片路由允许匿名请求，每次读取都先调用原来的 `cms_media_is_live` 校验授权及下载权。管理操作使用调用者 JWT 经 `cms_is_admin` 核验。服务端通过官方 SDK 签名，前端只收图片字节。不要给函数配置公开缓存。确认未登录访问 `/functions/v1/childhood-media/inventory` 返回 401，非管理员返回 403。
 
@@ -87,5 +101,7 @@ select cms_private.activate_oss();
 - **程序不删除源文件，也不会自动降低 Supabase 已用空间。** 释放原配额是另一项需要站主明确授权的操作。先独立回读核对完整目标与离线备份，验证没有旧链接、旧后台、历史版本或其他站点依赖原文件，再制定逐项清单。不要清空桶，不要直接删除 `storage.objects` 数据行。
 
 ## 测试范围
+
+维护时修改 `supabase/functions/childhood-media/` 后运行 `node scripts/edge-editor.mjs` 生成网页编辑器版本。测试会检查两个版本一致。
 
 `node --test tests/oss.test.mjs` 离线检查越权、撤回、重试、内容冲突、原件保护与回退。开发联调用本机 Supabase、合成样本、Deno 处理器和第二个私有测试桶模拟 OSS，另行检查 SDK 签名。上线前还需用站主账号验证实际 OSS 权限、区域网络、平台限制和账单。

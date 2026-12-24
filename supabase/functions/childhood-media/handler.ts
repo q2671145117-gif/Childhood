@@ -228,6 +228,10 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers })
       const url = new URL(req.url)
       const path = url.pathname.replace(/^(?:\/functions\/v1)?\/childhood-media(?=\/)/, '')
+      // Prove the function booted behind the public gateway, without
+      // accessing the database, storage or any information about a user.
+      if (path === '/health' && req.method === 'GET')
+        return json({ service: 'childhood-media', status: 'ok' })
       const publicFile = /^\/media\/([^/]+)\/([^/]+)$/.exec(path)
       if (publicFile) {
         const [, key, variant] = publicFile
