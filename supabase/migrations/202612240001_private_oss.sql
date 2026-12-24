@@ -171,7 +171,9 @@ begin
   ) used where not cms_private.complete_oss_photo(used.media_key)) then
     raise exception '存在不完整的照片，请核对草稿、回收站与公开版本';
   end if;
-  update cms_private.childhood_storage set mode='oss';
+  update cms_private.childhood_storage set mode='oss'
+    where singleton is true and mode='copy' and destination is not null;
+  if not found then raise exception '存储配置已变化，请重新核对迁移目标'; end if;
 end $$;
 
 revoke all on function public.childhood_site_read() from public,anon,authenticated;
