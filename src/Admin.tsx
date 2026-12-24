@@ -1291,6 +1291,22 @@ function PeopleEditor(form: FormProps) {
 type Modal = 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset' | 'people' | 'publish' | 'unpublish'
 export default function Admin() {
   const { photos, trash, settings, ready, writable, cloud, settingsAvailable, warning } = useLibrary()
+  const [CloudMove, setCloudMove] = useState<typeof import('./CloudMove').default>()
+  useEffect(() => {
+    if (!cloud || !ready || !writable) return
+    let active = true
+    async function prepare() {
+      const { previewStorage: mode } = await import('./cloud/objects')
+      if (!active || (mode !== 'copy' && mode !== 'oss')) return
+      const { default: Entry } = await import('./CloudMove')
+      if (active) setCloudMove(() => Entry)
+    }
+    void prepare().catch(() => undefined)
+    return () => {
+      active = false
+      setCloudMove(undefined)
+    }
+  }, [cloud, ready, writable])
   const [bin, setBin] = useState(false)
   const [checked, setChecked] = useState<string[]>([])
   const [modal, setModal] = useState<Modal | null>(null)
@@ -1400,6 +1416,7 @@ export default function Admin() {
             返回网站
           </a>
           <Transfer cloud={cloud} />
+          {cloud && ready && writable && CloudMove && <CloudMove disabled={busy} />}
           {cloud ? (
             <>
               <button disabled={!writable || busy} onClick={() => show('people')}>

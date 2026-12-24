@@ -1,4 +1,5 @@
 import { chineseError, client } from './client'
+import { mediaRequest, storageMode } from './objects'
 
 // The existing CMS checks for these exact private WebP objects. Reuse its
 // EXIF normalization and rendering pipeline so retries stay compatible.
@@ -165,7 +166,14 @@ async function decodePhoto(file: Blob, orientation: number) {
   return { width, height, paint, close: () => bitmap.close() }
 }
 
-async function uploaded(key: string) {
+async function uploaded(key: string, oss: boolean): Promise<Set<string>> {
+  if (oss) {
+    const response = await mediaRequest('/list/' + key)
+    const names: unknown = await response.json().catch(() => null)
+    if (!Array.isArray(names) || !names.every((name) => typeof name === 'string'))
+      throw Error('读取私密照片文件清单失败，请重试。')
+    return new Set(names)
+  }
   const { data, error } = await client.storage.from('cms-media').list(key, { limit: 10 })
   if (error) throw new Error(chineseError(error, '读取私密照片文件失败。'))
   return new Set(data.map((entry) => entry.name))
@@ -200,8 +208,8 @@ async function toWebP(context: CanvasRenderingContext2D, quality: number) {
 }
 
 export async function storeMedia(key: string, file: Blob, orientation: number) {
-  const storage = client.storage.from('cms-media')
-  let existing = await uploaded(key)
+  const oss = (await storageMode()) === 'oss'
+  const existing = await uploaded(key, oss)
   const { width, height, paint, close } = await decodePhoto(file, orientation)
   const generated = new Map<string, Blob>()
   const variantWidths = {} as Record<Variant, number>
@@ -242,8 +250,16 @@ export async function storeMedia(key: string, file: Blob, orientation: number) {
   }
   // Release the decoded bitmap before waiting for the network.
   for (const [filename, blob] of generated) {
-    const { error } = await storage
-      .upload(key + '/' + filename, blob, {
+    const path = key + '/' + filename
+    if (oss) {
+      // The gateway accepts an existing immutable object. On a failed
+      // response the next attempt lists committed variants before encoding.
+      await mediaRequest('/object/cms-media/' + path, { method: 'PUT', body: blob })
+      continue
+    }
+    const { error } = await client.storage
+      .from('cms-media')
+      .upload(path, blob, {
         upsert: false,
         contentType: 'image/webp',
         cacheControl: '0',
@@ -251,8 +267,8 @@ export async function storeMedia(key: string, file: Blob, orientation: number) {
       .catch((error) => ({ error }))
     if (error) {
       // A lost reply or another browser may have completed this immutable upload.
-      existing = await uploaded(key)
-      if (!existing.has(filename)) throw new Error(chineseError(error, '图片上传失败，请重试。'))
+      const confirmed = await uploaded(key, oss)
+      if (!confirmed.has(filename)) throw new Error(chineseError(error, '图片上传失败，请重试。'))
     }
   }
   return { width, height, variantWidths, ambientColor }

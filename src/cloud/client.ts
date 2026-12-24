@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 import { cloud } from './environment'
+import type { Settings } from '../types'
 
 export type ItemKind = 'photo' | 'child' | 'album' | 'chapter' | 'settings'
 export interface CmsItem {
@@ -35,6 +36,24 @@ export async function rpc<T>(name: string, args: Record<string, unknown> = {}): 
   if (data?.ok === false) throw new Error(chineseError(data.error, '服务器未确认操作，请刷新后重试。'))
   return data as T
 }
+
+export type Site = {
+  version: string
+  draft: Settings | null
+  published: boolean
+  pending: boolean
+  storage?: 'supabase' | 'copy' | 'oss'
+}
+
+export async function readSite(): Promise<Site | null> {
+  const { error, data } = await client.rpc('childhood_site_read')
+  if (error?.code === 'PGRST202') return null
+  if (error) throw Error(chineseError(error))
+  if (data?.storage !== undefined && !['supabase', 'copy', 'oss'].includes(data.storage))
+    throw Error('照片存储设置异常，请核对云端配置。')
+  return data
+}
+
 export function chineseError(error: unknown, fallback = '操作未完成，请稍后重试。') {
   const details = error && typeof error === 'object' ? (error as Record<string, unknown>) : {}
   const message = String(details.message ?? (typeof error === 'string' ? error : ''))

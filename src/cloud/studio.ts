@@ -1,9 +1,9 @@
-import { client, fetchItems, rpc, chineseError, type CmsItem } from './client'
+import { client, fetchItems, rpc, chineseError, readSite, type CmsItem, type Site } from './client'
 import { createPerson, changePhotos, releasePhotos, uploadOne } from './photos'
+import { mediaRequest, storageMode, setPreviewStorage } from './objects'
 import { emptySettings } from './settings'
 import type { Change, Photo, Person, Progress, Settings, Upload, UploadReport } from '../types'
 
-type Site = { version: string; draft: Settings | null; published: boolean; pending: boolean }
 export type Studio = {
   site: Site | null
   rows: Map<string, CmsItem>
@@ -28,16 +28,10 @@ function nicknameOnly(row: CmsItem) {
   )
 }
 
-async function readSite(): Promise<Site | null> {
-  const { error, data } = await client.rpc('childhood_site_read')
-  if (error?.code === 'PGRST202') return null
-  if (error) throw Error(chineseError(error))
-  return data
-}
-
 export async function loadStudio(): Promise<Studio> {
   if ((await rpc<boolean>('cms_is_admin')) !== true) throw Error('此账号没有管理员权限。')
   const [list, site] = await Promise.all([fetchItems(), readSite()])
+  setPreviewStorage(site)
   const members = new Map<string, Person>()
   for (const row of list) {
     if (row.kind === 'child' && !row.deleted_at)
@@ -138,6 +132,10 @@ async function digest(bytes: ArrayBuffer) {
 // Existing CMS stores only renderable WebP derivatives. Retain a migrated
 // original separately, never in a path served by the public Edge function.
 async function keepOriginal(file: File, hash: string) {
+  if ((await storageMode()) === 'oss') {
+    await mediaRequest('/object/childhood-originals/' + hash, { method: 'PUT', body: file })
+    return
+  }
   const bucket = client.storage.from('childhood-originals')
   const { error } = await bucket.upload(hash, file, { upsert: false, contentType: file.type })
   if (!error) return

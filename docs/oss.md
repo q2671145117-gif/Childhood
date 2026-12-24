@@ -1,0 +1,91 @@
+# 把照片文件迁到阿里云 OSS
+
+**默认不切换。** GitHub Pages 只发布网页。新版后台登录后，只有配置迁移目标的项目能看到「迁移照片存储」。不需要把已有云端照片逐张传一遍。
+
+| 阶段 | 照片上传 | 访客读取 |
+| --- | --- | --- |
+| 保持现状 | Supabase 私有桶 | 原公开接口按次鉴权 |
+| 复制并核验 | 仍写入旧桶，建议暂停两站上传 | 由站主另行切换公开图片地址，可退回旧地址 |
+| 正式启用 | 新版写入 OSS 私有桶 | 逐次鉴权后读取已核验文件，故障时尝试同路径旧副本 |
+
+迁移范围包括 `cms-media` 的五种 WebP 文件和 `childhood-originals` 中已有的私密原件，也包括未发布和回收站中的文件。普通上传历来只存五种展示规格，请另存相机原片。其他桶、数据库、Auth 账号、策展配置和浏览器 IndexedDB 不搬动。目录仍由原 `archive` 服务生成。GitHub Pages 与 Supabase 仍在调用链中，**不能保证所有数据仅在中国内地处理**。涉及儿童资料，请在正式操作前确认学校、监护人的授权和数据存储及跨境处理要求。
+
+## 1. 先看预算，建立空的私有桶
+
+1. 核对 [Supabase 用量](https://supabase.com/dashboard) 的组织、项目、Storage 和流量。组织总量可能来自多个项目。备份数据库、两个源桶和浏览器本地档案，保留可恢复的离线副本。迁移期间暂停批量导入。
+2. 先看[新用户免费试用条件](https://help.aliyun.com/zh/oss/free-quota-for-new-users)，再用自己的阿里云中国站账号开通 OSS。可用支付宝[充值](https://help.aliyun.com/zh/user-center/support/faq-about-payments)。在[OSS 控制台](https://oss.console.aliyun.com/)新建空桶，选华东 1 杭州、标准存储、本地冗余、私有、阻止公共访问。桶名不要含人名或学校资料。保持版本控制未开启，避免禁覆盖语义失效。不要设置自动删除、归档或公共读策略。签名访问需允许无 Referer。无需向浏览器开放桶的 CORS。
+3. 先按量付费，设置低额费用预警并查看日账单。预警无法硬性封顶。按 0.12 元/GB/月存储、白天外网下行 0.50 元/GB 估算，1.13 GB 存储约 0.14 元/月，另有 10 GB 下行时约 5.14 元/月。第一次全量回读 1.13 GB 约 0.57 元。请求、地域、时段、优惠及实际计费以[现行价目表](https://www.aliyun.com/price/detail/oss)为准。Supabase 侧的源文件读取、函数调用和向访客传图还会占用其额度。
+
+## 2. 站主配置服务
+
+以下步骤需要原项目和新桶的管理权限。不要把密钥发给他人，或放入 VITE 变量、GitHub、仓库和聊天记录。
+
+1. 用 [RAM](https://ram.console.aliyun.com/) 建立单独的程序访问用户，仅授予下面的权限。把两处 `YOUR_BUCKET` 换成空桶名。不授予删除、列桶或管理权限，不使用阿里云主账号密钥。
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["oss:GetObject", "oss:PutObject"],
+      "Resource": [
+        "acs:oss:*:*:YOUR_BUCKET/cms-media/*",
+        "acs:oss:*:*:YOUR_BUCKET/childhood-originals/*"
+      ]
+    }
+  ]
+}
+```
+
+2. 在**原 Supabase 项目**确认已安装 [新版策展迁移](../supabase/migrations/202612120001_childhood.sql)，对照已部署的 `childhood_site_read`、`photo_media_ready` 与 `assert_media` 是否有其他定制。确认授权和备份后，在 SQL Editor 仅执行一次 [OSS 增量 SQL](../supabase/migrations/202612240001_private_oss.sql)。它给管理员读取结果增加存储模式，扩展两项完整性检查，增加私有校验记录和服务端接口。未修改旧策展内容或 Storage 策略。遇到版本不匹配请停下核对，不要重置项目或执行全量 db push。
+3. 在 Supabase 的 **Edge Functions → Secrets** 中配置下列四项，值由站主直接填写。不要改 GitHub Pages 的三个公开变量。
+
+| 名称 | 值 |
+| --- | --- |
+| `PHOTO_OSS_REGION` | `cn-hangzhou`，或实际的内地地域 ID |
+| `PHOTO_OSS_BUCKET` | 桶名，不带域名 |
+| `PHOTO_OSS_KEY_ID` | 上述 RAM 用户的 AccessKey ID |
+| `PHOTO_OSS_KEY_SECRET` | 配套的 AccessKey Secret |
+
+4. 用已登录的 Supabase CLI 在本仓库根目录只部署新函数。把 `PROJECT_REF` 换成原项目编号。不要覆盖 `archive` 或更改其 JWT 设置。
+
+```sh
+supabase functions deploy childhood-media --project-ref PROJECT_REF --no-verify-jwt
+```
+
+新函数的图片路由允许匿名请求，每次读取都先调用原来的 `cms_media_is_live` 校验授权及下载权。管理操作使用调用者 JWT 经 `cms_is_admin` 核验。服务端通过官方 SDK 签名，前端只收图片字节。不要给函数配置公开缓存。确认未登录访问 `/functions/v1/childhood-media/inventory` 返回 401，非管理员返回 403。
+
+## 3. 复制并核对
+
+核实地域和目标后，在 SQL Editor 单独运行下面的命令。首次准备后锁定该目标，以免混用校验记录。
+
+```sql
+select cms_private.prepare_oss('YOUR_BUCKET', 'cn-hangzhou');
+```
+
+刷新[照片管理](https://q2671145117-gif.github.io/Childhood/#/admin)，打开「迁移照片存储」。核对文件数、原件数、总大小和预算，确认后点「开始迁移」。浏览器只传递工作清单。每次最多两个文件，源端读取后禁止覆盖写入，回读目标逐一比对字节数和 SHA-256。支持暂停、断线后重新扫描及重试。已核验项目按源文件标识、更新时间和大小复用记录。复扫检查记录和清单，不重复下载已核验目标。
+
+遇到不支持的路径、五种规格缺失、内容冲突或上传限制时，先保留两侧文件并排查。单个 WebP 规格上限 20 MiB，已有原件上限 64 MiB，平台请求大小、内存或超时限制可能更低。禁止靠删除文件或手改校验记录通过检查。
+
+## 4. 先验证访问，再切换写入
+
+1. 暂停新旧后台上传，关闭旧管理标签页，再扫描一次。确认全部核验且无异常。用一张已授权照片的公开路径，将地址中的 `/functions/v1/archive/media/` 临时改成 `/functions/v1/childhood-media/media/`，核对大小、显示和 OSS 读请求记录。旧文件可能触发回退，只看到图片不足以证明读到了 OSS。验证未授权路径为 404，私密原件无法匿名读取。
+2. 确认原版 [archive 函数入口](https://github.com/q2671145117-gif/Childhood-in-Light/blob/8ade29f350420f7dd3f0a4087d66bec4ec18922a/supabase/functions/archive/index.ts)支持 `ARCHIVE_PUBLIC_BASE`。安全保存原设置或记录原先未设置的情况。把 Supabase 函数 Secret `ARCHIVE_PUBLIC_BASE` 设为 `https://PROJECT_REF.supabase.co/functions/v1/childhood-media`，不加 `/media`。**这一步会影响共享该目录的新旧两个网站。** 保持 `VITE_PUBLIC_ARCHIVE_URL` 仍指向 `/functions/v1/archive`。确认匿名目录返回的图片地址已变化，在两站和不同设备检查封面、缩略图、原幅、撤回及下载限制。若失败，恢复原 Secret 后停止切换。
+3. 全部通过后，站主在 SQL Editor 单独执行下列命令，允许新版新增文件写到 OSS。任何错误都应保留现状排查。
+
+```sql
+select cms_private.activate_oss();
+```
+
+4. 刷新新版后台，先用一张无个人信息的测试图片核对上传、私密预览、授权发布、另一台设备查看、撤回原链接返回 404 和回收站恢复。检查 OSS 中新增五种文件且旧桶没有继续增长。旧后台若直连 Supabase Storage，无法预览仅存于 OSS 的新增文件，旧端上传仍占原配额。后续使用新版上传。
+
+## 5. 回退与源文件保护
+
+- 启用新写入前可随时停止复制。若改过 `ARCHIVE_PUBLIC_BASE`，恢复原值或原先的未设置状态。新旧副本均保留。再次开始时应核对相同目标。
+- 产生 OSS 独有文件后，遇到故障应暂停写入并保留新读接口，优先恢复原目标访问。退回旧服务前需要反向复制并逐项核验所有新增文件及私密原件。只改地址会造成部分照片无法访问。
+- **程序不删除源文件，也不会自动降低 Supabase 已用空间。** 释放原配额是另一项需要站主明确授权的操作。先独立回读核对完整目标与离线备份，验证没有旧链接、旧后台、历史版本或其他站点依赖原文件，再制定逐项清单。不要清空桶，不要直接删除 `storage.objects` 数据行。
+
+## 测试范围
+
+`node --test tests/oss.test.mjs` 离线检查越权、撤回、重试、内容冲突、原件保护与回退。开发联调用本机 Supabase、合成样本、Deno 处理器和第二个私有测试桶模拟 OSS，另行检查 SDK 签名。上线前还需用站主账号验证实际 OSS 权限、区域网络、平台限制和账单。

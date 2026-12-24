@@ -1,0 +1,4 @@
+[functions.childhood-media]
+# Public images use cms_media_is_live. Admin requests validate the user's JWT
+# against the existing administrator list via PostgREST.
+verify_jwt = false

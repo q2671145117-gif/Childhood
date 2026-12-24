@@ -1,0 +1,22 @@
+.admin .adm-move progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 560px) {
+  .admin .adm-top:has(.adm-move-open) {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    gap: 12px;
+  }
+  .admin .adm-top:has(.adm-move-open) > button:nth-of-type(3) {
+    justify-self: start;
+  }
+  .admin .adm-top:has(.adm-move-open) > :is(.adm-move-open, button:last-child) {
+    justify-self: end;
+  }
+  .admin .adm-top:has(.adm-move-open) .adm-move header button svg {
+    display: block;
+  }
+}

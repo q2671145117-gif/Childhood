@@ -16,19 +16,19 @@ export default function AdminImage({
   const [preview, setPreview] = useState<{ path: string; src?: string }>()
   useEffect(() => {
     if (!path) return
-    let active = true
+    const controller = new AbortController()
+    const signal = controller.signal
     let src: string | undefined
     async function load() {
       try {
-        const { client } = await import('./cloud/client')
-        if (!active) return
-        const { data, error } = await client.storage.from('cms-media').download(path)
-        if (!active) return
-        if (error) throw error
+        const { previewBlob } = await import('./cloud/objects')
+        if (signal.aborted) return
+        const data = await previewBlob(path, signal)
+        if (signal.aborted) return
         src = URL.createObjectURL(data)
         setPreview({ path, src })
       } catch {
-        if (active) setPreview({ path })
+        if (!signal.aborted) setPreview({ path })
       }
     }
     const observer = new IntersectionObserver(
@@ -42,7 +42,7 @@ export default function AdminImage({
     )
     observer.observe(ref.current!)
     return () => {
-      active = false
+      controller.abort()
       observer.disconnect()
       if (src) URL.revokeObjectURL(src)
     }
