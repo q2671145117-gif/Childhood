@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './store'
-import type { Person, Photo, Settings, Upload, UploadReport } from './types'
+import type { Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
 import AdminImage from './AdminImage'
 import Transfer from './Transfer'
 import './admin.css'
@@ -1288,7 +1288,132 @@ function PeopleEditor(form: FormProps) {
   )
 }
 
-type Modal = 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset' | 'people' | 'publish' | 'unpublish'
+function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
+  const { cloud } = useLibrary()
+  const submitting = useRef(false)
+  const [review, setReview] = useState<TrashReview[]>()
+  const [problem, setProblem] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [done, setDone] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const targets = items.map(({ id, trashVersion }) => ({ id, version: trashVersion }))
+    async function prepare() {
+      if (!cloud) return targets
+      const { previewTrash } = await import('./cloud/trash')
+      return previewTrash(targets, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]))
+    }
+    void prepare()
+      .then((result) => {
+        if (!controller.signal.aborted) setReview(result)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setProblem(e instanceof Error ? e.message : '暂时无法核对删除清单。')
+      })
+    return () => controller.abort()
+  }, [cloud, items])
+
+  const count = items.length
+  const files = review?.reduce((n, entry) => n + (entry.files ?? 0), 0)
+  const shared = review?.some((entry) => entry.shared)
+  const pending = review?.some((entry) => entry.pending)
+  return (
+    <Sheet {...form} compact title={`永久删除 · ${count} 张`}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!review || !confirmed || form.busy || submitting.current) return
+          submitting.current = true
+          void form.commit({ purge: review, onProgress: setDone }, `${count} 张照片已永久删除`)
+        }}
+      >
+        <div className="adm-body adm-fields">
+          <div className="adm-purge-list">
+            {items.map((photo, i) => (
+              <div key={photo.id}>
+                <AdminImage photo={photo} alt="" loading="lazy" />
+                <div>
+                  <b>{photo.title || '未命名照片'}</b>
+                  <p className="adm-note">
+                    {photo.date} · {categories[photo.category]}
+                    {review?.[i].files && ` · ${review[i].files} 个文件`}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          {problem ? (
+            <div>
+              <p role="alert">{problem}</p>
+              <a
+                className="adm-setup"
+                target="_blank"
+                rel="noopener noreferrer"
+                href="https://github.com/q2671145117-gif/Childhood/blob/main/docs/trash.md"
+              >
+                查看云端配置说明
+              </a>
+            </div>
+          ) : !review ? (
+            <p aria-live="polite">正在核对照片和文件归属…</p>
+          ) : (
+            <>
+              {cloud ? (
+                <div>
+                  <p>
+                    将删除所选照片的档案、历史版本和独占的 {files} 个文件，包括私密原件（如有）。阿里云 OSS 和
+                    Supabase 中的对应副本会一起删除。
+                  </p>
+                  <p className="adm-note">
+                    {shared ? '有共用原件。未选照片仍在使用的文件会保留。' : '其他照片的文件会保留。'}
+                    同一文件的两份副本只计一次。
+                  </p>
+                  {pending && (
+                    <p className="adm-note">包含上次未完成的清理，部分文件可能已删除。确认后会继续核对。</p>
+                  )}
+                </div>
+              ) : (
+                <p>将从本机演示库永久移除所选照片，并清除对应的本机上传文件。云端照片不受影响。</p>
+              )}
+              <label className="adm-inline adm-danger">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  disabled={form.busy}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                />
+                我已核对这 {count} 张照片，知道删除后无法恢复。
+              </label>
+            </>
+          )}
+        </div>
+        <footer>
+          {form.busy && (
+            <span aria-live="polite">
+              已完成 {done} / {count}
+            </span>
+          )}
+          <button type="button" className="adm-btn" onClick={form.close} disabled={form.busy}>
+            取消
+          </button>
+          <button type="submit" className="adm-btn adm-purge" disabled={!review || !confirmed || form.busy}>
+            {form.busy ? (
+              <>
+                <LoaderCircle className="adm-spinner" />
+                删除中
+              </>
+            ) : (
+              `永久删除 ${count} 张`
+            )}
+          </button>
+        </footer>
+      </form>
+    </Sheet>
+  )
+}
+
+type Modal =
+  'purge' | 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset' | 'people' | 'publish' | 'unpublish'
 export default function Admin() {
   const { photos, trash, settings, ready, writable, cloud, settingsAvailable, warning } = useLibrary()
   const [CloudMove, setCloudMove] = useState<typeof import('./CloudMove').default>()
@@ -1323,6 +1448,7 @@ export default function Admin() {
   }, [notice])
   function show(type: Modal, items: Photo[] = []) {
     if (!writable || busy) return
+    setNotice('')
     setFocus(items)
     setError('')
     setModal(type)
@@ -1341,13 +1467,13 @@ export default function Admin() {
     } catch (e) {
       // A failed authorization may have refreshed the record versions underneath
       // this dialog. Never reuse the previous review or its consent checkbox.
-      if (cloud && ('action' in change || 'siteAction' in change)) {
+      if ('purge' in change || (cloud && ('action' in change || 'siteAction' in change))) {
         setModal(null)
         setChecked([])
         window.scrollTo(0, 0)
       }
       setError(
-        cloud
+        cloud || 'purge' in change
           ? e instanceof Error
             ? e.message
             : '云端保存失败，请重试。'
@@ -1482,6 +1608,9 @@ export default function Admin() {
             封面与文案
           </button>
         </div>
+        {bin && !!list.length && (
+          <p className="adm-note">点开照片或勾选多张，可恢复或永久删除。每次删除前都需要确认。</p>
+        )}
         {ready && (
           <Catalogue
             key={String(bin)}
@@ -1522,6 +1651,12 @@ export default function Admin() {
                 </>
               )}
             </button>
+            {bin && (
+              <button className="adm-bin-delete" onClick={() => show('purge', selected)}>
+                <Trash2 />
+                永久删除
+              </button>
+            )}
           </div>
         )}
         {notice && (
@@ -1536,6 +1671,7 @@ export default function Admin() {
           ))}
         </datalist>
       </div>
+      {modal === 'purge' && <PurgeSheet {...form} items={focus} />}
       {modal === 'edit' && <PhotoEditor {...form} items={focus} />}
       {modal === 'upload' && <UploadPhotos {...form} />}
       {modal === 'site' && <SiteEditor {...form} {...{ photos, settings }} />}
@@ -1588,7 +1724,18 @@ export default function Admin() {
             <Actions
               {...form}
               label={modal === 'reset' ? '确认重置' : confirmations[modal][0] + ' · ' + focus.length}
-            />
+            >
+              {modal === 'restore' && (
+                <button
+                  type="button"
+                  className="adm-danger"
+                  disabled={busy}
+                  onClick={() => show('purge', focus)}
+                >
+                  永久删除
+                </button>
+              )}
+            </Actions>
           </form>
         </Sheet>
       )}

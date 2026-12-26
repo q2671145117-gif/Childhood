@@ -75,6 +75,7 @@ export async function loadStudio(): Promise<Studio> {
       published: isLive(row),
       pending: row.status === 'draft',
       deleted: !!row.deleted_at,
+      trashVersion: row.deleted_at ? row.updated_at : undefined,
       metadata: d,
       downloadAllowed: d.downloadAllowed === true,
     }
@@ -203,6 +204,15 @@ export async function saveBatch(
 
 export async function writeStudio(studio: Studio, change: Change) {
   if ('reset' in change) throw Error('云端档案不支持演示重置。')
+  if ('purge' in change) {
+    for (const { id, version } of change.purge) {
+      const row = studio.rows.get('photo:' + id)
+      if (!row?.deleted_at || row.data.homeOnly || !version || row.updated_at !== version)
+        throw Error('回收站已变化，请重新核对照片。')
+    }
+    const { purgeTrash } = await import('./trash')
+    return purgeTrash(change.purge, change.onProgress)
+  }
   if ('uploads' in change) return saveBatch(studio, change.uploads, change.onProgress)
   if ('newPerson' in change) {
     await createPerson(change.newPerson, studio.people)

@@ -22,6 +22,7 @@ export type Photo = {
   child: string
   caption: string
   deleted?: boolean
+  trashVersion?: string
   cloud?: boolean
   photographerId?: string
   photographerLabel?: string
@@ -60,7 +61,10 @@ export type UploadReport = { saved: number; duplicates: string[]; failed: { id: 
 export type Settings = { covers: string[]; intro: string; letter: string }
 export type GalleryProps = { photos: Photo[]; open: (list: Photo[], index: number, mode?: 'play') => void }
 export type Progress = (done: number, total: number) => void
+export type TrashTarget = { id: string; version?: string }
+export type TrashReview = TrashTarget & { stamp?: string; files?: number; shared?: number; pending?: boolean }
 export type Change =
+  | { purge: TrashReview[]; onProgress?: Progress }
   | { uploads: Upload[]; onProgress?: Progress }
   | { ids: string[]; patch: Edits }
   | { settings: Partial<Settings> }

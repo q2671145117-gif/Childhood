@@ -782,3 +782,53 @@ body:has(.admin dialog[open]) {
     padding-left: 5px;
   }
 }
+
+.admin .adm-bulk .adm-bin-delete {
+  color: #ffc4ae;
+}
+.admin .adm-danger {
+  color: #923c2a;
+  margin-right: auto;
+  cursor: pointer;
+}
+.admin .adm-danger input {
+  accent-color: #923c2a;
+}
+.admin .adm-purge {
+  color: white;
+  background: #963e2b;
+  border-color: transparent;
+}
+.admin .adm-purge:hover:not(:disabled) {
+  color: white;
+  background: #793222;
+}
+.admin .adm-setup {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-top: 8px;
+}
+.admin .adm-purge-list {
+  max-height: min(35dvh, 300px);
+  overflow: auto;
+  flex-shrink: 0;
+  overscroll-behavior: contain;
+}
+.admin .adm-purge-list > div {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.admin .adm-purge-list > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.admin .adm-purge-list img {
+  width: 74px;
+  height: 62px;
+  object-fit: contain;
+  background: #eeece6;
+}

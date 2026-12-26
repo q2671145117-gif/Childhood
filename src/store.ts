@@ -208,7 +208,15 @@ async function write<T>(
   return result
 }
 export async function save(change: Change): Promise<UploadReport | void> {
-  if (cloud) return write((adapter, snapshot) => adapter.writeStudio(snapshot, change), 'uploads' in change)
+  if (cloud) {
+    try {
+      return await write((adapter, snapshot) => adapter.writeStudio(snapshot, change), 'uploads' in change)
+    } catch (error) {
+      // A batch stops on its first failure. Earlier photos may already be gone.
+      if ('purge' in change) await refreshAdmin().catch(() => {})
+      throw error
+    }
+  }
   if ('action' in change || 'siteAction' in change || 'newPerson' in change)
     throw Error('还未启用云端照片库。')
   return local.saveLocal(change)
