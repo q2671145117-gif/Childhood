@@ -66,6 +66,9 @@
 .sheet-date span {
   white-space: nowrap;
 }
+.sheet-date[data-filtered] {
+  color: #895723;
+}
 .index-count {
   color: #655f53;
   font-size: 0.92em;
@@ -175,6 +178,62 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.contact-line button > .contact-match {
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 6px;
+  gap: 3px;
+}
+.contact-match > span {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.contact-match small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: #685f51;
+  font: 400 clamp(12px, 0.89vw, 15px)/1.4 var(--ui);
+  letter-spacing: 0.035em;
+}
+.contact-match mark {
+  color: var(--ink);
+  background: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath fill='%23f7d773' fill-opacity='.72' d='M1 7 Q31 4 99 1 L96 5 L100 15 Q70 13 2 20 L4 16 L0 13Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 52%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contact-match mark {
+    animation: index-pencil 0.42s cubic-bezier(0.17, 0.72, 0.22, 1) both;
+  }
+  .index-count b {
+    display: inline-block;
+  }
+  .index-tools .sheet-date span,
+  .index-tools .index-count b,
+  .index-empty {
+    animation: index-expose 0.36s cubic-bezier(0.17, 0.72, 0.22, 1) both;
+  }
+}
+@keyframes index-pencil {
+  from {
+    background-size: 0 52%;
+  }
+}
+@keyframes index-expose {
+  from {
+    opacity: 0.3;
+    transform: translateY(4px);
+  }
 }
 .contact-line button[aria-current] i {
   color: #a96d13;

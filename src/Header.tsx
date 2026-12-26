@@ -4,11 +4,19 @@ import { Star } from './Star'
 import { useSelection } from './selection'
 import { Camera } from './Marks'
 import { routes, ways } from './chapters'
+import ChapterSketch from './ChapterSketch'
+import AmbientFilm from './AmbientFilm'
 import Sound from './Sound'
 import type { Photo } from './types'
 import './header.css'
 
-type HeaderProps = { page: string; prepare: (page: string) => void; photos: Photo[] }
+type HeaderProps = {
+  film: boolean
+  covered: boolean
+  page: string
+  prepare: (page: string) => void
+  photos: Photo[]
+}
 const signatures = [
   'Childhood in Light',
   'Through my eyes',
@@ -31,7 +39,7 @@ function prints(photos: Photo[]) {
   return [pick(), teacher, children, pick(), pick(), pick()]
 }
 
-export function Header({ page, prepare, photos }: HeaderProps) {
+export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   const [expanded, expand] = useState(false)
   const [fold, open] = useState<string>()
   const header = useRef<HTMLElement>(null)
@@ -228,18 +236,22 @@ export function Header({ page, prepare, photos }: HeaderProps) {
               {visible &&
                 (methods.length ? (
                   <div className="quick-links" role="group" aria-label={title + '的浏览方式'}>
-                    {methods.map(({ path: link, label, icon: Icon, description }) => (
+                    {methods.map(({ path: link, label, description }) => (
                       <a
                         key={link}
                         onPointerEnter={() => prepare(link)}
                         onFocus={() => prepare(link)}
                         href={link}
                         onClick={() => go(link)}
-                        title={description}
+                        aria-label={label}
                         aria-current={link === path ? 'location' : undefined}
                       >
-                        <Icon aria-hidden />
-                        <span>{label}</span>
+                        {!expanded && <ChapterSketch path={link} />}
+                        <span>
+                          {label}
+                          {!expanded && <small>{description}</small>}
+                        </span>
+                        {!expanded && <ArrowUpRight aria-hidden />}
                       </a>
                     ))}
                   </div>
@@ -286,6 +298,7 @@ export function Header({ page, prepare, photos }: HeaderProps) {
           <span aria-hidden>{selected.length}</span>
         </a>
       )}
+      {film && <AmbientFilm path={path} covered={covered || expanded} />}
       <Sound page={page} />
       <button
         ref={toggle}

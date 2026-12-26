@@ -42,6 +42,7 @@ export const Growth = room(() => import('./Growth').then((m) => m.default))
 export const Future = room(() => import('./Future').then((m) => m.default))
 export const Screening = room(() => import('./Screening').then((m) => m.default))
 export const Find = room(() => import('./Find').then((m) => m.default))
+export const PassageGallery = room(() => import('./PassageGallery').then((m) => m.default))
 export const LightHall = room(() => import('./LightHall').then((m) => m.default))
 export const DryingLine = room(() => import('./DryingLine').then((m) => m.default))
 export const ColorStudy = room(() => import('./ColorStudy').then((m) => m.default))
@@ -69,10 +70,12 @@ const chapter = new Map<string, Room>([
 const interior = new Map<string, Room>([
   ['teacher', LightHall],
   ['teacher/spreads', Spreads],
+  ['teacher/passage', PassageGallery],
   ['teacher/index', Contact],
   ['kids', DryingLine],
   ['kids/wall', PhotoWall],
   ['kids/colors', ColorStudy],
+  ['kids/passage', PassageGallery],
   ['kids/index', Contact],
   ['dates', Orbit],
   ['dates/year', Annual],

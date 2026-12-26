@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import {
+  ArrowRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -29,6 +31,7 @@ type Props = {
   index: number
   onClose: () => void
   onScreening?: () => void
+  onDay?: (date: string) => void
   onIndex: (index: number) => void
 }
 type Point = { x: number; y: number }
@@ -48,6 +51,77 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const translate = (x: number, y: number) => 'translate3d(' + x + 'px,' + y + 'px,0)'
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+// The film ruler is quick for browsing. Beyond a few hundred frames, one
+// pixel on a phone spans several prints. Offer an exact frame number too.
+function FrameNumber({ list, index, go }: { list: Photo[]; index: number; go: (n: number) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [entry, change] = useState(String(index + 1))
+  const digits = entry.normalize('NFKC').trim()
+  const frame = /^\d+$/.test(digits) ? Number(digits) - 1 : -1
+  const candidate = list[frame]
+  const [proof, expose] = useState(list[index])
+  useLayoutEffect(() => {
+    input.current?.focus({ preventScroll: true })
+    input.current?.select()
+  }, [])
+  useLayoutEffect(() => {
+    if (!candidate) return
+    const timer = window.setTimeout(() => expose(candidate), 160)
+    return () => window.clearTimeout(timer)
+  }, [candidate])
+  return (
+    <form
+      className="pv-dial"
+      id="pv-dial"
+      aria-label="跳转到指定照片"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (candidate) go(frame)
+      }}
+    >
+      <div className="pv-proof" aria-live="polite" aria-atomic="true">
+        <div>{candidate && proof === candidate && <img src={candidate.thumb} alt="" />}</div>
+        <div>
+          {candidate ? (
+            <>
+              <strong>{candidate.title}</strong>
+              <time dateTime={candidate.date}>{candidate.date.replaceAll('-', ' . ')}</time>
+            </>
+          ) : (
+            <strong>请输入 1 至 {list.length} 的序号</strong>
+          )}
+        </div>
+      </div>
+      <div className="pv-dial-row">
+        <button type="button" onClick={() => go(0)}>
+          首张
+        </button>
+        <label>
+          第
+          <input
+            ref={input}
+            value={entry}
+            onChange={(e) => change(e.target.value)}
+            aria-label="照片序号"
+            aria-invalid={!candidate}
+            inputMode="numeric"
+            enterKeyHint="go"
+            autoComplete="off"
+          />
+          张
+        </label>
+        <button type="submit" aria-label="跳转" disabled={!candidate}>
+          <ArrowRight />
+        </button>
+        <button type="button" onClick={() => go(list.length - 1)}>
+          末张
+        </button>
+      </div>
+    </form>
+  )
+}
+
 // Keep the existing layer in view while a sharper image loads. Only zoom can
 // request an original, and the separate, permissioned download URL stays a link.
 function Exposure({
@@ -150,12 +224,14 @@ export default function Viewer({
   onIndex,
   onClose,
   onScreening,
+  onDay,
   autoplay,
   pickedAt,
   returning,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
+  const counter = useRef<HTMLButtonElement>(null)
   const spring = useRef<Animation | null>(null)
   const pending = useRef<Point | null>(null)
   const fingers = useRef(new Map<number, Point>())
@@ -173,6 +249,8 @@ export default function Viewer({
   const [dragging, setDragging] = useState(false)
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
+  const [dial, setDial] = useState(false)
+  const [previous, retain] = useState<Photo>()
   const photo = list[index]
   const selected = useSelection()
   const lit = selected.includes(photo.id)
@@ -199,6 +277,8 @@ export default function Viewer({
       : ''
   const download = photo.cloud ? photo.downloadAllowed && photo.downloadSrc : photo.src
   const many = list.length > 1
+  const long = list.length > 24
+  const day = '#/dates/' + photo.date
   const wrap = (n: number) => (n + list.length) % list.length
   const projection = useProjection(
     photo,
@@ -210,7 +290,7 @@ export default function Viewer({
     autoplay,
   )
   const { playing, stop } = projection
-  const show = awake || details || !!projection.notice
+  const show = awake || details || dial || !!projection.notice
   const prefetch = projection.ready && canPrefetch()
   function togglePlayback() {
     if (!many) return
@@ -227,6 +307,14 @@ export default function Viewer({
   function toggleInfo() {
     stop()
     setDetails(!details)
+    wake()
+  }
+  function toggleDial() {
+    stop()
+    clearTap()
+    setDetails(false)
+    setDial(!dial)
+    if (dial) counter.current?.focus({ preventScroll: true })
     wake()
   }
   async function toggleScreen() {
@@ -254,6 +342,7 @@ export default function Viewer({
   // Pan limits follow the actual contained photo, excluding its letterbox space.
   function magnify(scale: number, start: Point = original, end = start, base = view.current) {
     stop()
+    retain(undefined)
     dissolve.current?.cancel()
     const { width: w, height: h } = bounds.current
     const contain = Math.min(w / photo.width, h / photo.height)
@@ -293,12 +382,13 @@ export default function Viewer({
         return
       }
       const stride = track.current!.clientWidth + gap
-      const adjacent = n === wrap(index + dir)
-      pending.current = { x: adjacent ? dir * stride + drag : 0, y: 0 }
+      const side = n === wrap(index + dir) ? dir : n === wrap(index - dir) ? -dir : 0
+      pending.current = { x: side * stride + drag, y: 0 }
+      retain(!side && view.current.k === 1 && !reducedMotion() ? list[index] : undefined)
       setZoom(original)
       onIndex(n)
     },
-    [index, list.length, onIndex, stop],
+    [index, list, onIndex, stop],
   )
   function step(direction: number, drag = 0) {
     select(wrap(index + direction), direction, drag)
@@ -372,6 +462,7 @@ export default function Viewer({
       gesture.current = null
       setDragging(false)
       move(0, 0)
+      retain(undefined)
       dissolve.current?.cancel()
       bounds.current = { width: w, height: h }
       const { k, x, y } = view.current
@@ -395,12 +486,50 @@ export default function Viewer({
     }
   }, [index, photo.id])
 
+  // A distant frame is outside the three-print window. Keep the previous
+  // React layer (no copied pixels or second request) until a new image decodes.
+  useLayoutEffect(() => {
+    if (!previous) return
+    const past = track.current!.querySelector<HTMLElement>('[data-slot="past"]')!
+    const incoming = track.current!.querySelectorAll<HTMLImageElement>('[data-slot="0"] > div img')
+    const quiet = matchMedia('(prefers-reduced-motion: reduce)')
+    let active = true
+    let fade: Animation | undefined
+    const finish = () => {
+      if (active) retain(undefined)
+    }
+    const expose = () => {
+      if (!active || fade) return
+      if (quiet.matches || document.hidden) return finish()
+      fade = past.animate(
+        [
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(1.025)' },
+        ],
+        { duration: 480, easing: 'cubic-bezier(.32,0,.19,1)', fill: 'forwards' },
+      )
+      fade.onfinish = finish
+    }
+    const timer = window.setTimeout(expose, 950)
+    void Promise.any(Array.from(incoming, (img) => img.decode?.())).then(expose, expose)
+    quiet.addEventListener('change', finish)
+    document.addEventListener('visibilitychange', finish)
+    return () => {
+      active = false
+      fade?.cancel()
+      window.clearTimeout(timer)
+      quiet.removeEventListener('change', finish)
+      document.removeEventListener('visibilitychange', finish)
+    }
+  }, [previous, photo.id])
+
   function point(e: { clientX: number; clientY: number }) {
     return { x: e.clientX - bounds.current.width / 2, y: e.clientY - bounds.current.height / 2 }
   }
   function down(e: PointerEvent) {
     const pointers = fingers.current
     if (e.button !== 0 || pointers.size >= 2) return
+    retain(undefined)
     dissolve.current?.cancel()
     if (playing) {
       stop()
@@ -490,6 +619,13 @@ export default function Viewer({
   function keys(e: KeyboardEvent) {
     e.stopPropagation()
     if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (dial) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        toggleDial()
+      }
+      return
+    }
     if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return
     switch (e.key) {
       case ' ':
@@ -527,6 +663,9 @@ export default function Viewer({
       case 'i':
         toggleInfo()
         break
+      case 'g':
+        if (long && !e.repeat) toggleDial()
+        break
       case 'Escape':
         if (details) setDetails(false)
         else if (zoom.k > 1) magnify(1)
@@ -547,13 +686,22 @@ export default function Viewer({
       aria-label="查看照片"
       data-show={show}
       data-playing={playing}
-      data-long={list.length > 24}
+      data-long={long}
       onKeyDown={keys}
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        if (dial) toggleDial()
+        else if (details) setDetails(false)
+        else if (view.current.k > 1) magnify(1)
+        else onClose()
       }}
-      onFocusCapture={wake}
+      onPointerDownCapture={(e) => {
+        if (dial && !(e.target as Element).closest('.pv-dial, .pv-counter')) setDial(false)
+      }}
+      onFocusCapture={(e) => {
+        if (dial && !e.target.closest('.pv-dial, .pv-counter')) setDial(false)
+        wake()
+      }}
       onPointerMove={(e) => {
         if (e.pointerType === 'mouse' && !e.buttons) wake()
       }}
@@ -569,23 +717,23 @@ export default function Viewer({
         onLostPointerCapture={release}
       >
         <div className="pv-track" ref={track}>
-          {(many ? [-1, 0, 1] : [0]).map((slot) => {
-            const item = list[wrap(index + slot)]
+          {(previous ? [-1, 0, 1, null] : many ? [-1, 0, 1] : [0]).map((slot) => {
+            const item = slot === null ? previous! : list[wrap(index + slot)]
             return (
               <div
                 className="pv-slide"
                 aria-hidden={slot !== 0}
-                data-slot={slot}
+                data-slot={slot ?? 'past'}
                 key={list.length === 2 && slot === -1 ? item.id + '/copy' : item.id}
-                style={{ left: 'calc(' + slot * 100 + '% + ' + slot * gap + 'px)' }}
+                style={{ left: slot === null ? 0 : 'calc(' + slot * 100 + '% + ' + slot * gap + 'px)' }}
               >
                 <img className="pv-spill" src={item.thumb} alt="" draggable={false} aria-hidden />
                 <Exposure
                   photo={item}
-                  active={!slot}
-                  zoom={!slot ? zoom : original}
-                  prefetch={prefetch || (slot === 1 && playing)}
-                  preparing={playing && slot >= 0}
+                  active={slot === 0}
+                  zoom={slot === 0 ? zoom : original}
+                  prefetch={slot !== null && (prefetch || (slot === 1 && playing))}
+                  preparing={playing && slot !== null && slot >= 0}
                   onStatus={slot === 0 ? projection.monitor : slot === 1 ? projection.queue : undefined}
                 />
               </div>
@@ -618,10 +766,29 @@ export default function Viewer({
       <div className="pv-controls" onClick={wake}>
         <div className="pv-bar">
           <div className="pv-heading" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-            <span>
-              {number(index + 1)} <i>/</i> {number(list.length)}
-            </span>
-            <div>
+            {long ? (
+              <button
+                ref={counter}
+                type="button"
+                className="pv-counter"
+                aria-label={`按序号跳转，第 ${index + 1} 张，共 ${list.length} 张`}
+                aria-expanded={dial}
+                aria-controls={dial ? 'pv-dial' : undefined}
+                title="按序号跳转（G）"
+                aria-keyshortcuts="G"
+                onClick={toggleDial}
+              >
+                <span>
+                  {number(index + 1)} <i>/</i> {number(list.length)}
+                </span>
+                <ChevronDown aria-hidden />
+              </button>
+            ) : (
+              <span>
+                {number(index + 1)} <i>/</i> {number(list.length)}
+              </span>
+            )}
+            <div key={photo.id}>
               <strong>{photo.title}</strong>
               {!photo.title.includes(photo.date) && (
                 <time dateTime={photo.date}>{photo.date.replaceAll('-', '.')}</time>
@@ -677,6 +844,18 @@ export default function Viewer({
             <X />
           </button>
         </div>
+        {dial && (
+          <FrameNumber
+            list={list}
+            index={index}
+            go={(n) => {
+              setDial(false)
+              dialog.current?.focus({ preventScroll: true })
+              select(n)
+              wake()
+            }}
+          />
+        )}
         {many && (
           <>
             <button className="pv-prev" aria-label="上一张" onClick={() => step(-1)}>
@@ -696,7 +875,22 @@ export default function Viewer({
             {byline && '　/　' + byline}
           </p>
           <h2>{photo.title}</h2>
-          <time dateTime={photo.date}>{photo.date.replaceAll('-', ' . ')}</time>
+          <div className="pv-date">
+            <time dateTime={photo.date}>{photo.date.replaceAll('-', ' . ')}</time>
+            {onDay && selectable && (
+              <a
+                href={day}
+                onClick={(e) => {
+                  if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+                  e.preventDefault()
+                  if (location.hash === day) onClose()
+                  else onDay(photo.date)
+                }}
+              >
+                {location.hash === day ? '回到这一天' : '看这一天'} <ArrowUpRight aria-hidden />
+              </a>
+            )}
+          </div>
           {photo.caption && <p>{photo.caption}</p>}
           {photo.creator && <p>作品创作　{photo.creator.name}</p>}
           {subjects && <p>出镜　{subjects}</p>}

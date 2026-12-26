@@ -479,3 +479,30 @@ body:has(.mine.dimmed) .top {
     width: 19vw;
   }
 }
+
+@media (max-width: 1240px) {
+  .gallery-head:has(.scene-links a:nth-child(5)) em {
+    display: none;
+  }
+}
+@media (max-width: 965px) {
+  .gallery-head .scene-links:has(a:nth-child(5)) {
+    gap: clamp(6px, 1.6vw, 16px);
+  }
+  .gallery-head .scene-links a:nth-child(n + 1) svg:first-child {
+    display: none;
+  }
+  .gallery-head .scene-links .gallery-lamp {
+    padding-left: 10px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .gallery-head .scene-links:has(a:nth-child(5)) a {
+    font-size: clamp(12px, 3.5vw, 15px);
+  }
+}
+@media (min-width: 410px) and (max-width: 700px) and (orientation: portrait) {
+  .gallery-head .scene-links:has(a:nth-child(5)) a svg:first-child {
+    display: block;
+  }
+}

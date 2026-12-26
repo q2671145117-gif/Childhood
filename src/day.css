@@ -437,8 +437,249 @@
     letter-spacing: 0.04em;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 380px) {
+  .ar-detail .ar-bar:has(.day-duet) {
+    gap: 2vw;
+  }
+  .ar-detail .ar-bar:has(.day-duet) a {
+    gap: 2px;
+    letter-spacing: 0;
+  }
   .ar-detail .ar-bar:has(.day-duet) .ar-jump a {
     gap: 0;
+  }
+}
+
+/* A thin scale follows the reader through longer shooting days. */
+.day-ruler {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: min(34%, 480px);
+  margin-left: auto;
+  font: 500 clamp(17px, 1.25vw, 24px)/1 var(--roman);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.035em;
+}
+.day-ruler > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  color: #686955;
+}
+.day-ruler strong {
+  color: var(--day-ink);
+  font-weight: 600;
+}
+.day-ruler > span i {
+  font-size: 0.9em;
+  font-style: normal;
+  padding: 0 0.6em;
+  color: #afa899;
+}
+.day-track {
+  flex: 1;
+  position: relative;
+  height: 44px;
+  margin-inline: 7px;
+}
+.day-track::before,
+.day-track::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  height: 14px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 10%) center / 100% 100% no-repeat,
+    repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 2%) center / 100% 6px no-repeat;
+  border-right: 1px solid;
+}
+.day-track::before {
+  color: #463d2847;
+}
+.day-track::after {
+  color: var(--day-ink);
+  clip-path: inset(0 calc((1 - var(--day-progress)) * 100%) 0 0);
+}
+.day-track input {
+  position: absolute;
+  top: 0;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y pinch-zoom;
+}
+.day-track:has(input:focus-visible) {
+  outline: 1px solid var(--ar-accent);
+  outline-offset: 3px;
+}
+.day-track > i {
+  position: absolute;
+  left: calc(var(--day-progress) * 100%);
+  top: 50%;
+  translate: -50% -50%;
+  width: 3px;
+  height: 21px;
+  background: #ae6032;
+  border-radius: 40%;
+  pointer-events: none;
+}
+.day-track > i::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 9px;
+  height: 7px;
+  background: #ae6032;
+  clip-path: polygon(0 0, 100% 0, 53% 100%);
+}
+.day-sample {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  width: 116px;
+  height: 99px;
+  padding: 5px;
+  left: calc(var(--day-progress) * 100%);
+  top: 100%;
+  translate: -50% 0;
+  rotate: -2deg;
+  background: #fffdfa;
+  box-shadow:
+    0 2px 4px #37241126,
+    0 12px 30px -10px #241a104c;
+  animation: day-pin 0.24s ease-out;
+}
+.day-sample b {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  display: block;
+  text-align: center;
+  font: 500 19px/1 var(--roman);
+}
+.day-sample img + b {
+  inset: auto 5px 5px;
+  translate: none;
+  padding: 14px 0 5px;
+  background: linear-gradient(transparent, #20190ea3);
+  color: white;
+}
+@keyframes day-pin {
+  from {
+    transform: translateY(-7px) rotate(4deg);
+    opacity: 0;
+  }
+}
+.day-row button[data-located]::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  box-shadow:
+    inset 0 0 0 2px #ffda73,
+    0 0 0 1px #936a24a8;
+  pointer-events: none;
+  animation: day-located 1.6s ease-out both;
+}
+@keyframes day-located {
+  from {
+    opacity: 0.3;
+    inset: 10px;
+  }
+  18%,
+  70% {
+    opacity: 1;
+    inset: 3px;
+  }
+  to {
+    opacity: 0;
+    inset: 3px;
+  }
+}
+
+.day-postcard {
+  display: block;
+  width: clamp(70px, 6.5vw, 120px);
+  aspect-ratio: 1.36;
+  padding: 4px;
+  background: #fffdfa;
+  rotate: -4deg;
+  box-shadow:
+    0 2px 4px #423c2521,
+    0 5px 12px -6px #423c2552;
+  transition: transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+.day-end a:last-child .day-postcard {
+  order: 1;
+  rotate: 4deg;
+}
+.day-end a:last-child svg {
+  order: 2;
+}
+.day-end a:last-child {
+  text-align: right;
+}
+.day-end small {
+  display: block;
+  color: var(--ar-muted);
+  font: 400 clamp(12px, 0.9vw, 16px)/1.6 var(--ui);
+  letter-spacing: 0.08em;
+}
+.day-end a:hover .day-postcard,
+.day-end a:focus-visible .day-postcard {
+  transform: translateY(-4px) rotate(4deg);
+}
+.day-end a:last-child:is(:hover, :focus-visible) .day-postcard {
+  transform: translateY(-4px) rotate(-4deg);
+}
+@media (max-width: 740px) {
+  .day-tools:has(.day-ruler) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .day-ruler {
+    width: 100%;
+    order: 1;
+    font-size: 16px;
+    gap: 10px;
+  }
+  .day-sample {
+    left: clamp(48px, calc(var(--day-progress) * 100%), 100%);
+    width: 104px;
+    height: 86px;
+  }
+  .day-end a {
+    display: grid;
+    gap: 10px;
+  }
+  .day-end a svg {
+    display: none;
+  }
+  .day-postcard {
+    width: 74px;
+  }
+  .day-end a:last-child .day-postcard {
+    order: 0;
+    justify-self: end;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 740px) {
+  .day-tools:has(.day-ruler) {
+    flex-wrap: nowrap;
+  }
+  .day-ruler {
+    width: 36%;
+    order: 0;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .day-ruler + .day-play span {
+    display: none;
   }
 }

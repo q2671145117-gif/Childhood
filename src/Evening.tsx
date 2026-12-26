@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import './evening.css'
 
 function Skiff() {
@@ -60,7 +60,7 @@ function Skiff() {
 
 function Crossing() {
   return (
-    <svg className="crossing" viewBox="0 0 330 186" fill="currentColor">
+    <svg className="crossing" viewBox="0 0 330 186" fill="currentColor" aria-hidden>
       {[
         [12, 108, -13, 0.49],
         [47, 79, 5, 0.64],
@@ -81,7 +81,110 @@ function Crossing() {
   )
 }
 
-export const Evening = memo(function Evening() {
+// Keep a small pool of wavelets separate from the worker-rendered sea.
+// A horizontal finger trail never blocks a vertical scroll or a pinch.
+function Ripples() {
+  const water = useRef<HTMLDivElement>(null)
+  const next = useRef(0)
+  const last = useRef(0)
+  const glide = useRef<Animation | null>(null)
+  function sprinkle(x: number, y: number) {
+    const area = water.current!
+    const bounds = area.getBoundingClientRect()
+    const ring = area.children[next.current++ % area.children.length] as SVGSVGElement
+    const depth = (y - bounds.y) / bounds.height
+    ring.style.left = x - bounds.x + 'px'
+    ring.style.top = y - bounds.y + 'px'
+    ring.style.width = (0.6 + depth * 0.9) * Math.min(256, innerWidth * 0.39) + 'px'
+    ring.getAnimations().forEach((a) => a.cancel())
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    ring.animate(
+      still
+        ? [{ opacity: 0.7 }, { opacity: 0 }]
+        : [
+            { transform: 'scale(.12)', opacity: 0.9 },
+            { transform: 'scale(.67)', opacity: 0.72, offset: 0.36 },
+            { transform: 'scale(1.21)', opacity: 0 },
+          ],
+      { duration: still ? 460 : 2050, easing: 'ease-out' },
+    )
+  }
+  function trail(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary || !(e.buttons & 1)) return
+    if (e.type === 'pointermove' && e.timeStamp - last.current < 165) return
+    last.current = e.timeStamp
+    sprinkle(e.clientX, e.clientY)
+  }
+  return (
+    <>
+      <div className="sea-touch" ref={water} aria-hidden onPointerDown={trail} onPointerMove={trail}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <svg key={i} viewBox="0 0 200 44" fill="none" strokeLinecap="round">
+            <ellipse cx="100" cy="23" rx="97" ry="18" stroke="#542e46" strokeWidth="2.5" opacity=".65" />
+            <ellipse
+              cx="100"
+              cy="21"
+              rx="97"
+              ry="18"
+              stroke="#fff4c7"
+              strokeWidth="1.7"
+              strokeDasharray="58 7 85 4 42 15"
+            />
+            <ellipse
+              cx="100"
+              cy="22"
+              rx="67"
+              ry="11"
+              stroke="#ffdb9f"
+              strokeWidth="2"
+              strokeDasharray="17 6 61 22"
+            />
+            <ellipse
+              cx="100"
+              cy="22"
+              rx="33"
+              ry="5"
+              stroke="#fff6ce"
+              strokeWidth="1.5"
+              strokeDasharray="36 9"
+            />
+          </svg>
+        ))}
+      </div>
+      <button
+        className="paper-boat"
+        aria-label="轻推纸船"
+        onClick={(e) => {
+          const boat = e.currentTarget.querySelector('svg')!
+          const bounds = boat.getBoundingClientRect()
+          sprinkle(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.62)
+          if (
+            matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            glide.current?.playState === 'running'
+          )
+            return
+          glide.current = boat.animate(
+            [
+              { transform: 'none' },
+              { transform: 'translate(-6%, 5%) rotate(-6deg)', offset: 0.08 },
+              { transform: 'translate(-28%, -3%) rotate(4deg)', offset: 0.31 },
+              { transform: 'translate(-34%, 2%) rotate(-2deg)', offset: 0.46 },
+              { transform: 'translate(-20%, -1%) rotate(1deg)', offset: 0.68 },
+              { transform: 'none' },
+            ].map((frame) => ({ ...frame, easing: 'ease-in-out' })),
+            3300,
+          )
+        }}
+      >
+        <span>
+          <Skiff />
+        </span>
+      </button>
+    </>
+  )
+}
+
+export const Evening = memo(function Evening({ active }: { active: boolean }) {
   const view = useRef<HTMLDivElement>(null)
   const upper = useRef<HTMLCanvasElement>(null)
   const lower = useRef<HTMLCanvasElement>(null)
@@ -217,11 +320,11 @@ export const Evening = memo(function Evening() {
     }
   }, [])
   return (
-    <div className="evening" ref={view} aria-hidden>
-      <canvas className="eventide" ref={upper} />
-      <canvas className="tide" ref={lower} />
+    <div className="evening" ref={view} inert={!active}>
+      <canvas className="eventide" ref={upper} aria-hidden />
+      <canvas className="tide" ref={lower} aria-hidden />
       <Crossing />
-      <Skiff />
+      <Ripples />
     </div>
   )
 })

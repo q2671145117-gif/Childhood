@@ -832,3 +832,66 @@ body:has(.admin dialog[open]) {
   object-fit: contain;
   background: #eeece6;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin .adm-tabs [aria-pressed='true']::after {
+    animation: tab-ink 0.38s cubic-bezier(0.2, 0.76, 0.25, 1) both;
+  }
+  .admin dialog[open] {
+    animation: folder-open 0.33s cubic-bezier(0.2, 0.78, 0.22, 1) backwards;
+  }
+  .admin dialog[open]::backdrop {
+    animation: exposure 0.29s backwards;
+  }
+  .admin .adm-item img {
+    transition:
+      opacity 0.28s,
+      scale 0.52s,
+      box-shadow 0.48s;
+  }
+  .admin .adm-item.chosen img {
+    scale: 0.968;
+  }
+  .admin .adm-item:not(.chosen) button:is(:hover, :focus-visible) img {
+    scale: 1.022;
+    box-shadow: 0 7px 18px #472c081c;
+    opacity: 1;
+  }
+  .admin .adm-item .adm-state {
+    animation: exposure 0.45s;
+  }
+  .admin .adm-item:nth-child(4n + 2) {
+    --item: 1;
+  }
+  .admin .adm-item:nth-child(4n + 3) {
+    --item: 2;
+  }
+  .admin .adm-item:nth-child(4n + 4) {
+    --item: 3;
+  }
+  .admin .adm-item {
+    animation: folder-open 0.42s cubic-bezier(0.2, 0.76, 0.25, 1) calc(var(--item, 0) * 0.035s) backwards;
+  }
+  .admin .adm-bulk,
+  .admin [role='status'] {
+    animation: folder-open 0.29s ease-out backwards;
+  }
+  .admin .adm-top svg {
+    transition: rotate 0.35s;
+  }
+  .admin .adm-top :is(a, button):hover svg {
+    rotate: -8deg;
+  }
+  @keyframes tab-ink {
+    from {
+      scale: 0.2 1;
+      opacity: 0;
+    }
+  }
+  @keyframes folder-open {
+    from {
+      translate: 0 9px;
+      opacity: 0;
+    }
+  }
+}

@@ -51,14 +51,44 @@
       #221a3252 275%
     );
 }
-.skiff {
+.sea-touch {
   position: absolute;
+  inset: var(--waterline) 0 0;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+}
+.sea-touch svg {
+  position: absolute;
+  translate: -50% -50%;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px #ffbc56a6);
+}
+.paper-boat {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: 6px;
   width: clamp(84px, 12.1vw, 208px);
   top: calc(var(--waterline) + 14.2%);
   left: calc(var(--sun-x) + 5.7%);
   translate: -50% -61%;
+}
+.paper-boat > span {
+  display: block;
   transform-origin: 50% 59%;
   animation: sail 9.7s ease-in-out infinite alternate;
+}
+.skiff {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 62%;
+  transition: filter 0.6s;
+}
+.paper-boat:is(:hover, :focus-visible) .skiff {
+  filter: drop-shadow(0 0 7px #ffcf7c99) brightness(1.1);
 }
 .wake {
   animation: water-ring 3.6s infinite alternate ease-in-out;
@@ -146,7 +176,7 @@
     left: 25%;
     width: 36%;
   }
-  .skiff {
+  .paper-boat {
     left: 49%;
     top: 86%;
     width: 32vw;
@@ -154,4 +184,10 @@
 }
 .reading .evening * {
   animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .evening * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

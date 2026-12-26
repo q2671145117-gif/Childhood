@@ -1,3 +1,4 @@
+import { deadline } from './network'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { parse } from 'exifr'
 import {
@@ -22,6 +23,7 @@ import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './st
 import type { Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
 import AdminImage from './AdminImage'
 import Transfer from './Transfer'
+import FilmStudio from './FilmStudio'
 import './admin.css'
 
 const categories = { teacher: '我的镜头', kids: '小小摄影师' }
@@ -1301,7 +1303,7 @@ function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
     async function prepare() {
       if (!cloud) return targets
       const { previewTrash } = await import('./cloud/trash')
-      return previewTrash(targets, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]))
+      return previewTrash(targets, deadline(30000, controller.signal))
     }
     void prepare()
       .then((result) => {
@@ -1529,7 +1531,7 @@ export default function Admin() {
     ],
     reset: [
       '重置演示',
-      '本浏览器中所有上传的照片和编辑记录都将永久清除，恢复到初始示例内容。此操作无法撤销。',
+      '本浏览器中所有上传的照片、背景视频和编辑记录都将永久清除，恢复到初始示例内容。此操作无法撤销。',
     ],
   }
 
@@ -1542,6 +1544,7 @@ export default function Admin() {
             返回网站
           </a>
           <Transfer cloud={cloud} />
+          <FilmStudio disabled={!writable || busy} />
           {cloud && ready && writable && CloudMove && <CloudMove disabled={busy} />}
           {cloud ? (
             <>

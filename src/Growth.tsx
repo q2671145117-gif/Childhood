@@ -1,5 +1,5 @@
-import { useMemo, useContext, useLayoutEffect, useRef } from 'react'
-import { BookOpen, ScrollText, Search } from 'lucide-react'
+import { useMemo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { ArrowUpRight, BookOpen, ScrollText, Search } from 'lucide-react'
 import type { GalleryProps, Person, Photo } from './types'
 import { growthBooks, type BookGroup } from './cloud/catalog'
 import { sceneStyle, Presentation, Scenes } from './scene'
@@ -146,6 +146,23 @@ function Journal({
   const photoRoll = shared ? '#/growth/all/diary' : base + '/journal'
   const finalPage = !active && (person.letter || person.wish)
   const all = finalPage ? [...pages, { date: '', heading: person.wish, text: person.letter || '' }] : pages
+  // Existing leaves stay legible when returning from a photograph, moving
+  // backwards or switching from a spread partway through a long journal.
+  useEffect(() => {
+    const column = pagesRef.current
+    if (!column || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const leaf = entry.target
+        const arriving = entry.boundingClientRect.top > innerHeight * 0.56 && !leaf.matches(':focus-within')
+        leaf.setAttribute('data-arrived', arriving ? 'print' : 'read')
+        observer.unobserve(leaf)
+      }
+    })
+    column.querySelectorAll('[data-leaf]:not([data-arrived])').forEach((leaf) => observer.observe(leaf))
+    return () => observer.disconnect()
+  }, [roll, start, limit, active, all.length])
   function setYear(value: string) {
     history.replaceState({ ...history.state, bookPosition: 0 }, '')
     select(value)
@@ -246,7 +263,15 @@ function Journal({
             </div>
           )}
         </aside>
-        <div className="ar-pages" ref={pagesRef} key={active}>
+        <div
+          className="ar-pages"
+          ref={pagesRef}
+          key={active}
+          onFocusCapture={(e) => {
+            const leaf = e.target.closest<HTMLElement>('[data-leaf]')
+            if (leaf) leaf.dataset.arrived = 'read'
+          }}
+        >
           {start > 0 && (
             <button className="ar-more" onClick={earlier}>
               更早的记录
@@ -277,7 +302,10 @@ function Journal({
                     height={p.height}
                   />
                 </button>
-                <time dateTime={p.date}>{formatted(p.date)}</time>
+                <a className="ar-shoot-day" href={'#/dates/' + p.date} aria-label={'查看拍摄日 ' + p.date}>
+                  <time dateTime={p.date}>{formatted(p.date)}</time>
+                  <ArrowUpRight size={15} aria-hidden />
+                </a>
                 <h2>{p.title}</h2>
                 {p.caption && <p>{p.caption}</p>}
               </article>

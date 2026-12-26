@@ -5,7 +5,8 @@ import { Presentation } from './scene'
 import { Day, Orbit, Annual, LightTable } from './rooms'
 import { Empty, More, groupByDay, preview, useView } from './archiveTools'
 import { TimeHead, rememberPeriod } from './TimeHead'
-import { weekdays, dayLabel, dateCover, formatted, monthText, markedDates } from './days'
+import { CalendarSheet } from './CalendarSheet'
+import { dayLabel, dateCover, formatted, monthText, markedDates } from './days'
 type Props = GalleryProps & { selection: string; reading?: string }
 function DatePreview({
   date,
@@ -220,9 +221,6 @@ function Calendar({
   toggle: () => void
 }) {
   const index = months.indexOf(month)
-  const [year, number] = month.split('-').map(Number)
-  const start = new Date(year, number - 1, 1).getDay()
-  const length = new Date(year, number, 0).getDate()
   return (
     <div className="ar-calendar">
       <div className="ar-switch">
@@ -264,30 +262,7 @@ function Calendar({
           <ChevronRight size={19} />
         </button>
       </div>
-      <div className={'ar-days' + (expanded ? ' ar-expanded' : '')}>
-        {weekdays.map((day) => (
-          <small key={day}>{day}</small>
-        ))}
-        {Array.from({ length: start }, (_, i) => (
-          <span key={'blank' + i} />
-        ))}
-        {Array.from({ length }, (_, i) => {
-          const date = month + '-' + String(i + 1).padStart(2, '0')
-          const count = groups.get(date)?.length
-          return count ? (
-            <a
-              key={date}
-              aria-current={marker === date || undefined}
-              href={'#/dates/' + date}
-              aria-label={monthText(month) + ' ' + (i + 1) + ' 日，' + count + ' 张照片'}
-            >
-              {i + 1}
-            </a>
-          ) : (
-            <span key={date}>{i + 1}</span>
-          )
-        })}
-      </div>
+      <CalendarSheet {...{ month, months, groups, marker, expanded, select }} />
     </div>
   )
 }
@@ -376,7 +351,7 @@ export function Archive({ photos, open, selection, reading }: Props) {
   ) : paired ? (
     <LightTable key={selection} day={selection} groups={groups} dates={dates} open={open} />
   ) : (
-    <Day key={selection} photos={day} open={open} selection={selection} dates={dates} />
+    <Day key={selection} groups={groups} photos={day} open={open} selection={selection} dates={dates} />
   )
   // Remember which index the actual visit started in. A pasted URL still
   // has a plain, safe link back to the default album. Modified clicks open

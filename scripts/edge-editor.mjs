@@ -2,7 +2,7 @@
 // separate implementation or a runtime dependency on GitHub.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const functions = ['childhood-media', 'childhood-trash']
+const functions = ['childhood-media', 'childhood-trash', 'childhood-film']
 const output = (name) => new URL('../docs/' + name + '.ts', import.meta.url)
 
 function build(service) {

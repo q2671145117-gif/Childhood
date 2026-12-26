@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { resetLocalFilm } from './film'
 import * as local from './local'
 import { cloud } from './cloud/environment'
 import { readExhibition } from './cloud/arrival'
@@ -219,6 +220,7 @@ export async function save(change: Change): Promise<UploadReport | void> {
   }
   if ('action' in change || 'siteAction' in change || 'newPerson' in change)
     throw Error('还未启用云端照片库。')
+  if ('reset' in change) await resetLocalFilm()
   return local.saveLocal(change)
 }
 export async function importLocal(uploads: Upload[], settings: Settings | undefined, onProgress: Progress) {

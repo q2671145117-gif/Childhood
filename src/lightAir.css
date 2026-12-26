@@ -1,0 +1,106 @@
+.light-air {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.7s;
+  --wind-x: 0;
+  --wind-y: 0;
+}
+.hero[data-phase='ready']:not([data-print]) .light-air {
+  opacity: 1;
+  transition: opacity 2.9s 0.75s;
+}
+.light-air > div,
+.light-air > span {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 1.7s cubic-bezier(0.2, 0.55, 0.32, 1),
+    opacity 1.2s;
+  transform: translate(calc(var(--wind-x) * var(--spread, 26px)), calc(var(--wind-y) * var(--spread, 26px)));
+}
+.light-air > div + div {
+  --spread: 56px;
+}
+.light-air i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow: 0 0 6px 2px #ffe39c;
+  background: #fffef0;
+  animation: golden-air ease-in-out infinite;
+}
+.light-air > div + div i {
+  width: 6px;
+  height: 6px;
+  filter: blur(2px);
+  background: #fffadea6;
+}
+.light-air > div + div i:nth-child(3n) {
+  width: 15px;
+  height: 15px;
+  filter: blur(6px);
+}
+.light-air > span {
+  inset: 50% auto auto 50%;
+  width: min(14vw, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 60%, #fdd4800e 85%, #ffdf852d 91%, transparent);
+  opacity: 0;
+  translate: -50% -50%;
+  --spread: min(137vw, 165vh);
+}
+.light-air[data-lit] > span {
+  opacity: 0.68;
+}
+.light-air > span:nth-last-child(2) {
+  --spread: min(-52vw, -62vh);
+  width: 3vw;
+  background: radial-gradient(closest-side, #fffde824, #ffe49016 68%, transparent 90%);
+}
+.light-air > span:last-child {
+  --spread: min(86vw, 90vh);
+  width: 8vw;
+  background: radial-gradient(closest-side, #dcfff90f, #b3ffe818 76%, transparent 85%);
+}
+.hero[data-resting] .light-air i,
+body:has(dialog[open], .top.expanded) .light-air i {
+  animation-play-state: paused;
+}
+@keyframes golden-air {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  0% {
+    transform: translate(-46px, 71px);
+  }
+  32% {
+    opacity: 0.48;
+  }
+  58% {
+    opacity: 0.16;
+    transform: translate(23px, -6px);
+  }
+  77% {
+    opacity: 0.32;
+  }
+  100% {
+    transform: translate(45px, -82px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .light-air {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .light-air i:nth-child(even) {
+    display: none;
+  }
+}

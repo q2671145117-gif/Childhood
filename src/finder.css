@@ -30,14 +30,40 @@
   letter-spacing: 0.14em;
 }
 .photo-finder .index-tools .finder-field {
+  display: flex;
+  align-items: center;
   grid-column: 2 / -1;
   width: min(100%, 740px);
   position: relative;
   justify-self: end;
   gap: 1.2em;
   border-bottom: 1px solid rgb(82 63 34 / 30%);
-  padding-block: 9px;
+  padding-block: 5px;
   transition: border-color 0.4s;
+}
+.photo-finder .finder-field label {
+  min-width: 0;
+  flex: 1;
+  gap: inherit;
+}
+.finder-field .finder-shuffle {
+  width: auto;
+  margin: 0;
+  gap: 0.55em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #71552d;
+}
+.finder-field .finder-shuffle svg {
+  width: 1.25em;
+  height: 1.25em;
+  transition: transform 0.38s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+.finder-field .finder-shuffle:disabled {
+  opacity: 0.45;
+}
+.finder-field .finder-shuffle:enabled:is(:hover, :focus-visible) svg {
+  transform: rotate(-10deg) translateY(-2px);
 }
 .photo-finder .finder-field:focus-within {
   border-color: rgb(80 58 20/62%);
@@ -62,7 +88,16 @@
   font-size: 0.82em;
 }
 .finder-input::-webkit-search-cancel-button {
-  cursor: pointer;
+  display: none;
+}
+.finder-field .finder-clear {
+  margin-inline: -0.65em;
+  color: #755638;
+  flex: none;
+}
+.finder-field .finder-clear svg {
+  width: 1.34em;
+  height: 1.34em;
 }
 .magnifier {
   width: clamp(34px, 2.6vw, 50px);
@@ -135,6 +170,7 @@
   background: linear-gradient(0, transparent 49%, #fff8 84%, #fff2);
 }
 .finder-scope {
+  position: relative;
   display: flex;
   align-items: center;
   gap: clamp(20px, 2.4vw, 56px);
@@ -151,21 +187,21 @@
 .finder-scope button[aria-pressed='true'] {
   color: var(--ink);
 }
-.finder-scope button::after {
+.finder-scope::after {
   content: '';
   position: absolute;
   bottom: 2px;
   left: 0;
-  right: 0;
+  width: var(--ink-width);
   height: 3px;
   background: var(--sun);
   border-radius: 75% 20% 80% 10%;
-  transform: rotate(-3deg) scaleX(0);
+  transform: translateX(var(--ink-origin)) rotate(-3deg);
   transform-origin: 0 50%;
-  transition: transform 0.4s;
-}
-.finder-scope button[aria-pressed='true']::after {
-  transform: rotate(-3deg);
+  transition:
+    transform 0.38s cubic-bezier(0.2, 0.75, 0.19, 1),
+    width 0.38s;
+  pointer-events: none;
 }
 .photo-finder .contact-line i {
   font: 400 0.75em var(--serif);
@@ -201,6 +237,14 @@
   .finder-scope {
     gap: 2.9vw;
   }
+  .finder-field .finder-shuffle {
+    width: 38px;
+    margin-right: -9px;
+    flex: none;
+  }
+  .finder-field .finder-shuffle span {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
   .photo-finder {
@@ -217,7 +261,7 @@
   .photo-finder .index-tools .finder-field {
     grid-column: 1 / -1;
     gap: 0.82em;
-    padding-block: 11px;
+    padding-block: 5px;
     max-width: none;
   }
   .photo-finder .index-tools {
@@ -257,6 +301,10 @@
   }
 }
 @media (max-width: 349px) {
+  .finder-input::placeholder {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
   .photo-finder .index-tools {
     font-size: 12px;
   }

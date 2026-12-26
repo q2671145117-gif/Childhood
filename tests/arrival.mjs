@@ -83,6 +83,7 @@ try {
         if (entry === 'retry' && reads === 1) return r.fulfill({ status: 503, headers })
         return r.fulfill({ json: colors ? sheet : catalogue, headers })
       }
+      if (url.endsWith('/rpc/childhood_public_film')) return r.fulfill({ body: 'null', headers })
       if (url.endsWith('/rpc/childhood_public_settings')) {
         copies++
         return r.fulfill({ json: settings, headers })

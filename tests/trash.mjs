@@ -73,6 +73,7 @@ async function exercise(browser, width, height) {
     const reply = (json, status = 200) => route.fulfill({ json, status, headers })
     if (origin === url) {
       if (req.url() === cloud.archive) return reply({ albums: [], photos: [], children: [] })
+      if (pathname === '/rest/v1/rpc/childhood_public_film') return reply(null)
       if (pathname === '/rest/v1/rpc/childhood_public_settings') return reply(null)
       if (req.headers().authorization !== 'Bearer mock-admin') errors.push('缺少管理员会话')
       if (pathname === '/rest/v1/rpc/cms_is_admin') return reply(true)

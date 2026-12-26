@@ -1,0 +1,373 @@
+.gallery.travelling {
+  --ink: #fffaf0;
+  --quiet: #fce5bf;
+  --rim: #fff5df54;
+  --warm: #ffdc9f;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 66%, #36504e 0, #172c31 55%, #0c1c24);
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+}
+.top:not(.expanded):has(+ main .travelling) {
+  background: transparent;
+  color: #fffaf0;
+}
+.travelling .gallery-head em {
+  color: var(--warm);
+}
+.travelling .scene-links {
+  --trace: #f2bc6e;
+}
+.passage-sky,
+.passage-strands,
+.passage-lens {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.passage-sky {
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 20% 80%, #e3a6631d, transparent 50%),
+    radial-gradient(ellipse at 94% 15%, #6db0bf24, transparent 40%);
+}
+.passage-sky:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  background: var(--stationery-grain);
+  mix-blend-mode: soft-light;
+}
+.passage-sky img {
+  position: absolute;
+  left: 39%;
+  top: 39%;
+  height: 22%;
+  width: 22%;
+  filter: blur(22px) saturate(1.35);
+  opacity: 0.36;
+  transform: scale(4.4);
+  mask-image: radial-gradient(ellipse, #000, transparent 72%);
+  animation: passage-color 1.25s ease both;
+}
+.travelling.dimmed {
+  background: #090e12;
+}
+.dimmed :is(.passage-sky, .passage-strands) {
+  opacity: 0.35;
+}
+.passage-sky i {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  position: absolute;
+  background: #ffeec9;
+  box-shadow: 0 0 5px 1px #ffd99b69;
+  animation: passage-dust 11s ease-in-out infinite;
+  opacity: 0.4;
+}
+.passage-sky i:nth-child(9n) {
+  width: 5px;
+  height: 5px;
+  filter: blur(2px);
+}
+.passage-stage {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.passage-stage[data-axis='y'] {
+  touch-action: pan-x pinch-zoom;
+}
+.passage-stage:active {
+  cursor: grabbing;
+}
+.passage-strands {
+  width: 100%;
+  height: 100%;
+  opacity: 0.53;
+  transform: translate(var(--drift-x, 0), var(--drift-y, 0));
+  transition: transform 1.4s ease-out;
+}
+.passage-streak {
+  animation: passage-trace 7s linear infinite;
+  filter: drop-shadow(0 0 6px #ffe996);
+}
+.passage-lens {
+  animation: passage-arrive 1.3s cubic-bezier(0.18, 0.73, 0.25, 1) both;
+  overflow: visible;
+  transform: translate(calc(0.41 * var(--drift-x, 0px)), calc(0.41 * var(--drift-y, 0px)));
+  transition: transform 1s ease-out;
+}
+.passage-print {
+  pointer-events: auto;
+  position: absolute;
+  display: block;
+  transform-origin: 50% 50%;
+  opacity: var(--shine);
+}
+.passage-mount,
+.passage-glass {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.passage-mount {
+  background: #e7decb;
+  box-shadow:
+    0 1px 0 1px #ffffff6b,
+    0 8px 30px #04070654,
+    0 22px 50px #050a0d47;
+  animation: passage-float 6.5s var(--roll) infinite alternate ease-in-out;
+  transition: scale 0.65s cubic-bezier(0.16, 0.75, 0.23, 1);
+}
+.passage-glass {
+  overflow: hidden;
+  outline: 1px solid #fff5d677;
+  outline-offset: -1px;
+}
+.passage-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(117deg, transparent 28%, #fffdf33b 46%, transparent 60%);
+  transform: translateX(-105%);
+  pointer-events: none;
+}
+.passage-print[aria-current] .passage-glass::after {
+  animation: passage-sheen 1.4s 0.15s ease both;
+}
+.passage-glass img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.passage-glass svg {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  opacity: 0;
+  color: #fff;
+  filter: drop-shadow(0 0 4px #302219);
+  transition: opacity 0.45s;
+}
+.passage-print[aria-current] .passage-mount:before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 1px solid #fae4ac7a;
+  pointer-events: none;
+  animation: passage-mark 1s 0.24s backwards;
+}
+.passage-mount i {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  font: italic 14px var(--roman);
+  color: #f6dfb7;
+  letter-spacing: 0.14em;
+}
+.passage-print[aria-current] i {
+  display: none;
+}
+@media (hover: hover) {
+  .passage-print:hover {
+    opacity: 1;
+  }
+  .passage-print:hover .passage-mount {
+    scale: 1.055;
+  }
+  .passage-print[aria-current]:hover .passage-mount {
+    scale: 1.018;
+  }
+  .passage-print[aria-current]:hover svg {
+    opacity: 0.94;
+  }
+}
+.passage-foot {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin: 1.6vh var(--edge) max(3.8svh, env(safe-area-inset-bottom));
+  gap: 16px;
+}
+.passage-caption {
+  display: flex;
+  gap: 1.1em;
+  align-items: center;
+  animation: appear 0.65s both;
+  min-width: 0;
+}
+.passage-caption h2 {
+  font: 400 clamp(14px, 1.27vw, 22px)/1.7 var(--serif);
+  letter-spacing: 0.09em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.passage-caption a {
+  font: 500 16px var(--roman);
+  font-variant-numeric: lining-nums;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #f5daac;
+  white-space: nowrap;
+  min-height: 42px;
+}
+.passage-play {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.09em;
+  font-size: 14px;
+  min-height: 44px;
+}
+.passage-play svg {
+  width: 17px;
+  stroke-width: 1.6;
+  color: #f5daac;
+}
+.passage-play:hover,
+.passage-caption a:hover {
+  color: #ffe0a5;
+}
+@media (max-width: 950px) {
+  .passage-caption {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .passage-caption h2 {
+    max-width: 100%;
+  }
+  .passage-caption a {
+    min-height: 24px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .passage-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    margin-top: 0;
+    margin-bottom: max(2svh, env(safe-area-inset-bottom));
+  }
+  .passage-caption {
+    grid-column: 1/-1;
+    align-items: center;
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    min-height: 40px;
+  }
+  .passage-foot .frame-steps {
+    justify-self: start;
+  }
+  .passage-play {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .passage-mount i {
+    font-size: 11px;
+  }
+  .passage-print[aria-current] .passage-mount:before {
+    inset: -5px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .passage-foot {
+    margin-block: 4px;
+  }
+  .passage-caption h2 {
+    display: none;
+  }
+}
+@keyframes passage-trace {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes passage-arrive {
+  from {
+    scale: 0.85;
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes passage-color {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes passage-sheen {
+  to {
+    transform: translateX(105%);
+  }
+}
+@keyframes passage-float {
+  from {
+    translate: 0 -3px;
+  }
+  to {
+    translate: 0 4px;
+  }
+}
+@keyframes passage-mark {
+  from {
+    opacity: 0;
+    scale: 1.07;
+  }
+}
+@keyframes passage-dust {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-20px, 30px);
+  }
+  50% {
+    opacity: 0.76;
+  }
+  100% {
+    transform: translate(20px, -50px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .travelling
+    :is(.passage-lens, .passage-sky i, .passage-mount, .passage-streak, .passage-caption, .passage-sky img),
+  .travelling .passage-mount:before,
+  .travelling .passage-glass:after {
+    animation: none;
+  }
+}
+
+.passage-foot[data-alone] {
+  display: flex;
+  justify-content: center;
+}
+.passage-foot[data-alone] .passage-caption {
+  align-items: center;
+}
+body:has(dialog[open], .top.expanded) .travelling :is(.passage-streak, .passage-sky i, .passage-mount) {
+  animation-play-state: paused;
+}
+.travelling.dimmed .passage-mount {
+  animation: none;
+}
+.travelling.dimmed .passage-print:not([aria-current]) {
+  opacity: calc(0.26 * var(--shine));
+}
+.travelling.dimmed .passage-print[aria-current] .passage-mount {
+  scale: 1.14;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowUpRight, Scan } from 'lucide-react'
+import { ArrowUpRight, Scan, Images } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import './home.css'
@@ -17,6 +17,7 @@ import './prologue.css'
 import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
 import { PhotoRibbon } from './PhotoRibbon'
+import { LightAir } from './LightAir'
 import { Sunlight } from './Sunlight'
 import type { Photo, GalleryProps, Settings } from './types'
 import { cloud } from './cloud/environment'
@@ -205,7 +206,10 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
   }, [current, last, ready, dir])
 
   function move(d: number, automatic = false) {
-    if (!automatic) play(false)
+    if (!automatic) {
+      play(false)
+      window.dispatchEvent(new Event('cover-photos'))
+    }
     if (photos.length < 2) return
     setFailed(false)
     setRequest((prev) => {
@@ -281,6 +285,10 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
         }}
         onClick={(e) => {
           if (visible && (tapped.current || !e.detail)) {
+            if (hero.current?.querySelector('.film-light[data-playing]')) {
+              window.dispatchEvent(new Event('cover-photos'))
+              return
+            }
             tapped.current = false
             if (!hero.current?.hasAttribute('data-print'))
               hero.current?.querySelector<HTMLButtonElement>('.frame-info')?.focus({ preventScroll: true })
@@ -346,6 +354,7 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
           ) : null,
         )}
       </div>
+      {visible && <LightAir />}
       <div className="cover-tools">
         <div className="mast-layer">{visible && <Title />}</div>
         {failed && (
@@ -382,6 +391,14 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
         >
           SCROLL
           <i />
+        </button>
+        <button
+          className="film-return"
+          aria-label="切回封面照片"
+          onClick={() => window.dispatchEvent(new Event('cover-photos'))}
+        >
+          <span>看照片</span>
+          <Images size={21} strokeWidth={1.35} />
         </button>
         <button
           className="frame-info"

@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "stationery": "node scripts/stationery.mjs",
+    "test:studio": "node tests/film-studio.mjs && node tests/atmosphere.mjs",
     "test:rooms": "node tests/rooms.mjs",
     "test": "node --test tests/*.test.* && npm run build -- --mode test && node tests/smoke.mjs && node tests/music.mjs && node tests/arrival.mjs && node tests/trash.mjs"
   },

@@ -41,7 +41,8 @@ main .opening-wait[data-room='#/screening'] {
   align-items: center;
   gap: clamp(28px, 2.5vw, 57px);
   margin: 1.45vh var(--stage-edge) 1vh;
-  z-index: 3;
+  z-index: 0;
+  transition: opacity 0.36s 0.15s;
 }
 .screen-head h1 {
   margin-right: auto;
@@ -114,6 +115,8 @@ main .opening-wait[data-room='#/screening'] {
 .screen-window {
   --legend-height: clamp(46px, 6vh, 70px);
   position: absolute;
+  z-index: 1;
+  transition: inset 0.68s cubic-bezier(0.22, 0.72, 0.18, 1);
   inset: 4% calc(var(--stage-edge) + var(--lamp) * 0.82) 2.6% var(--stage-edge);
   display: flex;
   align-items: center;
@@ -137,6 +140,11 @@ main .opening-wait[data-room='#/screening'] {
   width: min(100cqw, 100cqh * var(--format));
   aspect-ratio: var(--format);
   pointer-events: none;
+  outline: 1px solid transparent;
+  outline-offset: 1px;
+  transition:
+    box-shadow 0.64s,
+    outline-color 0.64s;
 }
 .screen-print img {
   height: 100%;
@@ -161,8 +169,7 @@ main .opening-wait[data-room='#/screening'] {
 .projected-slide[data-visible='true'] {
   opacity: 1;
   border-radius: 1px;
-  outline: 1px solid #fffee959;
-  outline-offset: 1px;
+  outline-color: #fffee959;
   box-shadow:
     0 0 54px #ffdd9e48,
     0 0 8px #fff6c03d;
@@ -298,12 +305,75 @@ main .opening-wait[data-room='#/screening'] {
     opacity: 0.26;
   }
 }
-.lamp-switch {
+.lamp-controls {
   position: absolute;
   right: var(--stage-edge);
   bottom: calc(-1 * var(--bench));
   width: var(--lamp);
   z-index: 2;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 1vh;
+  animation: exposure 0.54s 0.08s backwards;
+}
+.lamp-options {
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  font: 400 clamp(13px, 0.98vw, 18px) / 1.3 var(--ui);
+  color: #fff3d9cf;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.lamp-options :is(button, label) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.44em;
+  min-height: 44px;
+}
+.lamp-options label {
+  min-width: 5.4em;
+  font-variant-numeric: tabular-nums;
+}
+.lamp-options svg {
+  width: 1.17em;
+  height: 1.17em;
+  stroke-width: 1.55;
+}
+.lamp-options svg:nth-child(2) {
+  width: 0.9em;
+  margin-left: -0.2em;
+}
+.lamp-options select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+  color-scheme: dark;
+  font-size: 16px;
+}
+.lamp-options label:has(:focus-visible) {
+  outline: 2px solid var(--brass);
+}
+.lamp-controls :is(button, label) {
+  transition:
+    color 0.24s,
+    scale 0.24s;
+}
+.lamp-controls :is(button, label):is(:hover, :focus-within) {
+  color: var(--brass);
+}
+.lamp-controls :is(button:not(.lamp-switch), label):active {
+  scale: 0.92;
+}
+.lamp-switch {
+  position: relative;
+  width: 100%;
   display: grid;
   place-items: center;
   gap: 1.8vh;
@@ -363,7 +433,7 @@ main .opening-wait[data-room='#/screening'] {
   stroke-dashoffset: 1;
   fill: none;
   rotate: -90deg;
-  animation: projection-time 6.5s linear both;
+  animation: projection-time linear both;
 }
 @keyframes projection-time {
   to {
@@ -373,6 +443,9 @@ main .opening-wait[data-room='#/screening'] {
 .lamp-switch:hover .lamp-caption > span {
   scale: 1.07;
   background: #ffe3aa22;
+}
+.lamp-switch:active .lamp-caption > span {
+  scale: 0.92;
 }
 .lamp-halo {
   animation: halo-drift 4.3s ease-in-out alternate infinite;
@@ -734,12 +807,19 @@ main .opening-wait[data-room='#/screening'] {
   .slide-note strong {
     font-size: 14px;
   }
-  .lamp-switch {
+  .lamp-controls {
     width: auto;
     left: var(--stage-edge);
+  }
+  .lamp-switch {
     display: flex;
     justify-content: space-between;
-    bottom: calc(var(--bench) * -1);
+  }
+  .lamp-options {
+    position: absolute;
+    bottom: var(--bench);
+    left: 3.7vw;
+    gap: 1em;
   }
   .lamp-switch::before {
     inset: 93% 0 1% auto;
@@ -750,7 +830,7 @@ main .opening-wait[data-room='#/screening'] {
   }
   .lamp-caption {
     margin-left: 4vw;
-    margin-bottom: 4vh;
+    margin-bottom: 54px;
     font-size: 16px;
   }
   .lamp-table {
@@ -830,6 +910,11 @@ main .opening-wait[data-room='#/screening'] {
   .lamp-caption {
     margin-left: 1vw;
   }
+  .lamp-options {
+    left: 0;
+    font-size: 12px;
+    gap: 0.6em;
+  }
   .order-tools {
     padding-block: 3px;
     column-gap: 8px;
@@ -866,6 +951,19 @@ main .opening-wait[data-room='#/screening'] {
     font-size: 13px;
     min-height: 32px;
   }
+  .lamp-options {
+    font-size: 12px;
+    gap: 0.8em;
+  }
+  .lamp-options :is(button, label) {
+    min-height: 36px;
+  }
+  .lamp-options label {
+    min-width: 4.4em;
+  }
+  .lamp-options svg:first-child {
+    display: none;
+  }
   .screen-window {
     inset: 1% calc(var(--stage-edge) + var(--lamp) * 0.82) 3% var(--stage-edge);
     --legend-height: 27px;
@@ -889,5 +987,103 @@ main .opening-wait[data-room='#/screening'] {
   }
   .screen-empty > div {
     height: 60vh;
+  }
+}
+
+/* Leave the table mounted so its scroll position survives a change of lighting. */
+.screening::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: #060809;
+  opacity: 0;
+  transition: opacity 0.72s ease;
+}
+.lamp-table {
+  transition:
+    translate 0.57s cubic-bezier(0.22, 0.72, 0.18, 1),
+    opacity 0.38s;
+}
+.top:not(.expanded):has(+ main .screening[data-dark='true']) {
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.26s,
+    visibility 0s 0.26s;
+}
+.screening[data-dark='true'] {
+  --control-base: max(10px, env(safe-area-inset-bottom));
+  min-height: 0;
+}
+.screening[data-dark='true']::after {
+  opacity: 0.87;
+}
+.screening[data-dark='true'] .screen-head {
+  opacity: 0;
+  transition: opacity 0.21s;
+}
+.screening[data-dark='true'] .lamp-table {
+  translate: 0 110%;
+  opacity: 0;
+}
+.screening[data-dark='true'] .screen-window {
+  /* The stage ends at the table edge, var(--shelf) above the viewport bottom. */
+  inset: calc(100% + var(--shelf) - 100dvh + max(2dvh, env(safe-area-inset-top)))
+    max(2vw, env(safe-area-inset-right)) calc(var(--control-base) + 48px - var(--shelf))
+    max(2vw, env(safe-area-inset-left));
+  --legend-height: clamp(35px, 5.6dvh, 62px);
+}
+.screening[data-dark='true'] .projected-slide[data-visible='true'] {
+  outline-color: transparent;
+  box-shadow: 0 5px 48px #0005;
+}
+.screening[data-dark='true'] .lamp-controls {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--control-base) - var(--shelf));
+  width: auto;
+  flex-direction: row;
+  justify-content: center;
+  gap: clamp(4px, 1.2vw, 28px);
+  color: var(--lamp-white);
+  animation: appear 0.45s 0.12s backwards;
+}
+.screening[data-dark='true'] .lamp-controls > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.screening[data-dark='true'] .lamp-switch::before {
+  content: none;
+}
+.screening[data-dark='true'] .lamp-controls > button > svg {
+  width: 21px;
+  stroke-width: 1.4;
+}
+.screening[data-dark='true'] .lamp-caption {
+  font-size: 15px;
+  margin: 0;
+}
+.screening[data-dark='true'] .lamp-options {
+  position: static;
+}
+.screening[data-dark='true'] .lamp-options svg:first-child {
+  display: block;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .screening[data-dark='true'] {
+    --control-base: max(3px, env(safe-area-inset-bottom));
+  }
+  .screening[data-dark='true'] .slide-note {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lamp-caption .lamp-time {
+    display: none;
   }
 }

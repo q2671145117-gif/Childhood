@@ -4,7 +4,7 @@ import { teacherModes, childrenModes } from './chapters'
 import type { GalleryProps, Photo } from './types'
 import './gallery.css'
 import { GalleryPrint, ReflectedLight } from './GalleryPrint'
-import { PhotoWall, Spreads, LightHall, DryingLine, ColorStudy, Contact } from './rooms'
+import { PhotoWall, Spreads, LightHall, PassageGallery, DryingLine, ColorStudy, Contact } from './rooms'
 import { Scenes } from './scene'
 import { mod } from './useTrack'
 import { carryPrint, inSight } from './carryPrint'
@@ -218,7 +218,8 @@ export function Gallery({
   const wall = kids && selection === 'wall'
   const hall = current.path === '#/teacher'
   const colors = kids && selection === 'colors'
-  const airing = kids && !grid && !wall && !colors
+  const passage = selection === 'passage'
+  const airing = kids && !passage && !grid && !wall && !colors
   const [dimmed, dim] = useState(!kids && !grid && !!history.state?.dimmed)
   function setLight(value: boolean) {
     remember({ dimmed: value })
@@ -244,6 +245,7 @@ export function Gallery({
       className={
         'gallery ' +
         (kids ? 'children' : 'mine') +
+        (passage ? ' travelling' : '') +
         (hall ? ' salon' : '') +
         (colors ? ' pigments' : '') +
         (airing ? ' airing' : '') +
@@ -320,6 +322,8 @@ export function Gallery({
         <p className="empty">还没有作品</p>
       ) : grid ? (
         <Contact key={active} photos={list} open={open} />
+      ) : passage ? (
+        <PassageGallery key={active} photos={list} open={open} />
       ) : hall ? (
         <LightHall dark={dimmed} photos={list} open={open} />
       ) : colors ? (

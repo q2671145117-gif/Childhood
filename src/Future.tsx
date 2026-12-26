@@ -10,6 +10,30 @@ import './future.css'
 type Phase = 'sealed' | 'opening' | 'open' | 'closing'
 const resting = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+const trail = 'M-131 41 C-103 39 -69 62 -62 35 C-57 10 -97 22 -77 40 C-54 60 -26 8 0 0'
+function PaperPlane() {
+  return (
+    <button
+      className="letter-plane"
+      aria-label="放飞纸飞机"
+      onClick={(e) => {
+        const flight = e.currentTarget.querySelector('animateMotion')
+        if (!resting() && flight?.beginElement) flight.beginElement()
+        else e.currentTarget.animate([{ color: '#456680' }, { color: '#ae5937' }], 700)
+      }}
+    >
+      <svg viewBox="-141 -19 164 86" fill="none" aria-hidden>
+        <path d={trail} stroke="#9d683c" strokeDasharray="3 5" strokeLinecap="round" />
+        <g>
+          <animateMotion path={trail} begin="indefinite" dur="1.85s" rotate="auto" />
+          <path d="M-14-10 18 0-12 10-6 1Z" fill="#fff8d7" stroke="currentColor" strokeLinejoin="round" />
+          <path d="M-6 1 18 0-5 5-9 9Z" fill="#eab870" stroke="currentColor" strokeLinejoin="round" />
+        </g>
+      </svg>
+    </button>
+  )
+}
+
 function Stationery({ stamp }: { stamp?: Photo }) {
   const [failed, fail] = useState(false)
   return (
@@ -155,7 +179,6 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
   }
   return (
     <section className={'future ' + phase + (opened ? ' reading' : '')} ref={room}>
-      <Evening />
       <div className="mail-shade" aria-hidden />
       <div className="mail-space">
         <div className="mail-flight">
@@ -195,10 +218,13 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
             </button>
           </div>
           <div className="letter-ink">
-            <h1>
-              <span aria-hidden>Dear future,</span>
-              <span>写给未来</span>
-            </h1>
+            <div className="letter-greeting">
+              <h1>
+                <span aria-hidden>Dear future,</span>
+                <span>写给未来</span>
+              </h1>
+              <PaperPlane />
+            </div>
             <p>{letter || '等待一封信。'}</p>
             <div className="letter-end">
               <Postmark />
@@ -210,6 +236,7 @@ export default function Future({ letter, stamp }: { letter: string; stamp?: Phot
           </div>
         </article>
       </div>
+      <Evening active={phase === 'sealed'} />
     </section>
   )
 }

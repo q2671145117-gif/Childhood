@@ -1,3 +1,4 @@
+import { deadline } from '../network'
 import type { Progress, TrashReview, TrashTarget } from '../types'
 import { chineseError, client } from './client'
 import { cloud } from './environment'
@@ -78,7 +79,7 @@ export async function purgeTrash(items: TrashReview[], onProgress?: Progress) {
     try {
       const result = await request(
         { id, expected_updated_at: version, stamp, confirm: true },
-        AbortSignal.timeout(120000),
+        deadline(120000),
       )
       if (result?.ok !== true || result.id !== id) throw Error('未收到删除确认。')
     } catch (e) {

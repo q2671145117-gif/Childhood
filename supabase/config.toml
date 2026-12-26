@@ -6,3 +6,7 @@ verify_jwt = false
 [functions.childhood-trash]
 # The handler checks the user's JWT with cms_is_admin before accessing storage.
 verify_jwt = false
+
+[functions.childhood-film]
+# Only the current published clip is public. Studio actions verify the administrator JWT.
+verify_jwt = false

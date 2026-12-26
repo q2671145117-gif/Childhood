@@ -4,8 +4,12 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
+  Moon,
+  Sun,
   Play,
   Pause,
   Scan,
@@ -24,16 +28,35 @@ import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
 import './screening.css'
 
+const intervals = [3, 6.5, 10, 15]
+
 type StageProps = GalleryProps & {
   index: number
   choose: (n: number) => void
   playing: boolean
   play: (on: boolean) => void
   advance: () => void
+  seconds: number
+  setSeconds: (seconds: number) => void
+  dark: boolean
+  setDark: (dark: boolean) => void
 }
-function Projection({ photos, index, open, choose, playing, play, advance }: StageProps) {
+function Projection({
+  photos,
+  index,
+  open,
+  choose,
+  playing,
+  play,
+  advance,
+  seconds,
+  setSeconds,
+  dark,
+  setDark,
+}: StageProps) {
   const wanted = photos[index]
   const many = photos.length > 1
+  const lampLabel = many ? (playing ? '暂停放映' : '开始放映') : '查看原幅'
   const [{ exposed, before }, show] = useState({ exposed: '', before: '' })
   const target = useRef(wanted.id)
   const [issue, fail] = useState('')
@@ -46,8 +69,12 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
   const leaving = !waiting && before ? photos.find((p) => p.id === before) : undefined
   const shots = wanted !== current ? [current, wanted] : leaving ? [leaving, current] : [wanted]
   useLayoutEffect(() => {
+    // Reversing a dissolve reuses the still-mounted, decoded print. Its
+    // load event already fired, so there's no second event to wait for.
+    const reversing = target.current === exposed && wanted.id === before
     target.current = wanted.id
-    fail('')
+    if (reversing) onReady(wanted.id)
+    else fail('')
   }, [wanted.id])
   function onReady(id: string) {
     if (target.current !== id) return
@@ -83,12 +110,12 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
       : window.setTimeout(() => {
           if (interrupted()) play(false)
           else advance()
-        }, 6500)
+        }, seconds * 1000)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', stop)
     }
-  }, [waiting, wanted.id, playing, photos.length])
+  }, [waiting, wanted.id, playing, photos.length, seconds])
   const begin = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button || !e.isPrimary) return
     moved.current = false
@@ -110,7 +137,7 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
       <div className="screen-colour" aria-hidden>
         <img src={current.thumb} alt="" key={current.id} />
       </div>
-      {displayed >= 0 && <Beam id={current.id} />}
+      {displayed >= 0 && !dark && <Beam id={current.id} />}
       <div className="screen-window">
         <button
           className="screen-print"
@@ -164,26 +191,72 @@ function Projection({ photos, index, open, choose, playing, play, advance }: Sta
           )}
         </div>
       </div>
-      <button
-        className="lamp-switch"
-
-        aria-pressed={many ? playing : undefined}
-        disabled={many && issue === wanted.id}
-        onClick={() => (many ? play(!playing) : open(photos, index))}
-      >
-        <span className="lamp-caption">
-          <span>
-            {many ? playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" /> : <Scan />}
-            {playing && !waiting && (
-              <svg viewBox="0 0 48 48" key={exposed} className="lamp-time" aria-hidden>
-                <circle cx="24" cy="24" r="22.5" pathLength="1" />
-              </svg>
-            )}
+      <div className="lamp-controls">
+        {dark && many && (
+          <button aria-label="上一张选片" onClick={() => choose(mod(index - 1, photos.length))}>
+            <ChevronLeft />
+          </button>
+        )}
+        <button
+          className="lamp-switch"
+          aria-label={lampLabel}
+          aria-pressed={many ? playing : undefined}
+          disabled={many && issue === wanted.id}
+          onClick={() => (many ? play(!playing) : open(photos, index))}
+        >
+          <span className="lamp-caption">
+            <span>
+              {many ? playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" /> : <Scan />}
+              {playing && !waiting && (
+                <svg
+                  viewBox="0 0 48 48"
+                  key={exposed + ':' + seconds}
+                  className="lamp-time"
+                  style={{ animationDuration: seconds + 's' }}
+                  aria-hidden
+                >
+                  <circle cx="24" cy="24" r="22.5" pathLength="1" />
+                </svg>
+              )}
+            </span>
+            {!dark && lampLabel}
           </span>
-          {many ? (playing ? '暂停放映' : '开始放映') : '查看原幅'}
-        </span>
-        <Lantern turn={index} />
-      </button>
+          {!dark && <Lantern turn={index} />}
+        </button>
+        {dark && many && (
+          <button aria-label="下一张选片" onClick={() => choose(mod(index + 1, photos.length))}>
+            <ChevronRight />
+          </button>
+        )}
+        <div className="lamp-options">
+          {many && (
+            <label title="每张放映时间">
+              <Clock3 />
+              {seconds} 秒
+              <ChevronDown />
+              <select
+                aria-label="每张放映时间"
+                value={seconds}
+                onChange={(e) => setSeconds(Number(e.target.value))}
+              >
+                {intervals.map((n) => (
+                  <option key={n} value={n}>
+                    {n} 秒 / 张
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            aria-keyshortcuts="L"
+            title={dark ? '开灯，回到片盘（L / Esc）' : '熄灯，收起片盘（L）'}
+            onClick={() => setDark(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+            {dark ? '开灯' : '熄灯'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -213,6 +286,8 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
   const id = useCurrentSlide()
   const [sorting, sort] = useState(false)
   const [playing, play] = useState(false)
+  const [seconds, setSeconds] = useState(6.5)
+  const [dark, setDark] = useState(false)
   const [confirm, ask] = useState(false)
   const count = photos.length,
     many = count > 1
@@ -236,6 +311,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
     if (!count) {
       sort(false)
       ask(false)
+      setDark(false)
     }
     if (!many) play(false)
   }, [count])
@@ -244,15 +320,19 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
       if (
         e.defaultPrevented ||
         e.metaKey ||
+        e.isComposing ||
         e.ctrlKey ||
         e.altKey ||
         !count ||
         interrupted() ||
-        (e.target as Element)?.closest?.('.top')
+        (e.target as Element)?.closest?.('.top, input, select, textarea, [contenteditable]')
       )
         return
-      if (e.key === 'Escape') {
-        if (confirm) ask(false)
+      if (e.key.toLowerCase() === 'l' && !editing) {
+        if (!e.repeat) setDark(!dark)
+      } else if (e.key === 'Escape') {
+        if (dark) setDark(false)
+        else if (confirm) ask(false)
         else {
           sort(false)
           play(false)
@@ -271,8 +351,8 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
     return () => window.removeEventListener('keydown', key)
   })
   return (
-    <section className="screening" data-sorting={editing} data-playing={playing}>
-      <header className="screen-head">
+    <section className="screening" data-sorting={editing} data-playing={playing} data-dark={dark}>
+      <header className="screen-head" inert={dark} aria-hidden={dark}>
         <h1>
           我的放映室<em>Little cinema</em>
         </h1>
@@ -303,11 +383,11 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
         <>
           {!editing && (
             <Projection
-              {...{ photos, index, open, choose, playing, play }}
+              {...{ photos, index, open, choose, playing, play, seconds, setSeconds, dark, setDark }}
               advance={() => tray.select((index + 1) % count)}
             />
           )}
-          <div className="lamp-table">
+          <div className="lamp-table" inert={dark} aria-hidden={dark}>
             {!editing && many && (
               <button aria-label="上一张选片" onClick={() => choose(mod(index - 1, count))}>
                 <ChevronLeft />

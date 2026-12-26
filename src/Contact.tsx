@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { CalendarDays, ChevronDown, Grid3X3, LayoutGrid, Search, X } from 'lucide-react'
 import { atHeight, contactLayout } from './contactLayout'
 import { sceneStyle } from './scene'
@@ -12,6 +12,87 @@ import './contact.css'
 function save(fields: object) {
   if (!history.state?.light) history.replaceState({ ...history.state, ...fields }, '')
 }
+
+// Only annotate the visible window. The index decides which photographs match.
+// Preserve the exhibited spelling, including full-width letters and punctuation.
+const folded = (value: string) =>
+  value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s./·\-—–]+/g, '')
+function marked(line: string, words: string[], width: number) {
+  if (!line) return
+  const flat = folded(line)
+  const ranges = words
+    .map((word) => {
+      const start = flat.indexOf(word)
+      return { start, end: start + word.length }
+    })
+    .filter(({ start }) => start >= 0)
+  if (!ranges.length) return
+  const letters = Array.from(line)
+  let offset = 0
+  const lit = letters.map((letter) => {
+    const start = offset
+    offset += folded(letter).length
+    return ranges.some((r) => r.start < offset && r.end > start)
+  })
+  // A long caption might mention the query only in its final sentence.
+  const first = lit.indexOf(true)
+  let from = first < width - 2 ? 0 : Math.max(0, first - Math.floor(width / 3))
+  while (from > 0 && from < first && /[\s，、。！？]/.test(letters[from])) from++
+  const parts: ReactNode[] = []
+  if (from) parts.push('…')
+  for (let start = from; start < letters.length;) {
+    let end = start + 1
+    while (end < letters.length && lit[end] === lit[start]) end++
+    const text = letters.slice(start, end).join('')
+    parts.push(lit[start] ? <mark key={start}>{text}</mark> : text)
+    start = end
+  }
+  return parts
+}
+
+const Evidence = memo(function Evidence({
+  id,
+  photo: p,
+  prefix,
+  words,
+  width,
+}: {
+  id: string
+  photo: Photo
+  prefix: string
+  words: string[]
+  width: number
+}) {
+  const title = marked(p.title, words, width - 2)
+  const names = [
+    ['摄影', p.photographerLabel],
+    ['摄影', p.photographer?.name],
+    ['创作', p.creator?.name],
+    [p.category === 'kids' ? '摄影' : '出镜', p.child],
+  ]
+  const credit = names.find(([, name]) => name && words.some((word) => folded(name).includes(word)))
+  const context = credit ? (
+    <>
+      {credit[0]} · {marked(credit[1]!, words, width - 3)}
+    </>
+  ) : (
+    marked(p.caption, words, width * 2)
+  )
+  const date = p.date.replaceAll('-', '.')
+  const sameDate = p.title.includes(p.date)
+  return (
+    <span className="contact-match">
+      <span>
+        <i>{prefix}</i>
+        <span>{title ?? (sameDate && !context ? <mark>{p.title}</mark> : p.title)}</span>
+      </span>
+      <small id={id}>{context ?? (!sameDate && (title ? date : <mark>{date}</mark>))}</small>
+    </span>
+  )
+})
 
 type Scope = Photo['category'] | ''
 type Bookmark = {
@@ -46,6 +127,7 @@ export type FinderTools = {
   filter: (s: Scope) => void
   matches: Photo[]
   enter: () => void
+  surprise: () => void
   count: ReactNode
 }
 
@@ -73,12 +155,18 @@ export default function Contact({
   const wanted = useRef<number | null>(null)
   const { width, height } = viewport
   const narrow = width < 670
-  const legend = dense ? 0 : narrow ? 32 : 43
-  const gap = dense ? 4 : narrow ? 7 : 12
-  const ideal = Math.min(
-    width * (narrow ? (dense ? 0.207 : 0.355) : dense ? 0.102 : 0.19),
-    Math.max(height * 0.69, 120),
+  const words = useMemo(
+    () =>
+      query
+        .normalize('NFKC')
+        .split(/[\s,、]+/)
+        .map(folded)
+        .filter(Boolean),
+    [query],
   )
+  const evidence = !dense && words.length > 0
+  const legend = dense ? 0 : evidence ? (narrow ? 64 : 78) : narrow ? 32 : 43
+  const gap = dense ? 4 : narrow ? 7 : 12
   const data = useMemo(() => indexPrints(photos), [photos])
   const days = useMemo(
     () =>
@@ -93,6 +181,9 @@ export default function Contact({
     return { visible, list: visible.map((item) => item.p) }
   }, [data, filter, query, category])
   const { list, visible } = result
+  const size = narrow ? (dense ? 0.207 : 0.355) : dense ? 0.102 : 0.19
+  const roomy = evidence && list.length <= 3
+  const ideal = Math.min(width * (roomy ? (narrow ? 0.5 : 0.28) : size), Math.max(height * 0.69, 120))
   const sheet = useMemo(
     () => contactLayout(list, width, ideal, gap, legend),
     [list, width, ideal, gap, legend],
@@ -237,19 +328,28 @@ export default function Contact({
     mark(list[i].id)
     open(list, i)
   }
+  function surprise() {
+    if (!list.length) return
+    // Keep the current search order in the viewer. Skip the last choice.
+    const skip = list.length > 1 && tab >= 0
+    const next = Math.floor(Math.random() * (list.length - Number(skip)))
+    inspect(skip && next >= tab ? next + 1 : next)
+  }
   const count = (
     <span className="index-count" aria-live="polite">
-      <b>{list.length}</b> 张
+      <b key={list.length}>{list.length}</b> 张
     </span>
   )
   const Tools = finder
   return (
     <div className="print-index">
       <div className="index-tools">
-        {Tools && <Tools {...{ query, search, category, filter: filterBy, matches: list, count, enter }} />}
-        <label className="sheet-date">
+        {Tools && (
+          <Tools {...{ query, search, category, filter: filterBy, matches: list, count, enter, surprise }} />
+        )}
+        <label className="sheet-date" data-filtered={!!filter || undefined}>
           <CalendarDays />
-          <span>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
+          <span key={filter}>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
           <ChevronDown />
           <select aria-label="筛选拍摄日期" value={filter} onChange={(e) => choose(e.target.value)}>
             <option value="">全部日期</option>
@@ -320,6 +420,7 @@ export default function Contact({
                     key={p.id}
                     data-place={i}
                     aria-label={'查看原幅 ' + (dense ? '' : prefix + ' ') + p.title}
+                    aria-describedby={evidence ? 'contact-note-' + i : undefined}
                     aria-current={focused === p.id || undefined}
                     tabIndex={i === entry ? 0 : -1}
                     title={p.title}
@@ -335,10 +436,20 @@ export default function Contact({
                       decoding="async"
                       style={{ height: row.height }}
                     />
-                    {!dense && (
-                      <span>
-                        <i>{prefix}</i> <span>{p.title}</span>
-                      </span>
+                    {evidence ? (
+                      <Evidence
+                        id={'contact-note-' + i}
+                        photo={p}
+                        prefix={prefix}
+                        words={words}
+                        width={Math.max(3, Math.floor(w / (narrow ? 13 : 16)))}
+                      />
+                    ) : (
+                      !dense && (
+                        <span>
+                          <i>{prefix}</i> <span>{p.title}</span>
+                        </span>
+                      )
                     )}
                   </button>
                 )

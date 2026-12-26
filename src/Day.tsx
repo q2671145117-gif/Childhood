@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Grid3X3, LayoutGrid, Play, Scan, ChevronDown } from 'lucide-react'
 import { Back, Empty } from './archiveTools'
 import type { GalleryProps, Photo } from './types'
-import { dayLabel, formatted } from './days'
+import { dateCover, dayLabel, formatted } from './days'
 import { PairLink } from './PairLink'
 import { Season } from './Season'
-import DaySheet from './DaySheet'
+import DaySheet, { type SheetHandle } from './DaySheet'
+import { DayRuler } from './DayRuler'
 import './day.css'
 
 const months = [
@@ -22,17 +23,49 @@ const months = [
   'November',
   'December',
 ]
-type Props = GalleryProps & { selection: string; dates: string[] }
+type Props = GalleryProps & { selection: string; dates: string[]; groups: Map<string, Photo[]> }
 const categories = [
   ['', '全部'],
   ['teacher', '我的镜头'],
   ['kids', '小小摄影师'],
 ] as const
-export default function Day({ photos, open, selection, dates }: Props) {
+const Nearby = memo(function Nearby({
+  date,
+  photos,
+  earlier = false,
+}: {
+  date: string
+  photos: Photo[]
+  earlier?: boolean
+}) {
+  const cover = dateCover(photos)
+  return (
+    <a
+      href={'#/dates/' + date}
+      aria-label={(earlier ? '上一辑，' : '下一辑，') + date + '，' + photos.length + ' 张'}
+    >
+      {earlier && <ChevronLeft size={18} />}
+      <span className="day-postcard">
+        <img src={cover.thumb} loading="lazy" decoding="async" alt="" />
+      </span>
+      <span>
+        <small>
+          {earlier ? '上一辑' : '下一辑'} · {photos.length} 张
+        </small>
+        <time dateTime={date}>{formatted(date)}</time>
+      </span>
+      {!earlier && <ChevronRight size={18} />}
+    </a>
+  )
+})
+
+export default function Day({ photos, open, selection, dates, groups }: Props) {
+  const sheet = useRef<SheetHandle>(null)
+  const [position, setPosition] = useState(0)
   const [source, choose] = useState<Photo['category'] | ''>(history.state?.dayCategory || '')
   const [compact, shrink] = useState(!!history.state?.dayCompact)
-  const mixed = photos.some((p) => p.category !== photos[0].category)
-  const active = mixed ? source : ''
+  const mixed = useMemo(() => photos.some((p) => p.category !== photos[0].category), [photos])
+  const active = mixed && (source === 'teacher' || source === 'kids') ? source : ''
   const roll = useMemo(
     () => (active ? photos.filter((p) => p.category === active) : photos),
     [photos, active],
@@ -105,6 +138,9 @@ export default function Day({ photos, open, selection, dates }: Props) {
         ) : (
           <span className="day-by">{photos[0].category === 'teacher' ? '我的镜头' : '小小摄影师'}</span>
         )}
+        {roll.length >= 12 && (
+          <DayRuler key={active} photos={roll} position={position} jump={(i) => sheet.current?.jump(i)} />
+        )}
         <button
           className="day-play"
           onClick={() => open(roll, 0, many ? 'play' : undefined)}
@@ -129,17 +165,10 @@ export default function Day({ photos, open, selection, dates }: Props) {
           </button>
         )}
       </div>
-      <DaySheet key={active} photos={roll} open={open} dense={dense} />
-      {roll.length > 7 && (
+      <DaySheet key={active} ref={sheet} photos={roll} open={open} dense={dense} onPosition={setPosition} />
+      {(previous || next || roll.length > 7) && (
         <div className="day-end">
-          {previous ? (
-            <a href={'#/dates/' + previous}>
-              <ChevronLeft size={18} />
-              {formatted(previous)}
-            </a>
-          ) : (
-            <span />
-          )}
+          {previous ? <Nearby earlier date={previous} photos={groups.get(previous)!} /> : <span />}
           <button
             aria-label="回到这一天的开头"
             onClick={() =>
@@ -151,14 +180,7 @@ export default function Day({ photos, open, selection, dates }: Props) {
           >
             <ChevronDown size={18} />
           </button>
-          {next ? (
-            <a href={'#/dates/' + next}>
-              {formatted(next)}
-              <ChevronRight size={18} />
-            </a>
-          ) : (
-            <span />
-          )}
+          {next ? <Nearby date={next} photos={groups.get(next)!} /> : <span />}
         </div>
       )}
     </section>

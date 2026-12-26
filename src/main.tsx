@@ -226,7 +226,7 @@ function App() {
     )
   return (
     <>
-      <Header page={page} prepare={prepare} photos={photos} />
+      <Header film={ready && !warning} covered={!!view} page={page} prepare={prepare} photos={photos} />
       <main key={path} tabIndex={-1}>
         {!ready ? (
           <Waiting path={path} />
@@ -279,6 +279,11 @@ function App() {
               {...view}
               returning={() => returning.current && !!last.current}
               onClose={() => history.back()}
+              onDay={(date: string) => {
+                last.current = null
+                setView(null)
+                present('#/dates/' + date, { light: false })
+              }}
               onScreening={
                 page !== 'screening'
                   ? () => {

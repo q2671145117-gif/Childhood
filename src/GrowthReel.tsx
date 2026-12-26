@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, Maximize, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LayoutGrid, Maximize, Pause, Play, RotateCcw, X } from 'lucide-react'
 import type { GalleryProps, Person, Photo } from './types'
+import { canPrefetch } from './network'
 import './growth.css'
 
 export type Page = { date: string } & ({ photo: Photo; index: number } | { text: string; heading?: string })
@@ -111,12 +112,56 @@ const TimelineMarks = memo(function TimelineMarks({ pages }: Pick<Props, 'pages'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// A fixed number of proofs keeps the same spread when the device rotates.
+// Browsing the catalogue never seeks the player or requests full-size images.
+const proofs = 12
+function ContactSheet({
+  pages,
+  sheet,
+  index,
+  choose,
+}: Pick<Props, 'pages'> & { sheet: number; index: number; choose: (i: number) => void }) {
+  const start = sheet * proofs
+  return (
+    <div className="reel-sheet" role="group" aria-label="放映目录">
+      {pages.slice(start, start + proofs).map((page, offset) => {
+        const number = start + offset
+        const date = page.date ? page.date.replaceAll('-', ' . ') : '成长寄语'
+        const title = 'photo' in page ? page.photo.title : page.heading || page.text
+        return (
+          <button
+            key={number}
+            aria-label={'第' + (number + 1) + '页，' + date + '，' + title.slice(0, 40)}
+            aria-current={number === index ? 'page' : undefined}
+            style={{ '--order': offset } as CSSProperties}
+            onClick={() => choose(number)}
+          >
+            {'photo' in page ? (
+              <img src={page.photo.thumb} alt="" draggable={false} />
+            ) : (
+              <span className="reel-hand">{title.slice(0, 240)}</span>
+            )}
+            <span className="reel-caption">
+              <b>{String(number + 1).padStart(2, '0')}</b>
+              {date}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Player({ pages, photos, open, name }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const directory = useRef<HTMLButtonElement>(null)
+  const [browsing, setBrowsing] = useState<number | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [target, setTarget] = useState<number>(() => history.state?.growthReel?.index ?? 0)
   const [{ current, outgoing }, setFrame] = useState({ current: -1, outgoing: -1 })
   const last = pages.length - 1
+  const lastSheet = Math.floor(last / proofs)
+  const sheet = browsing === null ? null : Math.min(lastSheet, browsing)
   const [playing, setPlaying] = useState(
     () => history.state?.growthReel === true && last > 0 && !reduced() && !document.hidden,
   )
@@ -161,6 +206,11 @@ function Player({ pages, photos, open, name }: Props) {
     setPlaying(false)
     setTarget(Math.max(0, Math.min(i, last)))
   }
+  function browse(next: number | null) {
+    setPlaying(false)
+    setBrowsing(next === null ? null : Math.max(0, Math.min(next, lastSheet)))
+    if (next === null) directory.current?.focus({ preventScroll: true })
+  }
   function toggle() {
     if (finished) setTarget(0)
     setPlaying(!playing || finished)
@@ -174,6 +224,9 @@ function Player({ pages, photos, open, name }: Props) {
   }
   const playingNow = playing && !finished
   const label = page.date || '成长寄语'
+  const advance = sheet === null ? seek : browse
+  const position = sheet ?? index
+  const end = sheet === null ? last : lastSheet
   return createPortal(
     <dialog
       ref={dialog}
@@ -181,16 +234,18 @@ function Player({ pages, photos, open, name }: Props) {
       aria-label={name + '的成长放映'}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        if (sheet !== null) browse(null)
+        else close()
       }}
       onKeyDown={(e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || !last) return
-        if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) toggle()
-        else if (e.key === 'Home') seek(0)
-        else if (e.key === 'End') seek(last)
-        else if (e.key === 'ArrowLeft') seek(index - 1)
-        else if (e.key === 'ArrowRight') seek(index + 1)
+        if (sheet === null && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) toggle()
+        else if (e.key === 'Home') advance(0)
+        else if (e.key === 'End') advance(end)
+        else if (e.key === 'ArrowLeft') advance(position - 1)
+        else if (e.key === 'ArrowRight') advance(position + 1)
         else return
+        if (sheet !== null && (e.target as HTMLElement).closest('.reel-sheet')) directory.current?.focus()
         e.preventDefault()
       }}
     >
@@ -198,13 +253,31 @@ function Player({ pages, photos, open, name }: Props) {
         <Sprout />
         <strong>{name}</strong>
         <span>成长放映</span>
+        {last > 0 && (
+          <button
+            className="reel-directory"
+            ref={directory}
+            aria-expanded={sheet !== null}
+            onClick={() => browse(sheet === null ? Math.floor(index / proofs) : null)}
+          >
+            <LayoutGrid size={17} aria-hidden />
+            {sheet === null ? '目录' : '返回'}
+          </button>
+        )}
         <button className="reel-close" aria-label="退出放映" onClick={close}>
           <X />
         </button>
       </div>
       <div
         className="reel-stage"
-        aria-busy={current !== index}
+        aria-busy={sheet === null && current !== index}
+        data-running={playingNow}
+        style={
+          {
+            '--reel-entry': current < outgoing ? '-2.5%' : '2.5%',
+            '--reel-drift': Math.min(18000, duration + 1000) + 'ms',
+          } as CSSProperties
+        }
         onScrollCapture={() => setPlaying(false)}
         onTouchStart={(e) => {
           const first = e.touches[0]
@@ -216,85 +289,110 @@ function Player({ pages, photos, open, name }: Props) {
           if (!start) return
           const dx = e.changedTouches[0].clientX - start.x
           const dy = e.changedTouches[0].clientY - start.y
-          if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.5)) seek(index - Math.sign(dx))
+          if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.5)) advance(position - Math.sign(dx))
         }}
       >
-        {/* Keep the outgoing frame and a small read-ahead window even for a very large journal. */}
-        {current < 0 && (
-          <span className="reel-wait" role="status">
-            正在加载照片…
-          </span>
+        {sheet !== null && (
+          <ContactSheet
+            pages={pages}
+            sheet={sheet}
+            index={index}
+            choose={(i) => {
+              browse(null)
+              seek(i)
+            }}
+          />
         )}
-        {Array.from(new Set([outgoing, current, index, index + 1]))
-          .sort((a, b) => a - b)
-          .map((i) => {
-            const item = pages[i]
-            if (!item) return null
-            return (
-              <Frame
-                key={'photo' in item ? 'photo-' + item.photo.id : 'entry-' + i}
-                page={item}
-                visible={i === current}
-                pending={i === index && current !== index}
-                show={() => {
-                  if (document.activeElement?.closest('.reel-stage'))
-                    dialog.current?.focus({ preventScroll: true })
-                  setFrame({ current: i, outgoing: current })
-                }}
-                inspect={inspect}
-              />
-            )
-          })}
+        <div hidden={sheet !== null}>
+          {/* Keep the outgoing frame and a small read-ahead window even for a very large journal. */}
+          {current < 0 && (
+            <span className="reel-wait" role="status">
+              正在加载照片…
+            </span>
+          )}
+          {Array.from(new Set([outgoing, current, index, canPrefetch() ? index + 1 : -1]))
+            .sort((a, b) => a - b)
+            .map((i) => {
+              const item = pages[i]
+              if (!item) return null
+              return (
+                <Frame
+                  key={'photo' in item ? 'photo-' + item.photo.id : 'entry-' + i}
+                  page={item}
+                  visible={i === current}
+                  pending={i === index && current !== index}
+                  show={() => {
+                    if (sheet === null && document.activeElement?.closest('.reel-stage'))
+                      dialog.current?.focus({ preventScroll: true })
+                    setFrame({ current: i, outgoing: current })
+                  }}
+                  inspect={inspect}
+                />
+              )
+            })}
+        </div>
       </div>
-      {last > 0 && (
+      {end > 0 && (
         <div className="reel-controls">
           <div className="reel-playback">
-            <button aria-label="上一页" onClick={() => seek(index - 1)} disabled={!index}>
+            <button
+              aria-label={sheet === null ? '上一页' : '上一组'}
+              onClick={() => advance(position - 1)}
+              disabled={!position}
+            >
               <ArrowLeft />
             </button>
+            {sheet === null && (
+              <button
+                className="reel-toggle"
+                aria-label={finished ? '重新放映' : playing ? '暂停放映' : '继续放映'}
+                onClick={toggle}
+              >
+                {playingNow && index === current && (
+                  <svg key={index} className="reel-clock" aria-hidden="true" viewBox="0 0 48 48">
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r="23"
+                      pathLength="1"
+                      style={{ animationDuration: duration + 'ms' }}
+                    />
+                  </svg>
+                )}
+                {finished ? (
+                  <RotateCcw size={19} />
+                ) : playing ? (
+                  <Pause size={16} fill="currentColor" />
+                ) : (
+                  <Play size={16} fill="currentColor" />
+                )}
+              </button>
+            )}
             <button
-              className="reel-toggle"
-              aria-label={finished ? '重新放映' : playing ? '暂停放映' : '继续放映'}
-              onClick={toggle}
+              aria-label={sheet === null ? '下一页' : '下一组'}
+              onClick={() => advance(position + 1)}
+              disabled={position === end}
             >
-              {playingNow && index === current && (
-                <svg key={index} className="reel-clock" aria-hidden="true" viewBox="0 0 48 48">
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r="23"
-                    pathLength="1"
-                    style={{ animationDuration: duration + 'ms' }}
-                  />
-                </svg>
-              )}
-              {finished ? (
-                <RotateCcw size={19} />
-              ) : playing ? (
-                <Pause size={16} fill="currentColor" />
-              ) : (
-                <Play size={16} fill="currentColor" />
-              )}
-            </button>
-            <button aria-label="下一页" onClick={() => seek(index + 1)} disabled={finished}>
               <ArrowRight />
             </button>
           </div>
           <div className="reel-timeline">
-            <div style={{ width: (index / last) * 100 + '%' }} />
-            <TimelineMarks pages={pages} />
+            <div style={{ width: (position / end) * 100 + '%' }} />
+            {sheet === null && <TimelineMarks pages={pages} />}
             <input
               type="range"
               min={0}
-              max={last}
-              value={index}
-              aria-label="放映进度"
-              aria-valuetext={label + '，第' + (index + 1) + '页'}
-              onChange={(e) => seek(e.currentTarget.valueAsNumber)}
+              max={end}
+              value={position}
+              aria-label={sheet === null ? '放映进度' : '选择目录分组'}
+              aria-valuetext={
+                sheet === null ? label + '，第' + (index + 1) + '页' : '第' + (sheet + 1) + '组'
+              }
+              onChange={(e) => advance(e.currentTarget.valueAsNumber)}
             />
           </div>
           <span aria-live={playingNow ? 'off' : 'polite'}>
-            {String(index + 1).padStart(2, '0')} <b>/</b> {String(last + 1).padStart(2, '0')}
+            {String(position + 1).padStart(2, '0')} <b>/</b> {String(end + 1).padStart(2, '0')}
           </span>
         </div>
       )}
