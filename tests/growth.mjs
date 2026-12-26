@@ -12,6 +12,7 @@ const subject = {
 }
 seed.splice(0, seed.length, ...Array.from({length:473}, (_,i) => ({
   ...samples[i % samples.length], id: 'print-' + i, title: '第' + (i+1) + '天',
+  ...(i === 2 ? {src: '/photos/h1.webp?delayed-reel'} : {}),
   date: new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10),
   cloud: true, published: i !== 472, subjects: [subject],
 })))
@@ -125,9 +126,26 @@ try {
     await get('.reel-close').click()
     await get('.growth-reel').waitFor({ state: 'detached' })
     await get('.book-year select').selectOption('2025')
+    const slow = Promise.withResolvers()
+    await page.route(/h1\.webp\?delayed-reel$/, async (route) => {
+      await slow.promise
+      await route.continue()
+    })
     await get('.reel-launch').click()
     await get('.reel-photo').waitFor()
     assert.equal(await timeline.getAttribute('max'), '364')
+    await page.keyboard.press('ArrowRight')
+    await get('.reel-photo[aria-label$="第2天"]').waitFor()
+    await page.keyboard.press('ArrowRight')
+    await get('.reel-changing').waitFor()
+    assert.equal(await page.locator('.reel-photo').count(), 0)
+    assert(await get('.reel-frame.is-current').evaluate((frame) => frame.inert))
+    slow.resolve()
+    await get('.reel-photo[aria-label$="第3天"]').click()
+    await get('dialog.pv').waitFor()
+    await page.goBack()
+    await get('dialog.pv').waitFor({ state: 'detached' })
+    assert.equal(await timeline.inputValue(), '2')
     await get('.reel-close').click()
     await get('.growth-reel').waitFor({ state: 'detached' })
     await page.getByRole('link', { name: '长卷', exact: true }).click()

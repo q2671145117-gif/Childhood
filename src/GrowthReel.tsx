@@ -51,12 +51,14 @@ function Exposure({ photo, loaded }: { photo: Photo; loaded: (ratio?: number) =>
 function Frame({
   page,
   visible,
+  active,
   pending,
   show,
   inspect,
 }: {
   page: Page
   visible: boolean
+  active: boolean
   pending: boolean
   show: () => void
   inspect: (index: number) => void
@@ -72,13 +74,13 @@ function Frame({
   return (
     <div
       className={'reel-frame' + (visible ? ' is-current' : '') + (!photo ? ' reel-note' : '')}
-      inert={!visible}
+      inert={!active}
     >
       {photo && <img className="reel-light" aria-hidden alt="" src={photo.thumb} draggable={false} />}
       {'photo' in page && (
         <button
           style={{ '--ratio': ratio || 1 } as CSSProperties}
-          className={visible ? 'reel-photo' : undefined}
+          className={active ? 'reel-photo' : undefined}
           aria-label={'查看原幅，' + page.photo.title}
           onClick={() => inspect(page.index)}
         >
@@ -305,8 +307,8 @@ function Player({ pages, photos, open, name }: Props) {
         )}
         <div hidden={sheet !== null}>
           {/* Keep the outgoing frame and a small read-ahead window even for a very large journal. */}
-          {current < 0 && (
-            <span className="reel-wait" role="status">
+          {current !== index && (
+            <span className={current < 0 ? 'reel-wait' : 'reel-changing'} role="status">
               正在加载照片…
             </span>
           )}
@@ -320,6 +322,9 @@ function Player({ pages, photos, open, name }: Props) {
                   key={'photo' in item ? 'photo-' + item.photo.id : 'entry-' + i}
                   page={item}
                   visible={i === current}
+                  // The previous print stays visible during a slow load, but
+                  // must not open after the timeline has moved to another page.
+                  active={i === current && current === index && sheet === null}
                   pending={i === index && current !== index}
                   show={() => {
                     if (sheet === null && document.activeElement?.closest('.reel-stage'))
