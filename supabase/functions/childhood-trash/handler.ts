@@ -57,8 +57,21 @@ async function selection(req: Request) {
   if (!req.body || Number(req.headers.get('content-length')) > 1024) throw invalid
   const bytes = new Uint8Array(1024)
   let size = 0
+  const reader = req.body.getReader()
+  let timedOut = false
+  let complete = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    void reader.cancel().catch(() => {})
+  }, 4000)
   try {
-    for await (const chunk of req.body) {
+    for (;;) {
+      const { value: chunk, done } = await reader.read()
+      if (timedOut) throw invalid
+      if (done) {
+        complete = true
+        break
+      }
       if (size + chunk.length > bytes.length) throw invalid
       bytes.set(chunk, size)
       size += chunk.length
@@ -79,7 +92,33 @@ async function selection(req: Request) {
     // Keep PostgreSQL's original microseconds when comparing the reviewed row.
     return { p_id: id, p_updated_at: expected_updated_at, p_stamp: stamp }
   } catch {
+    if (timedOut) throw new Failure(408, '核对请求未完整到达，请取消后重试。')
     throw invalid
+  } finally {
+    clearTimeout(timer)
+    if (!complete && !timedOut) void reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+
+// The browser shares 30 seconds between the SQL preview and the Edge call.
+// Stop waiting even if an upstream response ignores cancellation. This wrapper
+// is exclusively for read-only checks, never a job claim, mutation or retry.
+async function previewRead<T>(signal: AbortSignal, read: () => Promise<T>, timeout: Failure) {
+  if (signal.aborted) throw timeout
+  let cancel: () => void = () => {}
+  const expired = new Promise<never>((_, reject) => {
+    cancel = () => reject(timeout)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    const result = await Promise.race([expired, read()])
+    if (signal.aborted) throw timeout
+    return result
+  } catch (error) {
+    throw signal.aborted ? timeout : error
+  } finally {
+    signal.removeEventListener('abort', cancel)
   }
 }
 
@@ -178,7 +217,9 @@ async function removeFiles(
   const owned = files.filter((f) => f.oss)
   for (let i = 0; i < owned.length; i += 4) {
     signal.throwIfAborted()
-    const reads = await Promise.allSettled(owned.slice(i, i + 4).map((file) => verifiedKey(file, oss, signal)))
+    const reads = await Promise.allSettled(
+      owned.slice(i, i + 4).map((file) => verifiedKey(file, oss, signal)),
+    )
     const keys = reads.flatMap((result) => {
       if (result.status === 'rejected') throw Error('文件校验未完成')
       return result.value ? [result.value] : []
@@ -195,6 +236,8 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
   if (!serverKey.startsWith('sb_secret_')) service.set('Authorization', 'Bearer ' + serverKey)
 
   return async function handle(req: Request): Promise<Response> {
+    const start = Date.now()
+    let stage: 'input' | 'admin' | 'bucket' | 'destination' | 'ready' | undefined
     const login = new Failure(401, '请重新登录管理员账号。')
     const config = new Failure(503, '请核对清理服务的存储配置、权限和版本控制状态。')
     let failure = new Failure(503, '暂时无法核验管理员身份，请稍后重试。')
@@ -206,9 +249,12 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         throw new Failure(404, '请求地址无效。')
       const authorization = req.headers.get('authorization')
       if (!authorization || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) throw login
+      stage = 'input'
       const item = await selection(req)
-      // One deadline across all operations, well within the four-minute lease.
-      const signal = AbortSignal.timeout(100_000)
+      // A confirmed operation retains its single budget within the lease.
+      const signal = AbortSignal.timeout(item ? 100_000 : 16_000)
+      stage = item ? undefined : 'admin'
+      if (!item) console.info('trash-preview start')
       async function send(path: string, body: object, auth = service) {
         signal.throwIfAborted()
         const res = await fetch(origin + path, {
@@ -238,15 +284,24 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         if ((await send('/rest/v1/rpc/cms_is_admin', {}, user)) !== true)
           throw new Failure(403, '仅管理员可清理回收站。')
       }
-      await authenticate()
+      if (item) await authenticate()
+      else await previewRead(signal, authenticate, failure)
+      if (!item) stage = 'bucket'
       failure = config
-      if (!serverKey || !oss || !(await oss.unversioned(signal))) throw config
+      if (!serverKey || !oss) throw config
       const destination = { p_destination: oss.destination }
       if (!item) {
-        if ((await send('/rest/v1/rpc/childhood_trash_ready', destination)) !== true) throw config
+        const bucketTimeout = new Failure(503, '核对存储空间版本超时，请取消后重试。未执行删除。')
+        if (!(await previewRead(signal, () => oss.unversioned(signal), bucketTimeout))) throw config
+        stage = 'destination'
+        const ready = () => send('/rest/v1/rpc/childhood_trash_ready', destination)
+        const databaseTimeout = new Failure(503, '核对存储目标超时，请取消后重试。未执行删除。')
+        if ((await previewRead(signal, ready, databaseTimeout)) !== true) throw config
+        stage = 'ready'
         return Response.json({ ready: true }, { headers })
       }
 
+      if (!(await oss.unversioned(signal))) throw config
       failure = new Failure(409, '回收站已变动或正在清理，请稍后刷新重试。')
       const { lease, files } = manifest(
         await send('/rest/v1/rpc/childhood_trash_begin', { ...item, ...destination }),
@@ -273,6 +328,11 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
     } catch (error) {
       const { status, message } = error instanceof Failure ? error : failure
       return Response.json({ error: message }, { status, headers })
+    } finally {
+      // Only fixed stage labels and elapsed time. Never log a user, credential,
+      // request, file path, remote response or exception.
+      if (stage && (stage !== 'input' || Date.now() - start >= 3900))
+        console.info('trash-preview', stage, Date.now() - start, 'ms')
     }
   }
 }

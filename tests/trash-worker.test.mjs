@@ -70,6 +70,7 @@ function setup(t, { configured = true, serverKey = 'sb_secret_test' } = {}) {
     destination,
     async unversioned(signal) {
       calls.push(['versioning'])
+      if (state.onVersion) await state.onVersion(signal)
       if (state.forbidden || signal.aborted) throw Error(secret)
       return state.unversioned
     },
@@ -159,7 +160,7 @@ function setup(t, { configured = true, serverKey = 'sb_secret_test' } = {}) {
         body: body === null ? undefined : JSON.stringify(body),
       }),
     )
-  return { state, request, calls, storage, stored }
+  return { state, request, calls, storage, stored, handle }
 }
 
 async function failure(response, status) {
@@ -210,6 +211,61 @@ test('authenticated readiness checks the destination without claiming a job or d
       ])
       .flat(),
   )
+})
+
+test('even valid JSON without end-of-stream is cancelled before any authorization or job', async (t) => {
+  const { handle, calls } = setup(t)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let cancelled = false
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(selected)))
+    },
+    cancel() {
+      cancelled = true
+    },
+  })
+  const result = handle(
+    new Request(origin + '/functions/v1/childhood-trash', {
+      method: 'POST',
+      headers: { authorization: admin },
+      body: stream,
+      duplex: 'half',
+    }),
+  )
+  t.mock.timers.tick(4001)
+  await failure(await result, 408)
+  assert.equal(cancelled, true)
+  assert.deepEqual(calls, [])
+})
+
+test('a stalled version probe times out without a lease even if the transport ignores cancellation', async (t) => {
+  const { state, request, calls } = setup(t)
+  const controller = new AbortController()
+  const clock = t.mock.method(AbortSignal, 'timeout', () => controller.signal)
+  const trace = t.mock.method(console, 'info', () => {})
+  let release
+  state.onVersion = () =>
+    new Promise((resolve) => {
+      release = resolve
+      controller.abort()
+    })
+  const response = await request({ preview: true })
+  assert.match(await failure(response, 503), /存储空间版本超时/)
+  assert.deepEqual(
+    clock.mock.calls.map(({ arguments: args }) => args),
+    [[16_000]],
+  )
+  release()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(
+    calls.map(([stage]) => stage),
+    ['admin', 'versioning'],
+  )
+  const entries = trace.mock.calls.map((call) => call.arguments.join(' '))
+  assert.equal(entries[0], 'trash-preview start')
+  assert.match(entries[1], /^trash-preview bucket \d+ ms$/)
+  assert.equal(entries.length, 2)
 })
 
 test('absent delete credentials fail closed before claiming', async (t) => {

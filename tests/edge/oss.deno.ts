@@ -22,6 +22,7 @@ const { trashBucket, filmBucket } = await isolated()
 const region = 'cn-hangzhou'
 const bucket = 'offline-sdk-fixture'
 const destination = bucket + '.oss-' + region + '.aliyuncs.com'
+const dual = bucket + '.' + region + '.oss.aliyuncs.com'
 const signal = new AbortController().signal
 const key = 'cms-media/11111111-2222-4333-8444-555555555555/display.webp'
 
@@ -50,8 +51,13 @@ Deno.test(
     globalThis.fetch = (input, init) => {
       const request = new Request(input, init)
       const url = new URL(request.url)
-      assert.equal(url.origin, 'https://' + destination)
-      assert(request.headers.get('Authorization')?.startsWith('OSS4-HMAC-SHA256 '))
+      assert.equal(url.origin, 'https://' + dual)
+      assert.equal(request.redirect, 'error')
+      assert.equal(request.cache, 'no-store')
+      assert.equal(request.headers.has('Authorization'), false)
+      assert.equal(url.searchParams.get('x-oss-signature-version'), 'OSS4-HMAC-SHA256')
+      assert.equal(url.searchParams.get('x-oss-expires'), '60')
+      assert(url.searchParams.has('x-oss-signature'))
       if (url.searchParams.has('versioning')) assert.equal(url.pathname, '/')
       else assert.equal(url.pathname, '/' + key)
       requests.push(request.method + ' ' + (request.headers.get('Range') ?? ''))
@@ -75,6 +81,88 @@ Deno.test(
     }
   },
 )
+
+Deno.test(
+  'trash scope is fixed and a malformed, oversized or forbidden reply cannot enable deletion',
+  async () => {
+    const api = trashBucket(region, bucket, 'fixture', 'unused')
+    assert(api)
+    const save = globalThis.fetch
+    const queue = [
+      new Response('<VersioningConfiguration xmlns="http://doc.oss-cn-hangzhou.aliyuncs.com"/>'),
+      new Response('<Other/>'),
+      new Response('<VersioningConfiguration>' + ' '.repeat(65536) + '</VersioningConfiguration>'),
+      new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 }),
+      new Response('blocked', { status: 302 }),
+    ]
+    const seen: string[] = []
+    globalThis.fetch = (input, init) => {
+      const req = new Request(input, init)
+      seen.push(req.method)
+      assert.equal(req.redirect, 'error')
+      const response = queue.shift()
+      assert(response)
+      return Promise.resolve(response)
+    }
+    try {
+      for (const blocked of ['cms-media/childhood-films/movie.mp4', 'private/raw.jpg', key + '.bak']) {
+        await assert.rejects(api.remove(blocked, signal))
+        await assert.rejects(api.read(blocked, signal))
+      }
+      assert.equal(seen.length, 0)
+      assert.equal(await api.unversioned(signal), true)
+      for (let i = 0; i < 4; i++) await assert.rejects(api.unversioned(signal))
+      assert.deepEqual(seen, Array(5).fill('GET'))
+    } finally {
+      globalThis.fetch = save
+    }
+  },
+)
+
+Deno.test('only a version timeout can switch routes, scoped to one request, never retry DELETE', async () => {
+  const api = trashBucket(region, bucket, 'fixture', 'unused')
+  assert(api)
+  assert.equal(api.destination, destination)
+  const old = globalThis.fetch
+  const timeout = AbortSignal.timeout
+  const gate = new AbortController()
+  const trace: string[] = []
+  const first = new AbortController()
+  AbortSignal.timeout = () => gate.signal
+  globalThis.fetch = (input, init) => {
+    const request = new Request(input, init)
+    const url = new URL(request.url)
+    trace.push(request.method + ' ' + url.hostname)
+    if (trace.length === 1) {
+      gate.abort()
+      assert(request.signal.aborted)
+      return Promise.reject(request.signal.reason)
+    }
+    if (request.method === 'DELETE') return Promise.reject(new TypeError('lost response'))
+    return Promise.resolve(
+      new Response(url.searchParams.has('versioning') ? '<VersioningConfiguration/>' : 'photo'),
+    )
+  }
+  try {
+    assert.equal(await api.unversioned(first.signal), true)
+    AbortSignal.timeout = timeout
+    assert.equal(await new Response(await api.read(key, first.signal)).text(), 'photo')
+    await assert.rejects(api.remove(key, first.signal))
+    assert.equal(await api.unversioned(signal), true)
+    assert.deepEqual(trace, [
+      'GET ' + dual,
+      'GET ' + destination,
+      'GET ' + destination,
+      'DELETE ' + destination,
+      'GET ' + dual,
+    ])
+    await assert.rejects(api.unversioned(AbortSignal.abort()))
+    assert.equal(trace.length, 5)
+  } finally {
+    globalThis.fetch = old
+    AbortSignal.timeout = timeout
+  }
+})
 
 Deno.test('real OSS SDK signs a private non-overwriting movie upload and a byte range', async () => {
   const api = filmBucket(region, bucket, 'fixture', 'unused')

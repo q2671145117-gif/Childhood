@@ -4,7 +4,6 @@
 
 import { createHash } from 'node:crypto'
 import * as OSS from 'npm:@alicloud/oss-v2@0.1.0'
-import { createBrowserTransport } from 'npm:@alicloud/oss-v2@0.1.0/browser'
 
 type Options = {
   origin: string
@@ -63,8 +62,21 @@ async function selection(req: Request) {
   if (!req.body || Number(req.headers.get('content-length')) > 1024) throw invalid
   const bytes = new Uint8Array(1024)
   let size = 0
+  const reader = req.body.getReader()
+  let timedOut = false
+  let complete = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    void reader.cancel().catch(() => {})
+  }, 4000)
   try {
-    for await (const chunk of req.body) {
+    for (;;) {
+      const { value: chunk, done } = await reader.read()
+      if (timedOut) throw invalid
+      if (done) {
+        complete = true
+        break
+      }
       if (size + chunk.length > bytes.length) throw invalid
       bytes.set(chunk, size)
       size += chunk.length
@@ -85,7 +97,33 @@ async function selection(req: Request) {
     // Keep PostgreSQL's original microseconds when comparing the reviewed row.
     return { p_id: id, p_updated_at: expected_updated_at, p_stamp: stamp }
   } catch {
+    if (timedOut) throw new Failure(408, '核对请求未完整到达，请取消后重试。')
     throw invalid
+  } finally {
+    clearTimeout(timer)
+    if (!complete && !timedOut) void reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+
+// The browser shares 30 seconds between the SQL preview and the Edge call.
+// Stop waiting even if an upstream response ignores cancellation. This wrapper
+// is exclusively for read-only checks, never a job claim, mutation or retry.
+async function previewRead<T>(signal: AbortSignal, read: () => Promise<T>, timeout: Failure) {
+  if (signal.aborted) throw timeout
+  let cancel: () => void = () => {}
+  const expired = new Promise<never>((_, reject) => {
+    cancel = () => reject(timeout)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    const result = await Promise.race([expired, read()])
+    if (signal.aborted) throw timeout
+    return result
+  } catch (error) {
+    throw signal.aborted ? timeout : error
+  } finally {
+    signal.removeEventListener('abort', cancel)
   }
 }
 
@@ -184,7 +222,9 @@ async function removeFiles(
   const owned = files.filter((f) => f.oss)
   for (let i = 0; i < owned.length; i += 4) {
     signal.throwIfAborted()
-    const reads = await Promise.allSettled(owned.slice(i, i + 4).map((file) => verifiedKey(file, oss, signal)))
+    const reads = await Promise.allSettled(
+      owned.slice(i, i + 4).map((file) => verifiedKey(file, oss, signal)),
+    )
     const keys = reads.flatMap((result) => {
       if (result.status === 'rejected') throw Error('文件校验未完成')
       return result.value ? [result.value] : []
@@ -201,6 +241,8 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
   if (!serverKey.startsWith('sb_secret_')) service.set('Authorization', 'Bearer ' + serverKey)
 
   return async function handle(req: Request): Promise<Response> {
+    const start = Date.now()
+    let stage: 'input' | 'admin' | 'bucket' | 'destination' | 'ready' | undefined
     const login = new Failure(401, '请重新登录管理员账号。')
     const config = new Failure(503, '请核对清理服务的存储配置、权限和版本控制状态。')
     let failure = new Failure(503, '暂时无法核验管理员身份，请稍后重试。')
@@ -212,9 +254,12 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         throw new Failure(404, '请求地址无效。')
       const authorization = req.headers.get('authorization')
       if (!authorization || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) throw login
+      stage = 'input'
       const item = await selection(req)
-      // One deadline across all operations, well within the four-minute lease.
-      const signal = AbortSignal.timeout(100_000)
+      // A confirmed operation retains its single budget within the lease.
+      const signal = AbortSignal.timeout(item ? 100_000 : 16_000)
+      stage = item ? undefined : 'admin'
+      if (!item) console.info('trash-preview start')
       async function send(path: string, body: object, auth = service) {
         signal.throwIfAborted()
         const res = await fetch(origin + path, {
@@ -244,15 +289,24 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         if ((await send('/rest/v1/rpc/cms_is_admin', {}, user)) !== true)
           throw new Failure(403, '仅管理员可清理回收站。')
       }
-      await authenticate()
+      if (item) await authenticate()
+      else await previewRead(signal, authenticate, failure)
+      if (!item) stage = 'bucket'
       failure = config
-      if (!serverKey || !oss || !(await oss.unversioned(signal))) throw config
+      if (!serverKey || !oss) throw config
       const destination = { p_destination: oss.destination }
       if (!item) {
-        if ((await send('/rest/v1/rpc/childhood_trash_ready', destination)) !== true) throw config
+        const bucketTimeout = new Failure(503, '核对存储空间版本超时，请取消后重试。未执行删除。')
+        if (!(await previewRead(signal, () => oss.unversioned(signal), bucketTimeout))) throw config
+        stage = 'destination'
+        const ready = () => send('/rest/v1/rpc/childhood_trash_ready', destination)
+        const databaseTimeout = new Failure(503, '核对存储目标超时，请取消后重试。未执行删除。')
+        if ((await previewRead(signal, ready, databaseTimeout)) !== true) throw config
+        stage = 'ready'
         return Response.json({ ready: true }, { headers })
       }
 
+      if (!(await oss.unversioned(signal))) throw config
       failure = new Failure(409, '回收站已变动或正在清理，请稍后刷新重试。')
       const { lease, files } = manifest(
         await send('/rest/v1/rpc/childhood_trash_begin', { ...item, ...destination }),
@@ -279,9 +333,111 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
     } catch (error) {
       const { status, message } = error instanceof Failure ? error : failure
       return Response.json({ error: message }, { status, headers })
+    } finally {
+      // Only fixed stage labels and elapsed time. Never log a user, credential,
+      // request, file path, remote response or exception.
+      if (stage && (stage !== 'input' || Date.now() - start >= 3900))
+        console.info('trash-preview', stage, Date.now() - start, 'ms')
     }
   }
 }
+
+// Keep the SDK's operation serializers, signer and response checks. Use Edge's
+// own fetch for the wire, with a fixed HTTPS origin and no redirect or cache.
+function trashTransport(destination: string, route: 'standard' | 'dual'): OSS.HttpTransport {
+  return {
+    async send(request, options) {
+      const url = new URL(request.url)
+      const version = url.pathname === '/' && url.searchParams.get('versioning') === ''
+      const params = [...url.searchParams.keys()].filter(
+        (k) => !/^x-oss-(signature|signature-version|expires|date|credential|additional-headers)$/.test(k),
+      )
+      const photo =
+        /^\/(?:cms-media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/(?:display|medium|thumb|focus|ambient)\.webp|childhood-originals\/[a-f0-9]{64})$/.test(
+          url.pathname,
+        )
+      if (
+        url.origin !== 'https://' + destination ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        request.body ||
+        !url.searchParams.has('x-oss-signature') ||
+        (version
+          ? request.method !== 'GET' || params.length !== 1
+          : !photo || params.length || !['GET', 'DELETE'].includes(request.method))
+      )
+        throw Error('OSS 请求不符合清理范围')
+      const signal = options.signal
+      if (!(signal instanceof AbortSignal)) throw Error('需要限时请求')
+      signal.throwIfAborted()
+      const signed = new Headers(request.headers.toRecord())
+      signed.delete('User-Agent')
+      let res: Response
+      try {
+        res = await fetch(url.href, {
+          method: request.method,
+          headers: signed,
+          cache: 'no-store',
+          redirect: 'error',
+          signal,
+        })
+      } catch {
+        // Mark cancellation only while waiting for headers. Never retry an
+        // ambiguous HTTP response, error document or interrupted body.
+        if (version && signal.aborted) throw new VersionReadTimeout()
+        throw Error('未收到 OSS 回应')
+      }
+      if (version) console.info('trash-oss HTTP', res.status, route)
+      const meta = {
+        status: res.statusText,
+        statusCode: res.status,
+        headers: Object.fromEntries(res.headers),
+      }
+      const reader = res.body?.getReader()
+      if (!reader) return meta
+      // Photo bytes flow directly into the integrity check. Only small control
+      // and error responses can be buffered, and the same bytes may be read twice.
+      let buffered: Uint8Array | undefined
+      const next = async () => {
+        const part = await reader.read()
+        return part.done ? null : part.value
+      }
+      const cancel = () => reader.cancel()
+      if (version || !res.ok || res.status === 203 || !options.responseStream) {
+        const data = new Uint8Array(65536)
+        let size = 0
+        for (;;) {
+          const part = await next()
+          if (!part) break
+          if (part.length + size > data.length) {
+            await cancel()
+            throw Error('OSS 回应过长')
+          }
+          data.set(part, size)
+          size += part.length
+        }
+        buffered = data.subarray(0, size)
+      }
+      const bytes = async () => {
+        if (!buffered) throw Error('请以流式读取照片')
+        return buffered
+      }
+      const body: OSS.ResponseBody = {
+        bytes,
+        text: async () => new TextDecoder().decode(await bytes()),
+        stream: () => {
+          if (buffered) throw Error('无法读取照片')
+          return { read: next, cancel }
+        },
+        cancel,
+      }
+      return { ...meta, body }
+    },
+  }
+}
+
+class VersionReadTimeout extends Error {}
 
 export function trashBucket(region: string, bucket: string, id: string, secret: string) {
   if (
@@ -293,16 +449,71 @@ export function trashBucket(region: string, bucket: string, id: string, secret: 
   )
     return null
 
-  const client = new OSS.Client({
-    region,
-    credentialsProvider: new OSS.StaticCredentialsProvider(id, secret),
-    // Edge uses native fetch. Do not depend on Node HTTP connection pools.
-    transport: createBrowserTransport(),
-    retryMaxAttempts: 1,
-  })
+  const destination = bucket + '.oss-' + region + '.aliyuncs.com'
+  const credentialsProvider = new OSS.StaticCredentialsProvider(id, secret)
+  const makeClient = (dual: boolean) =>
+    new OSS.Client({
+      region,
+      credentialsProvider,
+      useDualStackEndpoint: dual,
+      transport: dual
+        ? trashTransport(bucket + '.' + region + '.oss.aliyuncs.com', 'dual')
+        : trashTransport(destination, 'standard'),
+      // As for media, use the SDK's short-lived URL mode inside the function.
+      // Some OSS operations are only available via send(), not presign().
+      signer: {
+        sign(request, context) {
+          context.authHeader = false
+          context.signTime = new Date()
+          context.expirationTime = new Date(context.signTime.getTime() + 60_000)
+          return new OSS.SignerV4().sign(request, context)
+        },
+      },
+      retryMaxAttempts: 1,
+    })
+  // Both clients address the very same private bucket. Retain the canonical
+  // receipt destination while preferring the dual-stack route from Edge.
+  const primary = makeClient(true)
+  const standard = makeClient(false)
+  const viaStandard = new WeakSet<AbortSignal>()
+  const clientFor = (signal: AbortSignal) => (viaStandard.has(signal) ? standard : primary)
+
+  // Only a timed-out read of bucket settings can select the second official
+  // hostname for this request. Never replay a mutation or retry a denial.
+  async function versionProbe(signal: AbortSignal) {
+    signal.throwIfAborted()
+    const query = new OSS.GetBucketVersioning({ bucket })
+    if (viaStandard.has(signal)) return standard.send(query, { signal })
+    const deadline = AbortSignal.timeout(5000)
+    try {
+      return await primary.send(query, { signal: AbortSignal.any([signal, deadline]) })
+    } catch (err) {
+      if (
+        signal.aborted ||
+        !deadline.aborted ||
+        !(err instanceof OSS.OperationError) ||
+        !err.contains((e) => e instanceof VersionReadTimeout)
+      )
+        throw err
+      const result = await standard.send(query, { signal })
+      viaStandard.add(signal)
+      return result
+    }
+  }
 
   async function unversioned(signal: AbortSignal) {
-    const result = await client.send(new OSS.GetBucketVersioning({ bucket }), { signal })
+    const result = await versionProbe(signal).catch((err) => {
+      // No SDK exception, URL, response XML or request headers in the logs.
+      const cause = err instanceof OSS.OperationError && err.contains((e) => e instanceof OSS.ServiceError)
+      const code = cause instanceof OSS.ServiceError ? cause.code : ''
+      console.info(
+        'trash-oss',
+        ['AccessDenied', 'InvalidAccessKeyId', 'RequestTimeTooSkewed', 'SignatureDoesNotMatch'].includes(code)
+          ? code
+          : 'unavailable',
+      )
+      throw err
+    })
     const config = result.versioningConfiguration
     // Enabled and Suspended both leave recoverable versions behind.
     return (
@@ -319,7 +530,7 @@ export function trashBucket(region: string, bucket: string, id: string, secret: 
   async function read(key: string, signal: AbortSignal, probe = false) {
     signal.throwIfAborted()
     try {
-      const result = await client.send(
+      const result = await clientFor(signal).send(
         new OSS.GetObject({ bucket, key, ...(probe ? { range: 'bytes=0-0' } : {}) }),
         { signal },
       )
@@ -369,13 +580,13 @@ export function trashBucket(region: string, bucket: string, id: string, secret: 
 
   async function remove(key: string, signal: AbortSignal) {
     signal.throwIfAborted()
-    const result = await client.send(new OSS.DeleteObject({ bucket, key }), { signal })
+    const result = await clientFor(signal).send(new OSS.DeleteObject({ bucket, key }), { signal })
     if (result.statusCode !== 204 || result.deleteMarker || result.versionId !== undefined)
       throw Error('未确认文件已删除')
     await read(key, signal, true)
   }
 
-  return { destination: bucket + '.oss-' + region + '.aliyuncs.com', unversioned, read, remove }
+  return { destination, unversioned, read, remove }
 }
 
 const env = (key: string) => Deno.env.get(key)?.trim() || ''
