@@ -9,6 +9,7 @@ declare
   preview regprocedure := 'public.childhood_trash_preview(jsonb)';
   ready regprocedure := 'public.childhood_trash_ready(text)';
   start_job regprocedure := 'public.childhood_trash_begin(text,timestamptz,text,text)';
+  check_job regprocedure := 'public.childhood_trash_check(text,uuid)';
   finish_job regprocedure := 'public.childhood_trash_finish(text,uuid)';
   fn regprocedure;
 begin
@@ -20,11 +21,15 @@ begin
   assert has_function_privilege('authenticated',preview,'EXECUTE');
   assert not has_function_privilege('anon',preview,'EXECUTE');
   assert not has_function_privilege('service_role',preview,'EXECUTE');
-  foreach fn in array array[ready,start_job,finish_job] loop
+  foreach fn in array array[ready,start_job,check_job,finish_job] loop
     assert has_function_privilege('service_role',fn,'EXECUTE');
     assert not has_function_privilege('authenticated',fn,'EXECUTE');
     assert not has_function_privilege('anon',fn,'EXECUTE');
   end loop;
+  assert not has_table_privilege('authenticated','cms_private.childhood_trash_jobs','SELECT');
+  assert not has_table_privilege('service_role','cms_private.childhood_trash_jobs','UPDATE');
+  assert not has_function_privilege('authenticated','cms_private.childhood_trash_stamp(jsonb,uuid,bigint)','EXECUTE');
+  assert not has_function_privilege('service_role','cms_private.childhood_trash_manifest(text,timestamptz,text[])','EXECUTE');
 end $$;
 
 insert into auth.users(id) values ('10000000-0000-4000-8000-000000000001');
@@ -102,6 +107,7 @@ begin
   perform pg_temp.reject_preview('[]');
   perform pg_temp.reject_preview(jsonb_build_array(a,a));
   perform pg_temp.reject_preview(jsonb_build_array(a - 'expected_updated_at'));
+  perform pg_temp.reject_preview(jsonb_build_array(a||'{"path":"arbitrary"}'));
   perform pg_temp.reject_preview(jsonb_build_array(a,b||'{"expected_updated_at":"2026-12-26T05:32:01Z"}'));
   foreach bad_id in array array['missing','keep','home','live'] loop
     perform pg_temp.reject_preview(jsonb_build_array(a,pg_temp.target(bad_id)));
@@ -123,10 +129,50 @@ begin
   assert (select count(*)=5 from public.cms_items where kind='photo');
 end $$;
 
+-- A separate import claim and a historical checksum each retain the original.
+savepoint referenced;
+reset role;
+update cms_private.photo_import_claims set media_key=gen_random_uuid() where checksum=repeat('a',64);
+do $$
+declare item jsonb;
+begin
+  item:=public.childhood_trash_preview(jsonb_build_array(pg_temp.target('trash-a')))->0;
+  assert item->'shared'='1' and item->'files'='5';
+end $$;
+rollback to referenced;
+reset role;
+update cms_private.release_changes set previous=jsonb_set(previous,'{checksum}',to_jsonb(repeat('a',64)))
+  where kind='photo' and id='keep';
+do $$
+declare item jsonb;
+begin
+  item:=public.childhood_trash_preview(jsonb_build_array(pg_temp.target('trash-a')))->0;
+  assert item->'shared'='1' and item->'files'='5';
+end $$;
+update cms_private.release_changes set previous=jsonb_set(previous,'{media_key}',
+  '"20000000-0000-4000-8000-000000000001"') where kind='photo' and id='keep';
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('trash-a')));
+rollback to referenced;
+reset role;
+update public.cms_items set data='{"featuredIds":["trash-a"]}' where kind='settings';
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('trash-a')));
+rollback to referenced;
+reset role;
+update cms_private.release_changes set previous=jsonb_set(previous,'{data}','{"imageId":"trash-a"}')
+  where id='keep';
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('trash-a')));
+rollback to referenced;
+reset role;
+update cms_private.photo_import_claims set checksum=repeat('e',64) where checksum=repeat('a',64);
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('trash-a')));
+rollback to referenced;
+
 -- 两个共用原件的档案在同一批时，只有最后一张可以认领该原件。
 savepoint shared_batch;
 reset role;
 update public.cms_items set deleted_at=now() where kind='photo' and id='keep';
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('keep')));
+update public.cms_items set data='{}' where kind='settings';
 set local role authenticated;
 do $$
 declare batch jsonb;
@@ -181,8 +227,10 @@ begin
     assert false,'A concurrent worker took an active lease';
   exception when sqlstate 'P0001' or sqlstate '40001' then null; end;
   assert jsonb_array_length(job->'files')=6;
+  assert public.childhood_trash_check('trash-a',(job->>'lease')::uuid)
+    ='{"ok":true,"storageClear":false}'::jsonb;
   assert job->'files' @> jsonb_build_array(
-    jsonb_build_object('bucket','childhood-originals','name',repeat('a',64),'oss',true),
+    jsonb_build_object('bucket','childhood-originals','name',repeat('a',64),'oss',true,'bytes',456,'sha256',repeat('a',64)),
     jsonb_build_object('bucket','cms-media','name','20000000-0000-4000-8000-000000000001/thumb.webp',
       'version','30000000-0000-4000-8000-000000000001','oss',true));
   begin
@@ -202,6 +250,29 @@ begin
 end $$;
 reset role;
 
+savepoint changed_source;
+update storage.objects set version='30000000-0000-4000-8000-000000000099'
+  where name='20000000-0000-4000-8000-000000000001/thumb.webp';
+select pg_temp.reject_preview(jsonb_build_array(pg_temp.target('trash-a')));
+do $$
+begin
+  begin
+    perform public.childhood_trash_check('trash-a',current_setting('test.lease')::uuid);
+    assert false,'Changed Storage version accepted';
+  exception when sqlstate 'P0001' then null; end;
+end $$;
+rollback to changed_source;
+insert into auth.users(id) values('10000000-0000-4000-8000-000000000002');
+update public.cms_admins set user_id='10000000-0000-4000-8000-000000000002';
+do $$
+begin
+  begin
+    perform public.childhood_trash_check('trash-a',current_setting('test.lease')::uuid);
+    assert false,'Revoked administrator retained an active lease';
+  exception when no_data_found then null; end;
+end $$;
+rollback to changed_source;
+
 do $$
 begin
   begin
@@ -209,18 +280,49 @@ begin
       where bucket='childhood-originals' and name=repeat('a',64);
     assert false,'A pending original was altered';
   exception when sqlstate 'P0001' then null; end;
+  begin
+    update cms_private.asset_owners set photo_id='keep' where photo_id='trash-a';
+    assert false,'A pending ownership record was moved';
+  exception when sqlstate 'P0001' then null; end;
+  begin
+    update public.cms_items set data='{"logoId":"trash-a"}' where kind='settings';
+    assert false,'New legacy reference accepted during a lease';
+  exception when sqlstate 'P0001' then null; end;
+  begin
+    update cms_private.release_changes set result=jsonb_set(result,'{checksum}',to_jsonb(repeat('a',64)))
+      where id='keep';
+    assert false,'New history reference accepted during a lease';
+  exception when sqlstate 'P0001' then null; end;
 end $$;
 
 -- 模拟 Storage API 成功响应后工作进程中断。此处只清理隔离测试库的模拟对象。
 delete from storage.objects where bucket_id='cms-media'
   and name='20000000-0000-4000-8000-000000000001/thumb.webp' and version='30000000-0000-4000-8000-000000000001';
+do $$
+begin
+  assert public.childhood_trash_check('trash-a',current_setting('test.lease')::uuid)
+    ='{"ok":true,"storageClear":true}'::jsonb;
+end $$;
 update cms_private.childhood_trash_jobs set lease_until=clock_timestamp()-interval '1 second' where photo_id='trash-a';
+set local role authenticated;
+do $$
+declare item jsonb;
+begin
+  item:=public.childhood_trash_preview(jsonb_build_array(pg_temp.target('trash-a')))->0;
+  assert item->>'stamp'<>current_setting('test.a') and item->'pending'='true' and item->'files'='6';
+  perform set_config('test.retry',item->>'stamp',true);
+end $$;
 set local role service_role;
 do $$
 declare job jsonb;
 begin
+  begin
+    perform public.childhood_trash_begin('trash-a',current_setting('test.updated')::timestamptz,
+      current_setting('test.a'),current_setting('test.destination'));
+    assert false,'Already used confirmation replayed after lease expiry';
+  exception when sqlstate 'P0001' then null; end;
   job := public.childhood_trash_begin('trash-a',current_setting('test.updated')::timestamptz,
-    current_setting('test.a'),current_setting('test.destination'));
+    current_setting('test.retry'),current_setting('test.destination'));
   assert job->>'lease'<>current_setting('test.lease') and jsonb_array_length(job->'files')=6;
   begin
     assert public.childhood_trash_finish('trash-a',current_setting('test.lease')::uuid) is false,
@@ -255,6 +357,7 @@ end $$;
 -- 最后一个使用原件的档案移入回收站后，已注销的上传记录不能再占用该原件。
 savepoint last_owner;
 update public.cms_items set deleted_at=now() where kind='photo' and id='keep';
+update public.cms_items set data='{}' where kind='settings';
 set local role authenticated;
 do $$
 declare item jsonb;

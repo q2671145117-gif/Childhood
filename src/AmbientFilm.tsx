@@ -9,7 +9,7 @@ import './ambientFilm.css'
 function findScreen(home: boolean) {
   const main = document.querySelector('main')
   if (!main || main.querySelector('.opening-wait')) return null
-  if (home) return main.querySelector<HTMLElement>('.hero[data-phase="ready"]')
+  if (home) return main.querySelector<HTMLElement>('.hero[data-exposed]')
   return (
     main.querySelector<HTMLElement>('.hall-far,.fair-sky,.passage-sky,.wall,.observatory-sky,.evening') ??
     main.querySelector<HTMLElement>('.gallery,.annual,.screening') ??
@@ -38,6 +38,7 @@ function projector() {
 function clipBuffer(url?: string) {
   let pending: Promise<string> | undefined
   let object: string | undefined
+  let nativeSource: string | undefined
   const controller = new AbortController()
   function release() {
     controller.abort()
@@ -69,7 +70,10 @@ function clipBuffer(url?: string) {
     return object
   }
   function get() {
-    if (!url || url.startsWith('blob:')) return url
+    if (nativeSource) return nativeSource
+    // Let WebKit use its native byte-range player for the bundled MP4.
+    // Some WebKit ports report codec support but reject video blob URLs.
+    if (!url || url.startsWith('blob:') || url === 'films/paper-plane.mp4') return url
     return (
       object ??
       (pending ??= read().finally(() => {
@@ -77,13 +81,21 @@ function clipBuffer(url?: string) {
       }))
     )
   }
-  return { get, release }
+  function useNative(source: string) {
+    nativeSource = source
+    if (object) URL.revokeObjectURL(object)
+    object = undefined
+    return source
+  }
+  return { get, release, useNative }
 }
 
 export default function AmbientFilm({ path, covered }: { path: string; covered: boolean }) {
-  const film = usePublicFilm()
+  const published = usePublicFilm()
   const [{ screen, video }] = useState(projector)
-  const [preference, setPreference] = useState<boolean | null>(null)
+  // An explicit stop sticks across rooms. Opting in on a slow connection
+  // applies only to the clip the reader chose.
+  const [preference, setPreference] = useState<string | false | null>(null)
   const [motion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
   const [auto, allowAuto] = useState(() => !motion.matches && canPrefetch())
   const [seen, setSeen] = useState(false)
@@ -92,36 +104,45 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
   const [playing, setPlaying] = useState(false)
   const [photos, showPhotos] = useState(false)
   const home = path === '#/'
-  // The original sky short is an optional screening. Never download it
-  // automatically or show it instead of a curator's published background.
-  const [sample, startSample] = useState(false)
-  const [plane] = useState(
-    () => 'films/paper-plane.' + (video.canPlayType('video/mp4; codecs="avc1.4D401F"') ? 'mp4' : 'webm'),
-  )
-  const url = film?.url ?? plane
-  const buffer = useMemo(() => clipBuffer(url), [url])
-  useEffect(() => () => buffer.release(), [buffer])
-  const enabled = film ? film.mode === 'all' || film.mode === (home ? 'home' : 'rooms') : home
-  const requested = (film ? (preference ?? auto) : sample) && !(photos && home)
+  const film = home && published?.mode === 'rooms' ? null : published
+  const [plane] = useState(() => {
+    // Both approved encodings have 192 frames. Load the smaller one only
+    // when the browser explicitly advertises VP9 support.
+    const vp9 = video.canPlayType('video/webm; codecs="vp9"') === 'probably'
+    const avc = video.canPlayType('video/mp4; codecs="avc1.64001F"')
+    const nativeAvc = avc && 'webkitEnterFullscreen' in video
+    return 'films/paper-plane.' + (!nativeAvc && (vp9 || !avc) ? 'webm' : 'mp4')
+  })
+  const url = film === undefined ? undefined : (film?.url ?? plane)
+  // Visiting the homepage between two rooms must not evict the rooms-only
+  // publication. Release that file only on change, withdrawal or unmount.
+  const bundled = useMemo(() => clipBuffer(plane), [plane])
+  const custom = useMemo(() => clipBuffer(published?.url), [published?.url])
+  useEffect(() => () => bundled.release(), [bundled])
+  useEffect(() => () => custom.release(), [custom])
+  const buffer = film ? custom : bundled
+  const enabled = home || (!!film && film.mode !== 'home')
+  const requested = preference !== false && (preference === url || auto) && !(photos && home)
   const run = enabled && requested && !failed && seen && visible && !covered
 
   useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection
     const visibility = () => setVisible(!document.hidden)
     const change = () => {
       allowAuto(!motion.matches && canPrefetch())
-      setPreference(null)
-      startSample(false)
+      setPreference((previous) => (previous === false ? false : null))
     }
     document.addEventListener('visibilitychange', visibility)
     motion.addEventListener('change', change)
+    connection?.addEventListener?.('change', change)
     return () => {
       document.removeEventListener('visibilitychange', visibility)
       motion.removeEventListener('change', change)
+      connection?.removeEventListener?.('change', change)
     }
   }, [motion])
   useLayoutEffect(() => {
     fail(false)
-    startSample(false)
     setPlaying(false)
     return () => {
       video.pause()
@@ -138,7 +159,15 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
     const main = document.querySelector('main')!
     const attach = () => {
       const target = findScreen(home)
-      if (!target) return
+      if (!target) {
+        wait.observe(main, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-exposed'],
+        })
+        return
+      }
       if (screen.parentElement !== target) target.append(screen)
       wait.disconnect()
       // A catalog refresh or a change of author can replace the scenery.
@@ -163,7 +192,6 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
       setSeen(false)
       attach()
     })
-    wait.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-phase'] })
     attach()
     if (home) {
       window.addEventListener('scroll', check, { passive: true })
@@ -180,7 +208,6 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
       screen.remove()
       setSeen(false)
       showPhotos(false)
-      startSample(false)
     }
   }, [path, enabled, home, screen])
   useLayoutEffect(() => {
@@ -203,37 +230,61 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
       screen.toggleAttribute('data-playing', true)
       setPlaying(true)
     }
-    const error = () => {
-      if (!current) return
-      fail(true)
-    }
-    video.addEventListener('playing', start)
-    video.addEventListener('error', error)
+    let attempt = 0
     const startPlayer = (source: string) => {
       if (!current) return
+      const id = ++attempt
       if (video.getAttribute('src') !== source || video.error) video.src = source
       video.muted = true
       video
         .play()
         .then(start)
         .catch((e) => {
-          if (!current) return
-          if (e.name === 'NotAllowedError') {
-            if (screen.hasAttribute('data-plane')) startSample(false)
-            else setPreference(false)
-          } else error()
+          if (!current || id !== attempt) return
+          if (e.name === 'NotAllowedError') setPreference(false)
+          else error()
         })
     }
+    const error = () => {
+      if (!current) return
+      // A successful transfer followed by a blob decode failure can still
+      // play through the native range reader. Never retry a failed download.
+      if (video.getAttribute('src')?.startsWith('blob:') && !url.startsWith('blob:')) {
+        startPlayer(buffer.useNative(film ? url : 'films/paper-plane.mp4'))
+      } else fail(true)
+    }
+    // Some native players rewind a looping MP4 but pause at frame zero.
+    // This listener exists only while the reader wants the backdrop running.
+    const loop = () => {
+      const source = video.getAttribute('src')
+      if (
+        source &&
+        !document.hidden &&
+        video.paused &&
+        video.loop &&
+        video.currentTime < 0.1 &&
+        screen.hasAttribute('data-playing') &&
+        (!home || scrollY < innerHeight * 0.22)
+      )
+        startPlayer(source)
+    }
+    video.addEventListener('seeked', loop)
+    video.addEventListener('playing', start)
+    video.addEventListener('error', error)
     const source = buffer.get()
     if (typeof source === 'string') startPlayer(source)
-    else void source?.then(startPlayer, error)
+    else
+      void source?.then(startPlayer, () => {
+        if (current) fail(true)
+      })
     return () => {
       current = false
+      video.removeEventListener('seeked', loop)
       video.removeEventListener('playing', start)
       video.removeEventListener('error', error)
     }
-  }, [run, url, video, screen, path, buffer])
-  if (!enabled || (home && !seen && !covered)) return null
+  }, [run, url, video, screen, path, buffer, home])
+  if (!enabled || !url || (home && !seen && !covered)) return null
   const label = failed
     ? '重新加载背景视频'
     : requested
@@ -257,10 +308,8 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
             showPhotos(false)
           }
           fail(false)
-          if (film) setPreference(true)
-          else startSample(true)
-        } else if (film) setPreference(false)
-        else startSample(false)
+          setPreference(url)
+        } else setPreference(false)
       }}
     >
       <Film aria-hidden size={21} strokeWidth={1.45} />

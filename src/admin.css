@@ -619,17 +619,17 @@ body:has(.admin dialog[open]) {
 }
 @media (max-width: 720px) {
   .admin .adm-top {
-    gap: 9px 14px;
+    gap: 0 12px;
   }
   .admin .adm-state {
     top: 8px;
     right: 7px;
   }
   .admin .adm-shell {
-    padding-top: 22px;
+    padding-top: max(12px, env(safe-area-inset-top));
   }
   .admin .adm-heading {
-    margin-top: 24px;
+    margin-top: 14px;
   }
   .admin .adm-heading .adm-primary {
     padding: 9px 13px;
@@ -659,14 +659,14 @@ body:has(.admin dialog[open]) {
   }
   .admin .adm-count {
     gap: 10px;
-    margin: 14px 0;
+    margin: 5px 0;
   }
   .admin .adm-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 12px;
   }
   .admin .adm-item label {
-    padding: 10px;
+    padding: 13px;
   }
   .admin .adm-item small {
     font-size: 11px;
@@ -687,11 +687,8 @@ body:has(.admin dialog[open]) {
   .admin .adm-bulk span {
     font-size: 12px;
   }
-  .admin dialog {
-    max-height: 94dvh;
-  }
   .admin dialog :is(header, footer) {
-    padding: 12px 16px;
+    padding: 8px 16px;
     gap: 8px;
   }
   .admin dialog footer .adm-btn {
@@ -712,17 +709,6 @@ body:has(.admin dialog[open]) {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
-  .admin .adm-file {
-    grid-template-columns: 64px minmax(0, 1fr) 32px;
-    gap: 6px 12px;
-  }
-  .admin .adm-file img,
-  .admin .adm-file button {
-    grid-row: 1/3;
-  }
-  .admin .adm-file button {
-    grid-column: 3;
-  }
   .admin .adm-covers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -738,7 +724,7 @@ body:has(.admin dialog[open]) {
 @media (max-width: 460px) {
   .admin .adm-top:has(button:nth-of-type(4)) {
     font-size: 12px;
-    gap: 10px;
+    gap: 0 10px;
   }
   .admin .adm-top:has(button:nth-of-type(4)) button svg {
     display: none;
@@ -757,6 +743,12 @@ body:has(.admin dialog[open]) {
   }
 }
 @media (max-width: 390px) {
+  .admin .adm-top {
+    gap: 0 8px;
+  }
+  .admin .adm-top button svg {
+    display: none;
+  }
   .admin .adm-count {
     gap: 7px;
     font-size: 12px;
@@ -831,6 +823,87 @@ body:has(.admin dialog[open]) {
   height: 62px;
   object-fit: contain;
   background: #eeece6;
+}
+
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  .admin :is(.adm-top a, .adm-top button, .adm-btn, .adm-inline, .adm-bulk button, button.adm-danger) {
+    min-height: 42px;
+  }
+  .admin :is(.adm-pages, dialog header, .adm-file) button {
+    width: 42px;
+    height: 42px;
+    flex: none;
+  }
+  .admin .adm-bulk button:first-child {
+    min-width: 38px;
+  }
+  .admin .adm-covers .adm-between {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .admin .adm-covers button {
+    min-height: 42px;
+  }
+  .admin dialog {
+    max-width: calc(100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+    max-height: calc(100dvh - 2 * max(3dvh, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  }
+  .admin dialog :is(header, footer) {
+    flex: none;
+  }
+  .admin .adm-body {
+    scroll-padding-block: 12px;
+  }
+  .admin .adm-file {
+    grid-template-columns: 64px minmax(0, 1fr) 42px;
+    gap: 6px 12px;
+  }
+  .admin .adm-file img,
+  .admin .adm-file button {
+    grid-row: 1/3;
+  }
+  .admin .adm-file button {
+    grid-column: 3;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .admin .adm-shell {
+    width: calc(100% - 2 * max(5vw, env(safe-area-inset-left), env(safe-area-inset-right)));
+  }
+  .admin dialog :is(header, footer) {
+    padding: 5px 16px;
+    gap: 8px;
+  }
+  .admin .adm-body {
+    padding: 12px 16px;
+  }
+}
+
+/* In a short viewport, keep the warning and consent beside the scrollable list. */
+@media (min-width: 530px) and (max-height: 500px) and (orientation: landscape) {
+  .admin dialog.adm-compact:has(.adm-purge-list) {
+    width: min(750px, 94vw);
+  }
+  .admin .adm-body:has(.adm-purge-list) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 8px 18px;
+  }
+  .admin .adm-purge-list {
+    grid-row: 1 / 3;
+    max-height: calc(94dvh - 144px);
+    padding-right: 6px;
+  }
+  .admin .adm-purge-list > div {
+    grid-template-columns: 48px 1fr;
+    gap: 9px;
+  }
+  .admin .adm-purge-list img {
+    width: 48px;
+    height: 42px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

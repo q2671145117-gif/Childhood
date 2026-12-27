@@ -131,7 +131,7 @@ async function exercise(browser, width, height) {
   const open = button('永久删除')
   const dialog = page.getByRole('dialog')
   const consent = dialog.getByRole('checkbox')
-  const submit = dialog.locator('button[type=submit]')
+  const submit = dialog.getByRole('button', { name: /^永久删除 \d+ 张$/ })
   const cancel = dialog.getByRole('button', { name: '取消', exact: true })
   async function review(items) {
     const before = previews.length
@@ -177,6 +177,10 @@ async function exercise(browser, width, height) {
   await dialog.locator('form').evaluate((form) => form.requestSubmit())
   await consent.check()
   assert(await submit.isEnabled())
+  await dialog.locator('form').evaluate((form) => form.requestSubmit())
+  await consent.press('Enter')
+  assert(await submit.isEnabled(), 'only the final button can start the deletion')
+  assert.deepEqual(writes, [])
   await cancel.click()
   assert.deepEqual(writes, [], '取消后不可删除')
 
@@ -224,14 +228,14 @@ async function exercise(browser, width, height) {
     ['trash-c', 'keep'],
   )
   // A lost reply must never lead to a second automatic request. Also cover
-  // two form submissions in one event loop turn before React can disable it.
+  // two activations in one event loop turn before React can disable the button.
   failure = 'network'
   await pick(2).check()
   await review([target('trash-c')])
   await consent.check()
-  await dialog.locator('form').evaluate((form) => {
-    form.requestSubmit()
-    form.requestSubmit()
+  await submit.evaluate((button) => {
+    button.click()
+    button.click()
   })
   await dialog.waitFor({ state: 'hidden' })
   await page.getByRole('alert').waitFor()

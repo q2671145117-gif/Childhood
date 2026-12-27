@@ -467,6 +467,11 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 @media (max-width: 480px) {
   .pv-info {
     width: calc(100% - var(--pv-left) - var(--pv-right));
+    padding: 14px 18px 10px;
+    max-height: min(42dvh, calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 128px));
+  }
+  .pv:has(.pv-info) :is(.pv-prev, .pv-next) {
+    top: calc(34% - 22px);
   }
   .pv-heading span {
     letter-spacing: 0.04em;
@@ -486,10 +491,7 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
     letter-spacing: 0.08em;
   }
 }
-@media (max-height: 480px) {
-  .pv-info {
-    padding: 14px 20px 8px;
-  }
+@media (max-height: 480px), (max-width: 480px) {
   .pv-info h2 {
     margin: 6px 0 2px;
     font-size: 19px;
@@ -500,6 +502,26 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   .pv-info > a {
     margin-top: 12px;
     padding-top: 4px;
+  }
+}
+@media (max-height: 480px) {
+  .pv-info {
+    padding: 10px 16px 8px;
+    bottom: calc(var(--pv-bottom) + 58px + var(--pv-seek));
+    max-height: calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 112px);
+  }
+}
+@media (min-width: 530px) and (max-height: 480px) {
+  .pv:has(.pv-info) .pv-next {
+    right: calc(var(--pv-right) + 338px);
+  }
+}
+@media (hover: none) {
+  .pv-controls .pv-bar > button:enabled:active {
+    background: #ffffff2b;
+  }
+  .pv :is(.pv-prev, .pv-next):active {
+    background: #12141199;
   }
 }
 @media (prefers-reduced-motion: reduce) {

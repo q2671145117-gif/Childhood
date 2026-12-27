@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 type Options = {
   origin: string
   serverKey: string
@@ -5,6 +7,7 @@ type Options = {
   oss: {
     destination: string
     unversioned: (signal: AbortSignal) => Promise<boolean>
+    read: (key: string, signal: AbortSignal) => Promise<ReadableStream<Uint8Array> | null>
     remove: (key: string, signal: AbortSignal) => Promise<void>
   } | null
 }
@@ -14,6 +17,8 @@ type Entry = {
   name: string
   oss: boolean
   version: string | null
+  bytes: number | null
+  sha256: string | null
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -58,7 +63,7 @@ async function selection(req: Request) {
       bytes.set(chunk, size)
       size += chunk.length
     }
-    const body = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))
+    const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
     if (body?.preview === true && Object.keys(body).length === 1) return null
     const { id, expected_updated_at, stamp, confirm } = body
     if (
@@ -82,7 +87,20 @@ function validEntry(file: Entry) {
   if (!file || typeof file.name !== 'string' || typeof file.oss !== 'boolean') return false
   if (file.version === null ? !file.oss : typeof file.version !== 'string' || !uuid.test(file.version))
     return false
-  if (file.bucket === 'childhood-originals') return digest.test(file.name)
+  const original = file.bucket === 'childhood-originals'
+  if (file.oss) {
+    if (
+      typeof file.bytes !== 'number' ||
+      !Number.isSafeInteger(file.bytes) ||
+      file.bytes <= 0 ||
+      file.bytes > (original ? 64 : 20) * 1024 ** 2 ||
+      typeof file.sha256 !== 'string' ||
+      !digest.test(file.sha256) ||
+      (original && file.name !== file.sha256)
+    )
+      return false
+  } else if (file.bytes !== null || file.sha256 !== null) return false
+  if (original) return digest.test(file.name)
   const parts = file.name.split('/')
   return file.bucket === 'cms-media' && parts.length === 2 && uuid.test(parts[0]) && variant.test(parts[1])
 }
@@ -106,25 +124,39 @@ function manifest(job: { lease: string; files: Entry[] }) {
   return job
 }
 
-// A photo can have historical media keys. Bound both concurrent deletes and
-// request size. Validate the entire job before issuing the first delete.
+// On retry a missing object is accepted only for a specific NoSuchKey.
+// A reused key, changed file or incomplete read cannot authorize deletion.
+async function verifiedKey(file: Entry, oss: NonNullable<Options['oss']>, signal: AbortSignal) {
+  const key = file.bucket + '/' + file.name
+  const body = await oss.read(key, signal)
+  if (body === null) return null
+  const hash = createHash('sha256')
+  let total = 0
+  for await (const chunk of body) {
+    signal.throwIfAborted()
+    total += chunk.length
+    if (total > file.bytes!) throw Error('文件长度不符')
+    hash.update(chunk)
+  }
+  if (total !== file.bytes || hash.digest('hex') !== file.sha256) throw Error('文件校验不符')
+  return key
+}
+
+// Clean exact legacy versions first. A denied or over-quota Storage request
+// must leave the OSS copies intact. No automatic retry of a destructive call.
 async function removeFiles(
   files: Entry[],
   oss: NonNullable<Options['oss']>,
   removeStorage: (bucket: string, prefixes: { path: string; versionId: string }[]) => Promise<unknown>,
+  check: () => Promise<boolean>,
   signal: AbortSignal,
 ) {
-  const keys = files.filter((f) => f.oss).map((f) => f.bucket + '/' + f.name)
-  for (let i = 0; i < keys.length; i += 4) {
-    signal.throwIfAborted()
-    const results = await Promise.allSettled(keys.slice(i, i + 4).map((key) => oss.remove(key, signal)))
-    if (results.some((result) => result.status === 'rejected')) throw Error('清理未完成')
-  }
   for (const bucket of ['cms-media', 'childhood-originals']) {
     const versions = files.flatMap((f) =>
       f.bucket === bucket && f.version ? [{ path: f.name, versionId: f.version }] : [],
     )
     for (let i = 0; i < versions.length; i += 50) {
+      if (await check()) break
       const prefixes = versions.slice(i, i + 50)
       const removed = await removeStorage(bucket, prefixes)
       if (!Array.isArray(removed)) throw Error('旧副本清理未确认')
@@ -139,8 +171,22 @@ async function removeFiles(
         requested.delete(row.name)
       }
       // An interrupted run may already have removed some or all versions.
-      // Only the finish transaction can confirm that none remain.
+      // The next lease check must prove that none remain before OSS deletion.
     }
+  }
+  if (!(await check())) throw Error('仍有旧副本')
+  const owned = files.filter((f) => f.oss)
+  for (let i = 0; i < owned.length; i += 4) {
+    signal.throwIfAborted()
+    const reads = await Promise.allSettled(owned.slice(i, i + 4).map((file) => verifiedKey(file, oss, signal)))
+    const keys = reads.flatMap((result) => {
+      if (result.status === 'rejected') throw Error('文件校验未完成')
+      return result.value ? [result.value] : []
+    })
+    if (!(await oss.unversioned(signal)) || !(await check())) throw Error('清理条件已变化')
+    signal.throwIfAborted()
+    const results = await Promise.allSettled(keys.map((key) => oss.remove(key, signal)))
+    if (results.some((result) => result.status === 'rejected')) throw Error('清理未完成')
   }
 }
 
@@ -175,6 +221,8 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         })
         if (res.status !== 200) {
           await res.body?.cancel()
+          if (path.startsWith('/storage/') && [402, 413, 429, 507].includes(res.status))
+            throw new Failure(503, '旧存储的额度或请求受限，已停止清理。请核对服务状态，四分钟后重新确认。')
           if (auth !== service && res.status === 401) throw login
           if (auth !== service && res.status === 403) throw new Failure(403, '仅管理员可清理回收站。')
           throw failure
@@ -184,10 +232,13 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
 
       // PostgREST verifies the caller's JWT and the existing administrator
       // list. No service credential is sent until this returns literal true.
-      if (!publicKey) throw config
+      if (!publicKey || publicKey === serverKey || publicKey.startsWith('sb_secret_')) throw config
       const user = new Headers({ apikey: publicKey, authorization, 'Content-Type': 'application/json' })
-      if ((await send('/rest/v1/rpc/cms_is_admin', {}, user)) !== true)
-        throw new Failure(403, '仅管理员可清理回收站。')
+      async function authenticate() {
+        if ((await send('/rest/v1/rpc/cms_is_admin', {}, user)) !== true)
+          throw new Failure(403, '仅管理员可清理回收站。')
+      }
+      await authenticate()
       failure = config
       if (!serverKey || !oss || !(await oss.unversioned(signal))) throw config
       const destination = { p_destination: oss.destination }
@@ -201,13 +252,22 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
         await send('/rest/v1/rpc/childhood_trash_begin', { ...item, ...destination }),
       )
       failure = new Failure(503, '清理尚未确认，请在四分钟后刷新重试。')
+      const claim = { p_id: item.p_id, p_lease: lease }
+      async function check() {
+        await authenticate()
+        const status = await send('/rest/v1/rpc/childhood_trash_check', claim)
+        if (status?.ok !== true || typeof status.storageClear !== 'boolean') throw failure
+        return status.storageClear
+      }
       await removeFiles(
         files,
         oss,
         (bucket, prefixes) => send('/storage/v1/object/' + bucket, { prefixes }),
+        check,
         signal,
       )
-      const done = await send('/rest/v1/rpc/childhood_trash_finish', { p_id: item.p_id, p_lease: lease })
+      await authenticate()
+      const done = await send('/rest/v1/rpc/childhood_trash_finish', claim)
       if (done !== true) throw failure
       return Response.json({ ok: true, id: item.p_id }, { headers })
     } catch (error) {

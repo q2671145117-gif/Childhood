@@ -266,6 +266,7 @@
   .take-up {
     padding: 0 4px;
     gap: 6px;
+    min-width: 44px;
   }
   .meter {
     width: 28px;
@@ -273,6 +274,18 @@
   .negative-strip {
     --strip-size: 86px;
     padding-inline: 14px;
+  }
+}
+@media (hover: none) {
+  .switch .wind-frame:active,
+  .switch .take-up:active {
+    background: #ffffff30;
+  }
+  .switch .take-up {
+    border-radius: 24px;
+  }
+  .negative-strip button:active img {
+    filter: brightness(1.12);
   }
 }
 @media (max-width: 600px) {

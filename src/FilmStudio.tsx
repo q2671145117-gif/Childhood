@@ -11,6 +11,11 @@ const modes = { home: '首页', rooms: '展厅', all: '首页与展厅' }
 const defaults: FilmOptions = { mode: 'home', intensity: 50 }
 const limits = 'MP4（H.264）或 WebM · 最长 30 秒 · 不超过 15 MB'
 
+function estimate(file: Blob) {
+  const traffic = Math.ceil((file.size * 100) / 1e6)
+  return `完整加载 100 次约传输 ${traffic} MB。建议使用 2 MB 以内的无声短片。`
+}
+
 function fileSize({ size }: Blob) {
   return size < 102400 ? Math.ceil(size / 1024) + ' KB' : (size / 1048576).toFixed(1) + ' MB'
 }
@@ -159,7 +164,15 @@ function FilmEditor({ close }: { close: () => void }) {
     const task = new AbortController()
     request.current = task
     const signal = deadline(90000, task.signal)
-    setBusy(!change ? '正在读取…' : change instanceof File ? '正在保存草稿…' : '正在更新…')
+    setBusy(
+      !change
+        ? '正在读取…'
+        : change instanceof File
+          ? cloud
+            ? `正在上传并校验 ${fileSize(change)}…`
+            : '正在保存草稿…'
+          : '正在更新…',
+    )
     setError('')
     setNotice('')
     setConsent(false)
@@ -169,8 +182,10 @@ function FilmEditor({ close }: { close: () => void }) {
       if (cloud) {
         const api = await import('./cloud/film')
         next = change ? await api.changeFilm(state!, change, signal) : await api.readFilm(signal)
-        if (next.draft && change) {
-          if (next.draft === state?.draft) preview = saved
+        if (next.draft) {
+          // Re-check admin permission and metadata even on refresh, but keep
+          // an already verified local copy of the same immutable object.
+          if (next.draft === state?.draft && (change || ready || selected)) preview = saved
           else if (change instanceof File) preview = change
         }
       } else {
@@ -195,6 +210,7 @@ function FilmEditor({ close }: { close: () => void }) {
         }
       }
       if (cloud && next.draft && !preview) {
+        setBusy('正在读取私密预览…')
         const api = await import('./cloud/film')
         const blob = await api.previewFilm(next.draft, signal)
         if (!task.signal.aborted) setSaved(blob)
@@ -331,6 +347,7 @@ function FilmEditor({ close }: { close: () => void }) {
                 )}
               </div>
               <p className="adm-note">{limits}</p>
+              {cloud && file && <p className="adm-note">{estimate(file)}</p>}
             </div>
             <div className="film-options">
               <div>

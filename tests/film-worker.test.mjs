@@ -207,7 +207,7 @@ test('byte ranges are checked on each request, including after withdrawal', asyn
 
 test(
   'real short H.264 MP4 and VP9 WebM containers',
-  { skip: spawnSync('ffmpeg', ['-version']).status !== 0 },
+  { skip: spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-version']).status !== 0 },
   async (t) => {
     const { upload, state } = lab(t)
     const dir = mkdtempSync(join(tmpdir(), 'film-'))
@@ -217,7 +217,7 @@ test(
       ['webm', 'libvpx-vp9'],
     ]) {
       const path = join(dir, 'short.' + type)
-      const result = spawnSync('ffmpeg', [
+      const result = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', [
         '-v',
         'error',
         '-f',

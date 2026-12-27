@@ -107,7 +107,8 @@ export async function readPublicFilm(): Promise<FilmSource | null> {
 }
 
 export function usePublicFilm() {
-  const [film, setFilm] = useState<FilmSource | null>(null)
+  // Wait for the first public selection before choosing the default short.
+  const [film, setFilm] = useState<FilmSource | null>()
   useEffect(() => {
     let current: FilmSource | null = null
     let request = 0

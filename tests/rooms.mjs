@@ -268,15 +268,17 @@ try {
   {
     const { page, get, goto } = await studio(390, 844, 'mixed', 'no-preference')
     const touch = await page.context().newCDPSession(page)
-    async function swipe(selector) {
+    async function swipe(selector, stepMs = 0) {
       const rect = await get(selector).boundingBox()
       const x = rect.x + rect.width * 0.69,
         y = rect.y + rect.height * 0.56
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
+        if (i && stepMs) await page.waitForTimeout(stepMs)
         await touch.send('Input.dispatchTouchEvent', {
           type: i ? 'touchMove' : 'touchStart',
           touchPoints: [{ x: x - i * 22, y }],
         })
+      }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
     // Hold the full-size file to exercise the independent thumbnail and ink
@@ -296,7 +298,9 @@ try {
     large.resolve()
     await get('.hero[data-phase="ready"] .live[data-field="high"]').waitFor()
     assert.equal(await get('.live img').evaluate((e) => e.style.objectPosition), position)
-    await swipe('.finder')
+    // Pace the 176px drag over about half a second. At high frame rates
+    // Chromium can treat the next tap as a fling stop and omit its click.
+    await swipe('.finder', 60)
     await page.waitForFunction(() => document.querySelector('.take-up span')?.innerText === '02')
     assert.equal(await page.locator('dialog').count(), 0)
     await get('.take-up').tap()

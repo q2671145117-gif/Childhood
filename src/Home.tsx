@@ -69,10 +69,13 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
       (layer?.getAnimations?.() ?? []).map((animation) => animation.finished),
     )
     void Promise.allSettled(fades).then(() => {
-      if (active && el.isConnected) openingMusic('play')
+      if (!active || !el.isConnected) return
+      el.toggleAttribute('data-exposed', true)
+      openingMusic('play')
     })
     return () => {
       active = false
+      el.removeAttribute('data-exposed')
     }
   }, [ready])
   // Decode the browser's actual <picture> choice, including the portrait crop.

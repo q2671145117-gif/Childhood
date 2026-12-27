@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const file = execFileSync('ffmpeg', [
+const file = execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', [
   '-v',
   'error',
   '-f',
@@ -64,9 +64,9 @@ try {
     await page.goto(url + '#/')
     await page.locator('.hero[data-phase=ready]').waitFor()
     const plane = page.getByRole('button', { name: '播放纸飞机短片' })
-    await plane.waitFor()
-    assert.equal(sampleReads, 0)
     if (mobile) {
+      await plane.waitFor()
+      assert.equal(sampleReads, 0)
       // Simulate a browser requiring another gesture after a cold network read.
       await page.evaluate(() => {
         const video = document.querySelector('.film-light video')
@@ -78,8 +78,8 @@ try {
       await plane.click()
       await page.waitForFunction(() => document.querySelector('.film-light video')?.hasAttribute('src'))
       await plane.waitFor()
+      await plane.click()
     }
-    await plane.click()
     await page.waitForFunction(
       () => document.querySelector('.hero .film-light[data-plane][data-playing] video')?.currentTime > 0.1,
     )
@@ -115,10 +115,9 @@ try {
     const button = page.locator('.film-key')
     await page.locator('.hero .film-light:not([data-plane])').waitFor()
     await button.waitFor()
-    if (mobile) {
-      assert.equal(await page.locator('.film-light video').getAttribute('src'), null)
-      await button.click()
-    }
+    // A new publication does not override the reader's explicit stop.
+    assert.equal(await page.locator('.film-light video').getAttribute('src'), null)
+    await button.click()
     await playing()
     await snap('cover')
     await page.locator('.film-return').click()
@@ -154,7 +153,8 @@ try {
     assert.equal(await number.inputValue(), '2')
     if (!mobile) {
       await page.waitForTimeout(240)
-      await page.screenshot({ path: '/tmp/passage-in-progress.jpg' })
+      if (process.argv.includes('--screenshots'))
+        await page.screenshot({ path: '/tmp/passage-in-progress.jpg' })
     }
     await page.keyboard.press('ArrowRight')
     await page.waitForFunction(() => document.querySelector('.frame-steps input').value === '3')

@@ -1293,12 +1293,22 @@ function PeopleEditor(form: FormProps) {
 function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
   const { cloud } = useLibrary()
   const submitting = useRef(false)
+  const expires = useRef(0)
   const [review, setReview] = useState<TrashReview[]>()
   const [problem, setProblem] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [done, setDone] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
+    setReview(undefined)
+    setProblem('')
+    setConfirmed(false)
+    // Allow for a slow preflight and the server's rotating 15-minute stamps.
+    expires.current = Date.now() + 14 * 60 * 1000
+    const resetConsent = () => {
+      if (document.hidden && !submitting.current) setConfirmed(false)
+    }
+    document.addEventListener('visibilitychange', resetConsent)
     const targets = items.map(({ id, trashVersion }) => ({ id, version: trashVersion }))
     async function prepare() {
       if (!cloud) return targets
@@ -1312,23 +1322,33 @@ function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
       .catch((e) => {
         if (!controller.signal.aborted) setProblem(e instanceof Error ? e.message : '暂时无法核对删除清单。')
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      document.removeEventListener('visibilitychange', resetConsent)
+    }
   }, [cloud, items])
 
   const count = items.length
   const files = review?.reduce((n, entry) => n + (entry.files ?? 0), 0)
   const shared = review?.some((entry) => entry.shared)
   const pending = review?.some((entry) => entry.pending)
+  function confirmPurge() {
+    if (!review || !confirmed || form.busy || submitting.current || document.hidden) return
+    if (
+      Date.now() >= expires.current ||
+      items.some((p, i) => p.id !== review[i]?.id || p.trashVersion !== review[i].version)
+    ) {
+      setConfirmed(false)
+      setReview(undefined)
+      setProblem('这份清单已失效，请取消并重新核对照片。')
+      return
+    }
+    submitting.current = true
+    void form.commit({ purge: review, onProgress: setDone }, `${count} 张照片已永久删除`)
+  }
   return (
     <Sheet {...form} compact title={`永久删除 · ${count} 张`}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!review || !confirmed || form.busy || submitting.current) return
-          submitting.current = true
-          void form.commit({ purge: review, onProgress: setDone }, `${count} 张照片已永久删除`)
-        }}
-      >
+      <form onSubmit={(event) => event.preventDefault()}>
         <div className="adm-body adm-fields">
           <div className="adm-purge-list">
             {items.map((photo, i) => (
@@ -1398,7 +1418,12 @@ function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
           <button type="button" className="adm-btn" onClick={form.close} disabled={form.busy}>
             取消
           </button>
-          <button type="submit" className="adm-btn adm-purge" disabled={!review || !confirmed || form.busy}>
+          <button
+            type="button"
+            className="adm-btn adm-purge"
+            disabled={!review || !confirmed || form.busy}
+            onClick={confirmPurge}
+          >
             {form.busy ? (
               <>
                 <LoaderCircle className="adm-spinner" />

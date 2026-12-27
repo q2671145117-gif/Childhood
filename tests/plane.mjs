@@ -1,0 +1,245 @@
+// node tests/plane.mjs [--screenshots]. Only local demonstration data and bundled clips.
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, firefox, webkit } from 'playwright'
+import { createServer } from 'vite'
+
+const engine = process.env.PLANE_BROWSER || 'chromium'
+assert(['chromium', 'firefox', 'webkit'].includes(engine))
+const browserType = { chromium, firefox, webkit }[engine]
+const native = engine === 'webkit'
+let currentReads
+let unavailable = false
+const clip = { name: crypto.randomUUID() + (native ? '.mp4' : '.webm'), intensity: 75, mode: 'all' }
+
+// Exercise the public film API in isolation. The rest of the exhibition stays local.
+const site = await createServer({
+  mode: 'test',
+  cacheDir: 'node_modules/.vite-plane-' + engine,
+  server: { host: '127.0.0.1', port: 0, hmr: false },
+  plugins: [
+    {
+      name: 'test-public-film',
+      enforce: 'pre',
+      configureServer(server) {
+        // WebKit's native media reader bypasses Playwright routing. Observe
+        // its actual localhost requests, including Range, at the origin.
+        if (!native) return
+        server.middlewares.use((req, res, next) => {
+          if (req.url === '/films/paper-plane.mp4') {
+            currentReads.plane++
+            if (unavailable) {
+              res.statusCode = 503
+              return res.end()
+            }
+          } else if (req.url === '/functions/v1/childhood-film/media/' + clip.name) {
+            currentReads.public++
+            req.url = '/films/paper-plane.mp4'
+          }
+          next()
+        })
+      },
+      resolveId(source, importer) {
+        if (source === './cloud/environment' && importer?.endsWith('/src/film.ts')) return '\0film-config'
+      },
+      load(id) {
+        if (id === '\0film-config')
+          return "export const cloud = { url: location.origin, key: 'sb_publishable_offline_fixture' }"
+      },
+    },
+  ],
+})
+const errors = []
+let browser
+try {
+  await site.listen()
+  const url = site.resolvedUrls.local[0]
+  browser = await browserType.launch(
+    engine === 'chromium'
+      ? {
+          executablePath:
+            process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+        }
+      : {},
+  )
+  async function visit(width, { network, reduced, blocked, publication } = {}) {
+    const mobile = width === 390
+    const page = await browser.newPage({
+      viewport: { width, height: mobile ? 844 : 900 },
+      isMobile: mobile && engine !== 'firefox',
+      hasTouch: mobile,
+      reducedMotion: reduced ? 'reduce' : 'no-preference',
+      serviceWorkers: 'block',
+    })
+    page.setDefaultTimeout(16000)
+    page.on('pageerror', (e) => errors.push(e.message))
+    const reads = { plane: 0, public: 0, metadata: 0 }
+    currentReads = reads
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      if (!request.url().startsWith(url)) return route.abort()
+      const path = new URL(request.url()).pathname
+      if (path === '/rest/v1/rpc/childhood_public_film') {
+        reads.metadata++
+        assert.equal(request.method(), 'POST')
+        assert.equal(request.headers().apikey, 'sb_publishable_offline_fixture')
+        assert.equal(request.headers().authorization, undefined)
+        return route.fulfill({ json: (await publication?.()) ?? null })
+      }
+      if (native) return route.continue()
+      if (path === '/functions/v1/childhood-film/media/' + clip.name) {
+        reads.public++
+        return route.fulfill({ path: 'public/films/paper-plane.webm', contentType: 'video/webm' })
+      }
+      if (path.startsWith('/films/paper-plane.')) reads.plane++
+      return route.continue()
+    })
+    await page.addInitScript(
+      ({ network, blocked }) => {
+        Object.defineProperty(navigator, 'connection', {
+          value: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: false, ...network },
+        })
+        const play = HTMLVideoElement.prototype.play
+        window.starts = []
+        HTMLVideoElement.prototype.play = function () {
+          const layers = document.querySelectorAll('.darkroom,.hero .frames,.hero .live.first')
+          window.starts.push(
+            layers.length === 3 &&
+              Array.from(layers).every((el) => el.getAnimations().every((a) => a.playState === 'finished')),
+          )
+          if (blocked && window.starts.length === 1)
+            return Promise.reject(new DOMException('needs a gesture', 'NotAllowedError'))
+          return play.call(this)
+        }
+      },
+      { network, blocked },
+    )
+    await page.goto(url + '#/', { waitUntil: 'domcontentloaded' })
+    const play = page.getByRole('button', { name: '播放纸飞机短片' })
+    const video = page.locator('.film-light video')
+    const playing = () =>
+      page.waitForFunction(() => {
+        const v = document.querySelector('.film-light[data-playing] video')
+        return v && !v.paused && v.muted && v.defaultMuted && v.loop && v.playsInline && v.currentTime > 0
+      })
+    return { page, reads, play, video, playing }
+  }
+
+  for (const width of [1440, 390]) {
+    const { page, reads, video, play, playing } = await visit(width)
+    await playing()
+    assert.deepEqual(await page.evaluate(() => window.starts), [true], 'wait for the iris and sharp cover')
+    if (native) {
+      assert(reads.plane >= 1 && !reads.public && reads.metadata === 1)
+      assert((await video.getAttribute('src')).endsWith('paper-plane.mp4'))
+    } else assert.deepEqual(reads, { plane: 1, public: 0, metadata: 1 })
+    await page.waitForFunction(() => {
+      const opacity = Number(getComputedStyle(document.querySelector('.film-light')).opacity)
+      return opacity > 0 && opacity < 1
+    })
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.film-light')).opacity === '1')
+    if (process.argv.includes('--screenshots')) {
+      await page.screenshot({
+        path: join(tmpdir(), 'childhood-plane-' + engine + '-' + width + '.jpg'),
+        quality: 90,
+      })
+    }
+    await video.evaluate((v) => (v.currentTime = v.duration - 0.2))
+    await page.waitForFunction(() => {
+      const v = document.querySelector('.film-light video')
+      return !v.paused && v.currentTime > 0.1 && v.currentTime < 1
+    })
+    await page.evaluate(() => scrollTo(0, innerHeight))
+    await page.waitForFunction(() => document.querySelector('.film-light:not([data-playing]) video')?.paused)
+    await page.evaluate(() => scrollTo(0, 0))
+    await playing()
+    await page.getByRole('button', { name: '下一张封面' }).click()
+    await page.locator('.take-up span', { hasText: '02' }).waitFor()
+    await page.locator('.frame-info').waitFor()
+    assert(await video.evaluate((v) => v.paused))
+    await play.click()
+    await playing()
+    await page.getByRole('button', { name: '关闭背景视频' }).click()
+    await play.waitFor()
+    assert(await video.evaluate((v) => v.paused))
+    if (!native) assert.equal(reads.plane, 1, 'loop and restart reuse the clip')
+    else assert((await video.getAttribute('src')).endsWith('paper-plane.mp4'))
+    await page.close()
+    console.log(width, 'opening, fade, silent loop, scroll, cover selection and stop passed')
+  }
+
+  for (const options of [
+    { reduced: true },
+    { network: { saveData: true } },
+    { network: { effectiveType: '3g' } },
+    { blocked: true },
+  ]) {
+    const { page, reads, play, playing } = await visit(390, options)
+    await play.waitFor()
+    await page.locator('.frame-info').waitFor()
+    if (!native || !options.blocked) assert.equal(reads.plane, options.blocked ? 1 : 0)
+    await play.click()
+    await playing()
+    if (native) assert(reads.plane >= 1)
+    else assert.equal(reads.plane, 1)
+    await page.close()
+  }
+  console.log('Reduced motion, data saver, slow network and blocked autoplay passed')
+
+  const early = await visit(1440)
+  await early.page.locator('.hero[data-phase=ready]:not([data-exposed])').waitFor()
+  await early.page.keyboard.press('ArrowRight')
+  await early.page.locator('.take-up span', { hasText: '02' }).waitFor()
+  await early.play.waitFor()
+  assert.equal(early.reads.plane, 0, 'switching during the reveal cancels automatic playback')
+  if (native) unavailable = true
+  else await early.page.route('**/films/paper-plane.*', (r) => r.fulfill({ status: 503 }), { times: 1 })
+  await early.play.click()
+  const retry = early.page.getByRole('button', { name: '重新加载背景视频' })
+  await retry.waitFor()
+  unavailable = false
+  await early.page.locator('.frame-info').waitFor()
+  await retry.click()
+  await early.playing()
+  await early.page.close()
+  console.log('Early cover change, failed clip and manual retry passed')
+
+  const pending = Promise.withResolvers()
+  const { page, reads, playing } = await visit(1440, { publication: () => pending.promise })
+  await page.locator('.hero[data-exposed]').waitFor()
+  assert.deepEqual(reads, { plane: 0, public: 0, metadata: 1 })
+  pending.resolve(clip)
+  await playing()
+  if (native) assert(reads.public >= 1 && !reads.plane && reads.metadata === 1)
+  else assert.deepEqual(reads, { plane: 0, public: 1, metadata: 1 })
+  clip.mode = 'rooms'
+  await page.evaluate(async () => (await import('/src/film.ts')).filmChanged())
+  await page.locator('.hero .film-light[data-plane][data-playing]').waitFor()
+  if (native) assert(reads.plane >= 1)
+  else assert.equal(reads.plane, 1)
+  await page.evaluate(() => (location.hash = '#/future'))
+  await page.locator('.evening .film-light:not([data-plane])[data-playing]').waitFor()
+  await page.evaluate(() => (location.hash = '#/'))
+  await page.locator('.hero .film-light[data-plane][data-playing]').waitFor()
+  await page.evaluate(() => (location.hash = '#/future'))
+  await page.locator('.evening .film-light:not([data-plane])[data-playing]').waitFor()
+  if (!native) {
+    assert.equal(reads.public, 1, 'keep a rooms-only clip in memory across home visits')
+    assert.equal(reads.plane, 1, 'reuse the default plane between room visits')
+  }
+  const planeLoads = reads.plane
+  clip.mode = 'home'
+  await page.evaluate(async () => (await import('/src/film.ts')).filmChanged())
+  await page.locator('.film-light').waitFor({ state: 'detached' })
+  await page.evaluate(() => (location.hash = '#/'))
+  await page.locator('.hero[data-exposed] .film-light:not([data-plane])[data-playing]').waitFor()
+  assert.equal(reads.plane, planeLoads)
+  await page.close()
+  assert.deepEqual(errors, [])
+  console.log('Late publication, same-origin media and all three publication scopes passed')
+} finally {
+  await browser?.close()
+  await site.close()
+}

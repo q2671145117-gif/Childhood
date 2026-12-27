@@ -117,7 +117,8 @@
 .chapter {
   position: relative;
 }
-@media (min-width: 851px) {
+/* A wide phone in landscape still needs touch access to each room's modes. */
+@media (min-width: 851px) and ((hover: hover) or (min-height: 501px)) {
   .quick-links {
     position: absolute;
     top: calc(100% + 7px);
@@ -177,7 +178,7 @@
   }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 850px), (hover: none) and (max-height: 500px) {
   .top,
   .top.sky,
   .top.below {
@@ -186,6 +187,9 @@
   }
   .brand svg {
     width: 46px;
+  }
+  .brand {
+    min-height: 44px;
   }
   .top .lookup {
     margin-left: auto;
@@ -234,7 +238,7 @@
     display: grid;
     align-items: stretch;
     justify-content: center;
-    grid-template-rows: repeat(6, minmax(64px, 1fr)) max(43px, 7svh);
+    grid-template-rows: repeat(6, minmax(70px, 1fr)) max(44px, 7svh);
     grid-template-columns: min(88vw, 485px);
     padding: min(2svh, 17px) 0 max(1svh, env(safe-area-inset-bottom));
     gap: 0;
@@ -292,10 +296,13 @@
   }
   .quick-links {
     position: relative;
-    margin-block: -3px;
+    margin-left: -0.59em;
+    font: 400 clamp(13px, 1.63svh, 17px)/1.2 var(--ui);
+    letter-spacing: 0.04em;
   }
-  .chapter-link:focus-visible {
-    outline-offset: 3px;
+  .top.expanded nav a:focus-visible {
+    outline: 2px solid #965422;
+    outline-offset: -1px;
   }
   .chapter-link:after {
     display: none;
@@ -322,19 +329,26 @@
     font: 400 clamp(18px, 2.85svh, 26px)/1.25 var(--hand);
     letter-spacing: 0.01em;
   }
-  .quick-links {
-    gap: 0;
-    margin-left: -0.59em;
-    font: 400 clamp(13px, 1.63svh, 17px)/1.2 var(--ui);
-    letter-spacing: 0.04em;
-  }
   .quick-links a {
-    padding: clamp(0.58em, 1.15svh, 0.94em) 0.59em;
+    display: grid;
+    place-items: center;
+    flex: 0 1 46px;
+    min-height: clamp(38px, 6svh, 44px);
+    padding: 0 0.2em;
     color: #656257;
     white-space: nowrap;
   }
-  .quick-links a[aria-current] {
+  .quick-links a[aria-current],
+  .quick-links a:active,
+  .chapter-link:active span {
     color: #965422;
+  }
+  .quick-links a:active {
+    background: #edc0602b;
+    border-radius: 4px;
+  }
+  .chapter-link:active .nav-negative img {
+    opacity: 0.72;
   }
   .quick-links a[aria-current] span {
     border-bottom: 1px solid #d49c54;
@@ -413,9 +427,6 @@
     --field-gap: 5vw;
     --film: 23vw;
   }
-  .quick-links a {
-    padding-inline: 0.47em;
-  }
   .quick-links {
     margin-left: -0.47em;
   }
@@ -432,13 +443,14 @@
     width: 41px;
   }
 }
-@media (max-width: 850px) and (orientation: landscape) and (max-height: 630px) {
+@media (min-width: 530px) and (max-width: 850px) and (orientation: landscape) and (max-height: 630px),
+  (min-width: 530px) and (hover: none) and (orientation: landscape) and (max-height: 500px) {
   .top.expanded nav {
     --film: min(13vw, 23svh);
     --field-gap: 2.5vw;
     --text-size: clamp(17px, 2.4vw, 21px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(62px, 1fr)) 39px;
+    grid-template-rows: repeat(3, minmax(70px, 1fr)) 44px;
     grid-auto-flow: column;
     padding: min(1svh, 6px) max(4vw, env(safe-area-inset-right)) max(1svh, env(safe-area-inset-bottom))
       max(4vw, env(safe-area-inset-left));
@@ -460,9 +472,6 @@
   .quick-links {
     font-size: 12px;
     margin-left: -0.42em;
-  }
-  .quick-links a {
-    padding-inline: 0.42em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -540,25 +549,14 @@
   clip-path: inset(50%);
   pointer-events: none;
 }
-@media (max-width: 850px) {
-  .top.expanded .quick-links:has(a:nth-child(5)) {
-    margin-left: -0.35em;
-    gap: 0;
-    flex-wrap: wrap;
-  }
-  .top.expanded .quick-links:has(a:nth-child(5)) a {
-    padding-inline: 0.35em;
-  }
-}
 @media (max-width: 430px) {
   .top.expanded .quick-links:has(a:nth-child(5)) a {
     font-size: clamp(12px, 3.5vw, 14px);
-    padding-inline: 0.27em;
     letter-spacing: 0;
   }
 }
 
-@media (min-width: 851px) {
+@media (min-width: 851px) and ((hover: hover) or (min-height: 501px)) {
   .quick-links a {
     padding: 0.55em 0.4em;
     gap: 1.1em;

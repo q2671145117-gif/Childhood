@@ -4,6 +4,7 @@ import type { GalleryProps, Photo } from './types'
 import { PairLink } from './PairLink'
 import type { Pair } from './homeSequence'
 import { useApproach } from './useApproach'
+import { canPrefetch } from './network'
 import { layoutOfPair, turnPrints } from './turnPrints'
 import './diptychs.css'
 
@@ -43,6 +44,29 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
   const date = pair?.teacher.date
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const firstStep = 0.25
+  // These overlapping prints all look visible to native lazy loading. Prepare
+  // only neighbouring small proofs, retaining them for the return transition.
+  const [prepared, setPrepared] = useState<Set<string>>(() => new Set())
+  const anticipate = near && canPrefetch()
+  useLayoutEffect(() => {
+    if (!near) return
+    setPrepared((previous) => {
+      const next = new Set<string>()
+      pairs.forEach((duo, i) => {
+        for (const photo of [duo.teacher, duo.kids]) {
+          if (
+            i === current ||
+            previous.has(photo.id) ||
+            (anticipate && Math.abs(current - i) === 1 && photo.thumb !== photo.src)
+          )
+            next.add(photo.id)
+        }
+      })
+      return next
+    })
+  }, [near, anticipate, current, pairs])
+  const proof = (photo: Photo, i: number) =>
+    near && (i === current || prepared.has(photo.id)) ? photo.thumb : undefined
 
   useLayoutEffect(() => {
     const el = root.current
@@ -178,7 +202,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
                     decoding="async"
                     draggable={false}
                     data-print-source={active ? p.id : undefined}
-                    src={near ? print.thumb : undefined}
+                    src={proof(print, i)}
                     alt={active ? p.title : ''}
                   />
                   {near && active && print.src !== print.thumb && !print.src.startsWith('blob:') && (
@@ -243,7 +267,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
             <img
               key={duo.teacher.id}
               alt=""
-              src={near ? duo[reversed ? 'kids' : 'teacher'].thumb : undefined}
+              src={proof(duo[reversed ? 'kids' : 'teacher'], i)}
               loading="lazy"
               className={pose(i)}
             />

@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
@@ -13,7 +12,13 @@ const api = host + '/functions/v1/archive'
 process.env.VITE_SUPABASE_URL = host
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test_1234567890'
 process.env.VITE_PUBLIC_ARCHIVE_URL = api
-const outDir = await mkdtemp(join(tmpdir(), 'childhood-arrival-'))
+const scratch = await mkdtemp(join(import.meta.dirname, 'speed', '.arrival-'))
+const vite = {
+  configLoader: 'native',
+  cacheDir: join(scratch, 'cache'),
+  envDir: false,
+  build: { outDir: join(scratch, 'site') },
+}
 const date = '2024-01-12'
 const published = { visibility: 'public', publishedAt: '2024-01-12T00:00:00Z' }
 const print = (id) => ({
@@ -57,14 +62,33 @@ const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store
 const errors = []
 let site, browser
 try {
-  await build({ logLevel: 'error', build: { outDir } })
-  site = await preview({ base: '/Childhood/', build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
+  await build({ ...vite, logLevel: 'error' })
+  site = await preview({ ...vite, base: '/Childhood/', preview: { host: '127.0.0.1', port: 0 } })
+  const local = new URL(site.resolvedUrls.local[0]).origin
   browser = await chromium.launch({
+    args: [
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--disable-sync',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      '--proxy-server=http://offline.invalid:1',
+      '--proxy-bypass-list=<-loopback>;' + local,
+    ],
     executablePath:
       process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   })
   for (const entry of ['home', 'restore', 'find', 'retry', 'kids/colors', 'opaque']) {
-    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    const p = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    })
+    await p.routeWebSocket('**/*', (socket) => socket.close())
+    await p.route('**/*', (route) => {
+      if (new URL(route.request().url()).origin === local) return route.continue()
+      errors.push('Unexpected origin')
+      return route.abort()
+    })
     p.on('pageerror', (e) => errors.push(e.message))
     const colors = entry === 'kids/colors' || entry === 'opaque'
     const permitted = colors ? /^k[123](-t)?\.webp$/ : /^h[12](-t)?\.webp$/
@@ -72,15 +96,22 @@ try {
     let reads = 0,
       copies = 0
     const { promise, resolve } = Promise.withResolvers()
-    await p.route('**/runtime-*.js', async (r) => {
+    const older = Promise.withResolvers()
+    await p.route(local + '/**/runtime-*.js', async (r) => {
       await promise
       await r.continue()
     })
     await p.route(host + '/**', async (r) => {
       const url = r.request().url()
       if (url === api) {
-        reads++
-        if (entry === 'retry' && reads === 1) return r.fulfill({ status: 503, headers })
+        const sequence = ++reads
+        if (entry === 'retry' && sequence === 1) return r.fulfill({ status: 503, headers })
+        if (entry === 'home' && sequence === 2) await older.promise
+        if (entry === 'home' && sequence >= 3)
+          return r.fulfill({
+            json: { ...catalogue, photos: catalogue.photos.filter((p) => p.id !== 'h2') },
+            headers,
+          })
         return r.fulfill({ json: colors ? sheet : catalogue, headers })
       }
       if (url.endsWith('/rpc/childhood_public_film')) return r.fulfill({ body: 'null', headers })
@@ -152,15 +183,40 @@ try {
     }
     assert.equal(reads, entry === 'retry' ? 2 : 1)
     assert.equal(copies, reads)
+    if (entry === 'home') {
+      // Coalesce only notifications arriving before dispatch. A later revocation
+      // must win even if the older authorized response arrives after it.
+      const pending = p.waitForRequest(api, { timeout: 7000 })
+      await p.evaluate(() => {
+        window.dispatchEvent(new Event('online'))
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+      })
+      const oldRequest = await pending
+      const cover = p.locator('.hero[data-phase=ready] .live img')
+      try {
+        await p.evaluate(() => window.dispatchEvent(new Event('online')))
+        await p.locator('.hero[data-phase=ready] .live img[alt="h1"]').waitFor({ timeout: 7000 })
+      } finally {
+        older.resolve()
+      }
+      await (await oldRequest.response()).finished()
+      await p.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      )
+      assert.equal(reads, 3)
+      assert.equal(copies, reads)
+      assert.equal(await cover.getAttribute('alt'), 'h1')
+      assert.equal(images.filter((name) => name === 'h2.webp').length, 1)
+    }
     assert(!images.some((name) => !permitted.test(name)), 'No private or revoked file requests')
     await p.close()
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Connected opening, curated cover, saved position, retry, colour sheet, resize and inaccessible pigments passed',
+    'Connected opening, curated cover, coalesced refresh, late response after revocation, saved position, retry, colour sheet, resize and inaccessible pigments passed',
   )
 } finally {
   await browser?.close()
   await site?.close()
-  await rm(outDir, { recursive: true, force: true })
+  await rm(scratch, { recursive: true, force: true })
 }

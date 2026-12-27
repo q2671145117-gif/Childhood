@@ -18,7 +18,7 @@ const config = {
 
 function sample(duration) {
   const path = join(dir, 'sample-' + duration + '.webm')
-  execFileSync('ffmpeg', [
+  execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', [
     '-loglevel',
     'error',
     '-f',
@@ -52,6 +52,7 @@ async function exercise(browser, server, cloud, width, clips) {
   const uploaded = new Map()
   let staleReply = false
   let reads = 0
+  let previews = 0
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'connection', {
       value: { effectiveType: '3g', saveData: true, downlink: 0.8 },
@@ -124,8 +125,10 @@ async function exercise(browser, server, cloud, width, clips) {
         state = { ...state, draft: name, version: crypto.randomUUID() }
         return reply(state)
       }
-      if (path === '/functions/v1/childhood-film/preview/' + state.draft)
+      if (path === '/functions/v1/childhood-film/preview/' + state.draft) {
+        previews++
         return route.fulfill({ headers, contentType: 'video/webm', body: uploaded.get(state.draft) })
+      }
       if (path === '/rest/v1/rpc/childhood_film_write') {
         if (staleReply) return reply(state)
         const { p_version, p_action, p_mode, p_intensity, p_consent } = req.postDataJSON()
@@ -203,12 +206,24 @@ async function exercise(browser, server, cloud, width, clips) {
     await dialog.locator('input[type=checkbox]:enabled').waitFor()
     assert(await publish.isDisabled())
     assert.equal(await review(), null)
+    if (cloud) {
+      assert.equal(previews, 0, 'use the approved upload for the first preview')
+      await dialog.getByText(/完整加载 100 次/).waitFor()
+    }
     await button('关闭').click()
     await page.waitForFunction(() => window.urls.size === 0)
     await page.reload()
     await button('背景视频').click()
     await dialog.locator('input[type=checkbox]:enabled').waitFor()
     assert.equal(await review(), null)
+    if (cloud) {
+      assert.equal(previews, 1)
+      await consent.check()
+      await button('刷新视频').click()
+      await dialog.locator('input[type=checkbox]:enabled').waitFor()
+      assert(!(await consent.isChecked()), 'a refresh must revoke old consent')
+      assert.equal(previews, 1, 'refreshing the same immutable draft never downloads it twice')
+    }
     await consent.check()
     await button('首页与展厅').click()
     assert(!(await consent.isChecked()))

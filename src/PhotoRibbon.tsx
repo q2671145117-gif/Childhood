@@ -21,6 +21,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
   const selection = items.map((p) => [p.id, p.width, p.height].join(':')).join(',')
   const track = useRef<HTMLDivElement>(null)
   const [copies, setCopies] = useState(2)
+  const [height, setHeight] = useState(0)
   const dragging = useRef<{ id: number; x: number; initial: number } | null>(null)
   const moved = useRef(false)
   const advance = useRef<(delta: number) => void>(() => {})
@@ -45,7 +46,11 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
     advance.current = render
     function measure() {
       width = el.clientWidth
-      span = group.getBoundingClientRect().width
+      const bounds = group.getBoundingClientRect()
+      span = bounds.width
+      // The mobile row is often far shorter than 34vh. Tell srcset the actual
+      // slot width in CSS pixels and let the browser account for display density.
+      setHeight(bounds.height)
       if (span) setCopies(1 + Math.ceil(width / span))
       render(0)
     }
@@ -155,9 +160,13 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
                 <img
                   loading="lazy"
                   decoding="async"
-                  src={!near ? undefined : p.src.startsWith('blob:') ? p.thumb : p.src}
-                  srcSet={near && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
-                  sizes={Math.ceil((34 * p.width) / p.height) + 'vh'}
+                  src={!near || !height ? undefined : p.src.startsWith('blob:') ? p.thumb : p.src}
+                  srcSet={
+                    near && height > 0 && typeof p.metadata?.srcSet === 'string'
+                      ? p.metadata.srcSet
+                      : undefined
+                  }
+                  sizes={Math.ceil((height * p.width) / p.height) + 'px'}
                   data-print-source={p.id}
                   alt={p.title}
                   draggable={false}

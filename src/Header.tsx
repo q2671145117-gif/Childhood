@@ -105,7 +105,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   }, [expanded, fold, page])
   useLayoutEffect(() => {
     if (!expanded && !fold) return
-    const wider = matchMedia('(min-width:851px)')
+    const compact = matchMedia('(max-width: 850px), (hover: none) and (max-height: 500px)')
     const outside = (e: Event) => {
       if (fold && !(e.target as HTMLElement).closest?.('[data-open]')) close()
     }
@@ -117,17 +117,17 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
       behind.forEach((el) => (el.inert = true))
       document.body.style.overflow = 'hidden'
       const current = header.current?.querySelector<HTMLAnchorElement>('nav .chapter-link[aria-current]')
-      ;(current ?? header.current?.querySelector<HTMLAnchorElement>('nav .chapter-link'))?.focus({
-        preventScroll: true,
-      })
+      const link = current ?? header.current?.querySelector<HTMLAnchorElement>('nav .chapter-link')
+      link?.focus({ preventScroll: true })
+      link?.closest('.chapter')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     }
-    wider.addEventListener('change', close)
+    compact.addEventListener('change', close)
     document.addEventListener('pointerdown', outside)
     document.addEventListener('focusin', outside)
     return () => {
       behind.forEach((el) => (el.inert = false))
       if (expanded) document.body.style.overflow = overflow
-      wider.removeEventListener('change', close)
+      compact.removeEventListener('change', close)
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('focusin', outside)
     }

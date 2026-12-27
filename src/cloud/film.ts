@@ -36,9 +36,14 @@ async function edge(route: string, signal: AbortSignal, upload?: { version: stri
     signal,
   })
   if (response.ok) return response
+  await response.body?.cancel()
+  if (response.status === 401 || response.status === 403) throw Error('请重新登录管理员账号。')
   if (response.status === 409) throw Error('视频设置已变动或尚未启用 OSS，请刷新后核对。')
   if (response.status === 415) throw Error('请选用 30 秒以内的 H.264 MP4 或 WebM 视频。')
   if (response.status === 413) throw Error('视频不能超过 15 MB。')
+  if (response.status === 402 || response.status === 429)
+    throw Error('服务额度或请求受限，请稍后刷新视频再试。')
+  if (upload && response.status >= 500) throw Error('未能确认草稿已保存，请先刷新视频核对，避免重复上传。')
   throw Error(chineseError(response, '无法读取或上传视频，请核对视频服务配置。'))
 }
 
@@ -51,8 +56,21 @@ export async function readFilm(signal: AbortSignal) {
 
 export async function previewFilm(name: string, signal: AbortSignal) {
   if (!filmName.test(name)) throw Error('视频已变更，请刷新。')
-  const file = await (await edge('preview/' + name, signal)).blob()
-  if (!file.size || file.size > 15 * 1024 * 1024 || file.type !== 'video/' + name.split('.').pop())
+  const response = await edge('preview/' + name, signal)
+  const type = 'video/' + name.split('.').pop()
+  const size = Number(response.headers.get('content-length'))
+  if (
+    response.status !== 200 ||
+    response.headers.get('content-type')?.split(';')[0] !== type ||
+    !Number.isSafeInteger(size) ||
+    size < 0 ||
+    size > 15 * 1024 * 1024
+  ) {
+    await response.body?.cancel()
+    throw Error('视频预览不完整，请刷新重试。')
+  }
+  const file = await response.blob()
+  if (!file.size || file.size > 15 * 1024 * 1024 || (size && size !== file.size) || file.type !== type)
     throw Error('视频预览不完整，请刷新重试。')
   return file
 }
