@@ -45,3 +45,17 @@ test('ink and crop stay inside the image in landscape, square and portrait orien
     }
   }
 })
+
+test('a warm foreground still holds the eye next to bright, busy latticework', () => {
+  const frame = negative((x, y, pattern) => (x < 0.44 ? 156 + 0.4 * pattern : 86))
+  for (let y = 8; y < 35; y++) {
+    for (let x = 33; x < 51; x++) {
+      frame.set([164, 95, 62], (y * 64 + x) * 4)
+    }
+  }
+  const desktop = composeCover(frame, 64, 48, 4 / 3, 1.6)
+  const phone = composeCover(frame, 64, 48, 4 / 3, 0.46)
+  assert.ok(desktop.left + desktop.width < 0.5)
+  assert.ok(phone.cropX > 0.55)
+  assert.equal(phone.field, 'high')
+})

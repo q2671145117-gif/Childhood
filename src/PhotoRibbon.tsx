@@ -23,6 +23,8 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
   const [copies, setCopies] = useState(2)
   const [height, setHeight] = useState(0)
   const dragging = useRef<{ id: number; x: number; initial: number } | null>(null)
+  const examining = useRef(false)
+  const restUntil = useRef(0)
   const moved = useRef(false)
   const advance = useRef<(delta: number) => void>(() => {})
   const [focus, setFocus] = useState(-1)
@@ -57,11 +59,21 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
     function tick(now: number) {
       const seconds = last ? Math.min(0.064, (now - last) / 1000) : 0
       last = now
-      if (!dragging.current && !document.querySelector('dialog[open],.top.expanded')) {
-        running = Math.min(1, running + seconds / 1.1)
+      if (
+        dragging.current ||
+        now < restUntil.current ||
+        document.querySelector('dialog[open],.top.expanded')
+      ) {
+        running = 0
+      } else {
+        // Slow only the row under the pointer. The opposite reel keeps its
+        // pace, and the strip glides back up to speed as the reader leaves.
+        running = examining.current
+          ? Math.max(0, running - seconds / 0.21)
+          : Math.min(1, running + seconds / 1.1)
         const ease = running * (2 - running)
         const speed = Math.min(46, Math.max(22, width * 0.023))
-        render(seconds * speed * ease * (row ? -0.91 : 1))
+        if (ease) render(seconds * speed * ease * (row ? -0.91 : 1))
       }
       handle = requestAnimationFrame(tick)
     }
@@ -113,15 +125,23 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
       }}
       onPointerMove={(e) => {
         const gesture = dragging.current
+        if (e.pointerType === 'mouse' && !gesture) examining.current = true
         if (!gesture || gesture.id !== e.pointerId) return
         if (Math.abs(e.clientX - gesture.initial) > 5) moved.current = true
         if (moved.current) {
+          if (e.pointerType !== 'mouse') e.currentTarget.toggleAttribute('data-dragging', true)
           advance.current(gesture.x - e.clientX)
           gesture.x = e.clientX
         }
       }}
+      onPointerLeave={() => {
+        examining.current = false
+      }}
       onLostPointerCapture={(e) => {
-        if (e.pointerId === dragging.current?.id) dragging.current = null
+        if (e.pointerId !== dragging.current?.id) return
+        dragging.current = null
+        e.currentTarget.removeAttribute('data-dragging')
+        if (moved.current && e.pointerType !== 'mouse') restUntil.current = performance.now() + 1100
       }}
       onBlur={() => setFocus(-1)}
       onFocus={(e) => {
@@ -171,7 +191,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
                   alt={p.title}
                   draggable={false}
                 />
-                <time dateTime={p.date}>{p.date.replaceAll('-', ' . ')}</time>
+                <time dateTime={p.date}>{p.date.replaceAll('-', '.')}</time>
               </button>
             ))}
           </div>
@@ -257,7 +277,12 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
   }, [phase])
   if (!hasRows) return null
   return (
-    <section className="ribbon" aria-label="时光相册选片" data-phase={phase}>
+    <section
+      className="ribbon"
+      aria-label="时光相册选片"
+      data-phase={phase}
+      data-playing={playing || undefined}
+    >
       <Sunlight />
       <div className="ribbon-head">
         <a href="#/dates">

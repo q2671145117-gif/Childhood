@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sequence } from '../src/homeSequence.ts'
+import { memoryRoll, sequence } from '../src/homeSequence.ts'
 import { seed } from '../src/seed.ts'
 
 function photo(i: number, day: number, category: 'teacher' | 'kids' = 'kids') {
@@ -54,4 +54,21 @@ test('a small album never repeats an exposure in the four prints around the intr
     assert.deepEqual(new Set(picks), new Set(small))
     if (length > 1) assert.notEqual(picks[0], small[0])
   }
+})
+
+test('a paper plane brings four fresh prints at a time, without replacing the cover', () => {
+  const all = Array.from({ length: 51 }, (_, i) => photo(i, 1 + Math.min(i, 13)))
+  const covers = all.slice(0, 3)
+  const picks = all.slice(3, 7)
+  const roll = memoryRoll(all, picks, covers)
+  assert.deepEqual(roll.slice(0, 4), picks)
+  assert.deepEqual(new Set(roll), new Set(all.slice(3)))
+  assert.equal(roll.length, all.length - 3)
+  assert.equal(new Set(roll.slice(4, 8).map((p) => p.date)).size, 4)
+  for (let i = 0; i < roll.length; i += 4) {
+    const consecutive = Array.from({ length: 8 }, (_, j) => roll[(i + j) % roll.length])
+    assert.equal(new Set(consecutive).size, 8)
+  }
+  assert.deepEqual(memoryRoll(all.slice(0, 10), picks, covers), picks)
+  assert.deepEqual(memoryRoll(all.slice(0, 2), all.slice(0, 2), []), all.slice(0, 2))
 })

@@ -1,4 +1,4 @@
-// The camera looks at tonal structure only. There is no subject or identity
+// The camera looks at light and colour only. There is no subject or identity
 // detection. All coordinates are fractions of either the source or its frame.
 type Box = { x: number; y: number; w: number; h: number }
 export type Framing = {
@@ -15,6 +15,7 @@ function texture(rgb: Uint8ClampedArray, w: number, h: number) {
   const Y = new Float32Array(w * h)
   const detail = new Float32Array(w * h)
   const attention = new Float32Array(w * h)
+  const warmth = new Float32Array(w * h)
   let meanRed = 0,
     meanBlue = 0,
     meanLight = 0
@@ -43,6 +44,15 @@ function texture(rgb: Uint8ClampedArray, w: number, h: number) {
         blue = rgb[i * 4 + 2] / 255 - Y[i] - meanBlue
       const color = Math.sqrt(red * red + blue * blue)
       attention[i] = detail[i] * 0.79 + Math.abs(Y[i] - meanLight) * 0.45 + color * 1.45
+      // A swathe of warm colour advances even when it has little texture.
+      // Bright fine lines (fences, branches) can otherwise pull a vertical
+      // crop away from the foreground and attract ink over the foreground.
+      const r = rgb[4 * i],
+        g = rgb[4 * i + 1],
+        b = rgb[4 * i + 2]
+      warmth[i] =
+        Math.max(0, Math.min(1, (r - g - 6) / 36, (r - b - 10) / 48)) *
+        Math.min(1, Y[i] * 3.5, (1 - Y[i]) * 4)
     }
   }
   // Estimate detail likely to survive the crop, and the legibility of
@@ -55,7 +65,8 @@ function texture(rgb: Uint8ClampedArray, w: number, h: number) {
     let sum = 0,
       sum2 = 0,
       contrast = 0,
-      point = 0
+      point = 0,
+      warm = 0
     const n = Math.max((last - first) * (right - left), 1)
     for (let j = first; j < last; j++) {
       for (let i = left; i < right; i++) {
@@ -64,6 +75,7 @@ function texture(rgb: Uint8ClampedArray, w: number, h: number) {
         sum2 += Y[k] * Y[k]
         contrast += detail[k]
         point += attention[k]
+        warm += warmth[k]
       }
     }
     const avg = sum / n
@@ -72,18 +84,32 @@ function texture(rgb: Uint8ClampedArray, w: number, h: number) {
       average: avg,
       variation: Math.sqrt(Math.max(0, sum2 / n - avg * avg)),
       detail: contrast / n,
+      warmth: warm / n,
     }
   }
   let sum = 0,
     cx = 0,
-    cy = 0
+    cy = 0,
+    foreground = 0,
+    fx = 0
   for (let i = 0; i < attention.length; i++) {
     const importance = attention[i] ** 2.35
     sum += importance
     cx += ((i % w) + 0.5) * importance
     cy += (Math.floor(i / w) + 0.5) * importance
+    const u = ((i % w) + 0.5) / w
+    const v = (Math.floor(i / w) + 0.5) / h
+    const strength = warmth[i] ** 2 * Math.min(1, u * 6, (1 - u) * 6, v * 5, (1 - v) * 3)
+    foreground += strength
+    fx += u * strength
   }
-  return { look, x: sum ? cx / sum / w : 0.5, y: sum ? cy / sum / h : 0.5 }
+  const focal = sum ? cx / sum / w : 0.5
+  const blend = Math.min(0.76, foreground / (w * h * 0.065))
+  return {
+    look,
+    x: foreground ? focal + (fx / foreground - focal) * blend : focal,
+    y: sum ? cy / sum / h : 0.5,
+  }
 }
 
 function box({ x, y, w, h }: Box, left: number, top: number, width: number, height: number): Box {
@@ -133,7 +159,12 @@ export function composeCover(
     const whole = look(slice)
     const bias = Math.abs(cropX - cx) + Math.abs(cropY - cy)
     const material =
-      center.weight * 0.59 + core.weight * 0.32 + whole.weight * 0.25 + whole.variation * 0.64 - bias * 0.48
+      center.weight * 0.59 +
+      core.weight * 0.32 +
+      core.warmth * 0.095 +
+      whole.weight * 0.25 +
+      whole.variation * 0.64 -
+      bias * 0.48
     if (material > best) {
       best = material
       framing.cropX = cropX
@@ -168,9 +199,11 @@ export function composeCover(
         label.detail * 0.46 +
         label.weight * 0.48 +
         label.variation * 0.72 +
-        Math.max(0, label.average - 0.44) * 0.7 +
+        label.warmth * 0.59 +
+        Math.max(0, label.warmth - 0.33) * 0.9 +
+        Math.max(0, label.average - 0.44) * 0.56 +
         k * 0.044 +
-        (narrow ? j * 0.019 : j * 0.105)
+        (narrow ? j * 0.019 : j * 0.16)
       if (cost < best) {
         best = cost
         framing = { ...framing, left, middle }

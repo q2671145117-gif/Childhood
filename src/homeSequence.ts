@@ -102,3 +102,28 @@ export function sequence(photos: Photo[], coverIds: string[]) {
   const lower = strip.filter((_, i) => i % 2 === 1)
   return { pairs, picks, ribbon: [...upper, ...lower] }
 }
+
+// Keep the initial edit. Each new handful comes from different shooting
+// days while possible, even when the latest upload is a long burst.
+export function memoryRoll(photos: Photo[], picks: Photo[], covers: Photo[]) {
+  if (picks.length < 4) return picks
+  const used = new Set([...picks, ...covers].map((p) => p.id))
+  const days = new Map<string, Photo[]>()
+  for (const photo of photos) {
+    if (used.has(photo.id)) continue
+    used.add(photo.id)
+    if (!days.has(photo.date)) days.set(photo.date, [])
+    days.get(photo.date)!.push(photo)
+  }
+  const roll = [...picks]
+  let groups = [...days.values()]
+  for (let round = 0; groups.length; round++) {
+    const next: Photo[][] = []
+    for (const day of groups) {
+      roll.push(day[round])
+      if (day.length > round + 1) next.push(day)
+    }
+    groups = next
+  }
+  return roll.length >= 8 ? roll : picks
+}

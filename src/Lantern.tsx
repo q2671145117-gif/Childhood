@@ -107,8 +107,11 @@ export const Lantern = memo(function Lantern({ turn }: { turn: number }) {
       <path d="M361 106V130L405 98V76Z" fill="#1b1b18" opacity=".56" />
       <path d="M103 117H344" stroke="#191b16" strokeWidth="4" strokeLinecap="round" />
       <path d="M104 120H338" stroke="#fff8d2" strokeOpacity=".7" />
-      <rect x="186" y="111" width="30" height="12" rx="3" fill="#a54824" stroke="#302319" />
-      <rect x="187" y="112" width="28" height="5" rx="1" fill="#d67943" />
+      <g className="slide-gate" key={turn}>
+        <rect x="186" y="111" width="30" height="12" rx="3" fill="#a54824" stroke="#302319" />
+        <rect x="187" y="112" width="28" height="5" rx="1" fill="#d67943" />
+        <path d="M197 113v7m4-7v7m4-7v7" stroke="#853f26" />
+      </g>
       <g transform="matrix(1 -.012 0 1 254 144)">
         {Array.from({ length: 16 }, (_, i) => (
           <g key={i} transform={'translate(' + i * 6 + ' 0)'}>

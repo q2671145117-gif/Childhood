@@ -16,10 +16,37 @@ import { Watercolor } from './Watercolor'
 import { GalleryPrint, MountedPrint } from './GalleryPrint'
 import { sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
-import { clamp, mod, quiet } from './useTrack'
+import { mod, quiet } from './useTrack'
 import { canPrefetch } from './network'
 import type { GalleryProps, Photo } from './types'
 import './colorStudy.css'
+
+// A single bead follows a short arc from the point on the real print (or
+// the paint box) to the watercolour. All coordinates stay local to the desk.
+function carryPigment(desk: HTMLElement, tone: Drop, sample?: HTMLElement) {
+  const bead = desk.querySelector<HTMLElement>('.pigment-bead')!
+  bead.getAnimations().forEach((a) => a.cancel())
+  const paper = desk.querySelector('.drop > canvas')
+  if (quiet() || !paper || document.hidden) return
+  const origin = (sample ?? desk.querySelector('.picker')!).getBoundingClientRect()
+  const to = paper.getBoundingClientRect()
+  const bounds = desk.getBoundingClientRect()
+  const x = origin.left + origin.width * (sample ? 0.5 : tone.x)
+  const y = origin.top + origin.height * (sample ? 0.5 : tone.y)
+  const dx = to.left + to.width / 2 - x
+  const dy = to.top + to.height / 2 - y
+  const rise = Math.min(68, Math.hypot(dx, dy) * 0.21)
+  const arc = Array.from({ length: 11 }, (_, i) => {
+    const t = i / 10
+    const px = x - bounds.left + t * dx
+    const py = y - bounds.top + t * dy - 4 * t * (1 - t) * rise
+    return {
+      transform: `translate(${px}px, ${py}px) scale(${0.65 + t * t})`,
+      opacity: Math.min(1, t * 8, (1 - t) * 5),
+    }
+  })
+  bead.animate(arc, { duration: 440, easing: 'cubic-bezier(.31,.05,.46,1)' })
+}
 
 function Picker({
   photo,
@@ -45,6 +72,7 @@ function Picker({
   function keyboard(e: KeyboardEvent) {
     if (!study || !tone || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return
     e.preventDefault()
+    preview(undefined)
     const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft')
     const y = +(e.key === 'ArrowDown') - +(e.key === 'ArrowUp')
     const { pixels } = study
@@ -97,9 +125,10 @@ function Picker({
           <span
             aria-hidden
             className="color-lens"
+            data-below={over.y < 0.27 || undefined}
             style={{
               top: over.y * 100 + '%',
-              left: clamp(over.x, 0.12, 0.88) * 100 + '%',
+              left: `clamp(min(45px, 50%), ${over.x * 100}%, max(50%, 100% - 45px))`,
               background: over.hex,
               color: over.L > 0.56 ? '#161814' : 'white',
             }}
@@ -121,13 +150,28 @@ function Picker({
   )
 }
 
-function Wash({ tone, study, pick }: { tone?: Drop; study?: Pigments | null; pick: (p: Drop) => void }) {
+function Wash({
+  tone,
+  previous,
+  study,
+  pick,
+}: {
+  tone?: Drop
+  previous?: string
+  study?: Pigments | null
+  pick: (p: Drop, sample?: HTMLElement) => void
+}) {
   const name = tone ? colorName(tone) : ''
   return (
     <div className="wash">
       <div className="pigment-pool" role="status" aria-live="polite" aria-atomic>
         {tone && (
-          <div key={tone.hex} className="drop">
+          <div key={tone.hex} className="drop" data-wet={!!previous || undefined}>
+            {previous && (
+              <span className="last-wash" aria-hidden>
+                <Watercolor color={previous} />
+              </span>
+            )}
             <Watercolor color={tone.hex} />
             <div className={tone.L < 0.56 ? 'white-label' : ''}>
               <strong>{name}</strong>
@@ -142,7 +186,7 @@ function Wash({ tone, study, pick }: { tone?: Drop; study?: Pigments | null; pic
             <button
               key={p.hex}
               aria-label={'拾取' + colorName(p) + ' ' + p.hex}
-              onClick={() => pick(p)}
+              onClick={(event) => pick(p, event.currentTarget)}
               title={colorName(p)}
               aria-pressed={p.hex === tone?.hex}
             >
@@ -152,7 +196,7 @@ function Wash({ tone, study, pick }: { tone?: Drop; study?: Pigments | null; pic
         </div>
         <p>
           <Pipette size={17} strokeWidth={1.45} />
-          {study === null ? '此图暂时无法取色，可换一张' : study ? '轻点照片，拾取颜色' : '正在调色…'}
+          {study === null ? '此图暂时无法取色，可换一张' : study ? '轻点或拖动，拾取颜色' : '正在调色…'}
         </p>
       </div>
     </div>
@@ -167,6 +211,7 @@ function Matches({
   first,
   count,
   change,
+  picked,
 }: {
   photos: Photo[]
   prints: Map<Photo, HTMLImageElement>
@@ -176,6 +221,7 @@ function Matches({
   first: number
   count: number
   change: (i: number) => void
+  picked?: string
 }) {
   const line = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ prev: false, next: false })
@@ -227,7 +273,11 @@ function Matches({
     <div className="pigment-shelf">
       <div className="pigment-actions">
         <h2>相近的颜色</h2>
-        <i />
+        <i aria-hidden>
+          <svg key={picked} viewBox="0 0 156 10" preserveAspectRatio="none">
+            <path d="M1 7Q36 1 140 3L126 4 155 5Q111 5 34 9L48 7 10 9Z" />
+          </svg>
+        </i>
         {count > 1 && (
           <div>
             <button aria-label="上一组颜色" onClick={() => change(mod(active - 1, count))}>
@@ -244,13 +294,13 @@ function Matches({
         )}
       </div>
       <div className="pigment-roll" ref={line}>
-        {items.map(({ i, drop }) => {
+        {items.map(({ i, drop }, rank) => {
           const photo = photos[i]
           return (
             <button
               key={photo.id}
               data-id={photo.id}
-              aria-label={'从这张拾色 ' + photo.title}
+              aria-label={'从这张拾色 ' + photo.title + (drop ? '，' + colorName(drop) : '')}
               onClick={() => {
                 pick(i, drop)
                 if (line.current) line.current.scrollLeft = 0
@@ -258,9 +308,20 @@ function Matches({
               style={sceneStyle({
                 '--paint': drop?.hex ?? 'transparent',
                 '--ratio': photo.width / photo.height,
+                '--spot-x': (drop?.x ?? 0.5) * 100 + '%',
+                '--spot-y': drop?.y ?? 0.5,
               })}
             >
               <MountedPrint image={prints.get(photo)!} />
+              {drop && (
+                <i
+                  aria-hidden
+                  key={picked}
+                  className="match-point"
+                  data-echo={picked ? '' : undefined}
+                  style={{ animationDelay: 0.38 + Math.min(rank, 6) * 0.06 + 's' }}
+                />
+              )}
             </button>
           )
         })}
@@ -281,7 +342,8 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
   const count = photos.length
   const [currentIndex, setIndex] = useState(() => history.state?.position || 0)
   const index = mod(currentIndex, count)
-  const [picked, setPicked] = useState<Drop>()
+  const desk = useRef<HTMLDivElement>(null)
+  const [selection, setPicked] = useState<{ source: string; drop: Drop; previous?: string }>()
   const [limit] = useState(() => (canPrefetch() ? 24 : 10))
   // Recompute the interleaving if a refresh removes public photographs.
   // Changing the eyedropper within one sheet keeps its mounted prints.
@@ -290,7 +352,9 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
   const { index: library, prints } = usePigments(photos, group.items)
   const current = photos[index]
   const study = library.get(current.thumb)
-  const tone = picked ?? study?.palette[0]
+  // A publication change can replace an image without changing its index.
+  const picked = selection?.source === current.thumb ? selection : undefined
+  const tone = picked?.drop ?? study?.palette[0]
   const matches = useMemo(() => {
     const ranked = group.items
       .filter((i) => i !== index)
@@ -304,18 +368,27 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
       ? ranked.sort((a, b) => a.score - b.score)
       : ranked
   }, [library, index, photos, tone, group])
-  function chooseTone(drop: Drop) {
-    setPicked(drop)
+  function chooseTone(drop: Drop, sample?: HTMLElement) {
+    carryPigment(desk.current!, drop, sample)
+    setPicked({
+      source: current.thumb,
+      drop,
+      previous: quiet() || drop.hex === tone?.hex ? undefined : tone?.hex,
+    })
     cue('pigment', drop.L)
   }
   function pick(i: number, c?: Drop) {
+    desk.current
+      ?.querySelector('.pigment-bead')
+      ?.getAnimations()
+      .forEach((a) => a.cancel())
     setIndex(i)
-    setPicked(c)
+    setPicked(c ? { source: photos[i].thumb, drop: c } : undefined)
     history.replaceState({ ...history.state, position: i }, '')
   }
   return (
     <div className="color-study" style={sceneStyle({ '--pigment': tone?.hex ?? '#ece9dd' })}>
-      <div className="pigment-desk">
+      <div className="pigment-desk" ref={desk}>
         <Picker
           key={current.id}
           photo={current}
@@ -325,7 +398,8 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
           select={chooseTone}
           show={() => open(photos, index)}
         />
-        <Wash tone={tone} study={study} pick={chooseTone} />
+        <Wash tone={tone} previous={picked?.previous} study={study} pick={chooseTone} />
+        <i className="pigment-bead" aria-hidden />
       </div>
       {matches.length > 0 && (
         <Matches
@@ -337,6 +411,7 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
           active={group.active}
           count={group.count}
           change={(i) => pick(i)}
+          picked={picked?.drop.hex}
         />
       )}
     </div>

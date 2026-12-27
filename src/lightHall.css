@@ -27,7 +27,7 @@
   z-index: 4;
 }
 .hall {
-  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 168 168' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t'%3E%3CfeTurbulence baseFrequency='.73' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23t)' opacity='.131' d='M0 0H168V168H0Z'/%3E%3C/svg%3E");
+  --grain: var(--stationery-grain);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -38,58 +38,79 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: pan-y pinch-zoom;
-  --frame: min(2.1svh, 1.4vw);
+  --frame: min(1.92svh, 1.19vw);
+  --fixture-gap: clamp(16px, calc(var(--limit) * 0.069), 46px);
+  --rim-size: clamp(2px, 0.38svh, 7px);
 }
 .hall-far {
   position: absolute;
   inset: 0;
   background:
     linear-gradient(180deg, #eae3d3 3%, transparent 44%),
-    linear-gradient(90deg, #f0e9df 12%, #fffdf4 18%, #eee3cd 20%, #fff9e6 76%, #f8f5ec 84%, #fbf6e4 94%),
+    linear-gradient(90deg, #dfdbc2 12%, #fffef0 18%, #f4ebca 20%, #fffbeb 76%, #f8f3de 84%, #f2e6c6 94%),
     #d5cabb;
 }
 .hall-floor {
   position: absolute;
   inset: calc(var(--eye) + var(--bottom) * 0.42) 0 0;
   overflow: hidden;
+  isolation: isolate;
   background:
     var(--grain) 0 0/168px,
     linear-gradient(108deg, #f3e5ce63, transparent 41%, #ffe8b643 78%),
-    linear-gradient(180deg, #b6aa98 0, #c6baa4 32%, #e1d8c7 63%, #eee6d6);
+    linear-gradient(180deg, #b6aa98 0, #c6af90 40%, #decab0 63%, #ebdfce);
+}
+.hall-far::before,
+.hall-floor i,
+.hall-atmosphere::before,
+.hall-atmosphere::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+.hall-far::before {
+  background: linear-gradient(#0d1115 14%, #23201d 69%, #423729);
+}
+.hall-floor i {
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 53%, #715b3c 0%, #2b2622 46%, #111318 96%);
 }
 .hall-floor::before {
   content: '';
   position: absolute;
-  inset: 0 -80% -100%;
+  inset: 0 -80% -80%;
   transform-origin: 50% 0;
   transform: perspective(67vw) rotateX(65deg);
   background:
-    repeating-linear-gradient(90deg, #4a3c2d29 0, transparent 0.1%, transparent 7%),
-    repeating-linear-gradient(0deg, #39291a1a 0, transparent 0.15%, transparent 26%);
-  opacity: 0.65;
+    repeating-linear-gradient(90deg, #4a3c2d4d 0, #fff8df40 0.045%, transparent 0.12%, transparent 4%),
+    repeating-linear-gradient(0deg, #39291a33 0, transparent 0.6%, transparent 18%),
+    repeating-linear-gradient(90deg, #4a3c2d16 0 4%, transparent 4% 8%, #fff8df33 8% 16%, transparent 16% 20%);
+  opacity: 0.67;
+  transition: opacity 0.7s;
 }
 .hall-floor::after {
   position: absolute;
   content: '';
   inset: 0;
   background: linear-gradient(
-    111deg,
+    118deg,
     transparent 8%,
-    #fffbda8c 8.1% 14%,
-    transparent 14.16% 16%,
-    #fffbdf99 16.2% 23%,
-    transparent 23.1% 69%,
-    #fffbdd6b 69.25% 81%,
-    transparent 81.25%
+    #fffbda8c 8.9% 14%,
+    transparent 14.9% 16%,
+    #fffbdf99 16.8% 23%,
+    transparent 23.75% 69%,
+    #fffbdd6b 69.9% 81%,
+    transparent 81.95%
   );
-  filter: blur(2px);
+  transition: opacity 0.7s;
 }
 .hall-camera {
   position: absolute;
   inset: 0;
   perspective: var(--depth);
-  perspective-origin: calc(50% + var(--pan, 0%)) calc(var(--eye) + var(--rise, 0%));
-  transition: perspective-origin 0.94s cubic-bezier(0.19, 0.56, 0.34, 0.9);
+  perspective-origin: 50% var(--eye);
   animation: enter-hall 1.16s cubic-bezier(0.2, 0.67, 0.3, 1) backwards;
 }
 @keyframes enter-hall {
@@ -118,39 +139,58 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: var(--grain) 0 0/168px;
+  background: var(--grain) 0 0/154px;
 }
 .dapple .branch-shade {
   position: absolute;
   pointer-events: none;
-  width: min(52vw, 92vh);
-  bottom: 9%;
-  left: 12%;
-  opacity: 0.12;
-  transform-origin: 0 95%;
-  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  width: min(52vw, 82vh);
+  max-width: none;
+  top: 5%;
+  left: 6%;
+  scale: 1 -1;
+  opacity: 0.18;
+  mask-image: linear-gradient(transparent, #000 15%, #000 88%, transparent);
   transition: opacity 0.67s;
-
-  animation: hall-wind 16s ease-in-out alternate infinite;
+  animation: hall-wind 12s ease-in-out alternate infinite;
+}
+.dapple .branch-shade + .branch-shade {
+  width: min(38vw, 61vh);
+  top: auto;
+  left: auto;
+  bottom: 0%;
+  right: -3%;
+  scale: -1 1;
+  opacity: 0.105;
+  animation-duration: 17s;
+  animation-delay: -7s;
 }
 @keyframes hall-wind {
   from {
-    transform: translate(-2%) skew(1deg);
+    transform: translate(-3%) skew(1deg) rotate(-4deg);
+  }
+  36% {
+    transform: translate(0%, -2%) rotate(4deg) skew(-6deg);
+  }
+  49% {
+    transform: translate(-1%, -1%) rotate(1deg) skew(-2deg);
   }
   to {
-    transform: translateX(5%) rotate(6deg) skew(-6deg);
+    transform: translateX(2%) rotate(6deg) skew(-7deg);
   }
 }
-.hung-print,
-.wall-label {
-  --width: min(79%, calc(var(--limit) * var(--ratio)));
-  position: absolute;
+.hall[data-sleep] .branch-shade,
+body:has(dialog[open], .top.expanded, .viewer-wait) .dapple .branch-shade {
+  animation-play-state: paused;
 }
 .hung-print {
+  --mat: calc(2 * (var(--frame) + var(--rim-size)));
+  --print-width: calc((var(--limit) - var(--mat)) * var(--ratio) + var(--mat));
+  position: absolute;
   top: 0;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: var(--width);
+  width: min(81%, var(--print-width));
   cursor: pointer;
 }
 .hung-print > * {
@@ -163,22 +203,100 @@
 .hall.walking .hung-print {
   cursor: grabbing;
 }
+/* A brass picture light and its pool belong to the same moving wall as
+   the frame. The top lip stays lit for a beat as the room goes dark. */
+.picture-lamp {
+  position: absolute;
+  left: 50%;
+  top: calc(-1 * var(--fixture-gap));
+  translate: -50% 0;
+  width: min(44%, 15vw, 19svh);
+  height: clamp(5px, 0.82svh, 10px);
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      90deg,
+      #3423094d 1%,
+      transparent 4%,
+      #fff3c85e 32%,
+      transparent 40%,
+      transparent 96%,
+      #60452877
+    ),
+    linear-gradient(#977555, #ffefbc 17%, #c2a072 31%, #a78862 52%, #79604b 77%, #483422);
+  box-shadow:
+    inset 1px 0 1px #ffe3a0,
+    1px 0 1px #573613,
+    0.23svh 0.35svh 0.3svh #53423163,
+    0.43svh 1svh 0.9svh #49341e48;
+}
+.picture-lamp::before {
+  content: '';
+  position: absolute;
+  bottom: 81%;
+  width: 20%;
+  height: 70%;
+  left: 40%;
+  background: linear-gradient(90deg, #745c42, #eed4a8 8%, #bca07b 35%, #977650 92%, #654a2f);
+  border-radius: 2px 2px 0 0;
+  box-shadow: 2px 2px 3px #46301f44;
+}
+.picture-lamp::after {
+  content: '';
+  position: absolute;
+  inset: 77% 2% -10%;
+  background: #fff8d6;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0.56svh #ffeb94,
+    0 0.33svh 1.4svh 0.17svh #ffe6a7,
+    0 0.95svh 2.8svh 0.48svh #ffcb6b;
+  opacity: 0;
+  transition: opacity 0.38s ease;
+}
+.picture-wash {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: min(145%, var(--panel));
+  top: calc(-2 * var(--fixture-gap));
+  bottom: -12svh;
+  background: radial-gradient(ellipse 49% 49% at 50% 50%, #f9d69580, #dcb3745c 62%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.73s ease;
+}
+.dimmed .picture-lamp::after {
+  opacity: 0.44;
+}
+.dimmed [aria-current] .picture-lamp::after,
+.dimmed [aria-current] .picture-wash {
+  opacity: 1;
+}
+.dimmed .picture-wash {
+  opacity: 0.3;
+}
+.hall[data-low] .picture-lamp {
+  display: none;
+}
 .oak-frame {
+  position: relative;
   display: block;
   padding: var(--frame);
-  background: #f7f4ec;
-  outline: 1px solid #fff7db59;
-  border: clamp(2px, 0.45svh, 8px) solid #7e603d;
-  border-color: #a88355 #8d6d43 #795939 #a57f4e;
+  background:
+    var(--grain) 0 0/154px,
+    #fffcf6;
+  outline: 1px solid #fff7db7d;
+  border: var(--rim-size) solid #7e603d;
+  border-color: #c29e73 #95724c #956d49 #ba9060;
   box-shadow:
-    0 0 0 1px #74583482,
-    0 1px 2px #24150975,
-    0.26svh 0.34svh 0 #6e5132,
-    0.41svh 0.55svh 0 #5b4127,
-    0.46svh 0.71svh 3px #321d0999,
-    0.9svh 1.45svh 1svh #462e1470,
-    1.3svh 2.1svh 2.4svh #472e122e,
+    0 0 0 1px #704f308a,
+    0.17svh 0.23svh 0 #896744,
+    0.31svh 0.42svh 0 #58422b,
+    0.4svh 0.51svh 3px #321d098f,
+    0.87svh 1.35svh 1.09svh #462e145e,
+    1.6svh 2.8svh 2.8svh #35241333,
     inset 1px 2px 2px #42332450;
+  transition: background-color 0.62s;
 }
 .mount {
   position: relative;
@@ -200,9 +318,23 @@
 .mount::after {
   content: '';
   position: absolute;
+  inset: -20% 2% -20% auto;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, #fff5de14 64%, #fff5de1c 88%, transparent 93%);
+  transform: translateX(var(--glance)) skew(-19deg);
+  translate: var(--pan, 0%) var(--rise, 0%);
+  transition:
+    translate 0.84s cubic-bezier(0.19, 0.56, 0.34, 0.9),
+    opacity 0.72s;
+  opacity: 0.46;
+  will-change: transform;
+}
+.mount::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
   inset: 0;
-  box-shadow: inset 0 1px 3px #3621064a;
-  background: linear-gradient(104deg, #fff2, transparent 17%, transparent 63%, #fff1 81%, transparent 81.2%);
+  box-shadow: inset 0 1px 3px #36210652;
 }
 .expand-frame {
   position: absolute;
@@ -219,36 +351,85 @@
   opacity: 1;
 }
 .wall-label {
-  left: 104%;
-  top: 73%;
-  background: #faf7ef;
-  padding: 0.7em 1em;
-  display: grid;
-  justify-items: start;
-  font: 500 clamp(4px, 0.48vw, 12px) var(--roman);
-  font-variant-numeric: lining-nums;
-  letter-spacing: 0.055em;
-  color: #5e5143;
+  position: absolute;
+  top: calc(100% + clamp(11px, calc(var(--limit) * 0.054), 33px));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  background: linear-gradient(115deg, #d0af7d, #f4e7c6 35%, #ecd8b1 70%, #c7a775);
+  padding: 0.33em 0.57em;
+  display: flex;
+  align-items: center;
+  font: 600 clamp(13px, min(1.16vw, var(--limit) * 0.04), 21px)/1 var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.07em;
+  color: #59401e;
   white-space: nowrap;
+  text-shadow: 0 1px #fffcdb;
   box-shadow:
-    0 1px #55432c77,
+    inset 0 1px #fff8d6b3,
+    0 1px #755529bd,
     1px 2px 3px #24180f40;
+  transition: filter 0.7s;
 }
-.wall-label b {
-  font-size: 2.1em;
+.wall-label::before,
+.wall-label::after {
+  content: '';
+  width: 0.14em;
+  height: 0.14em;
+  border-radius: 50%;
+  background: #6c431c96;
+  box-shadow: 0 1px #fffcdb;
+}
+.wall-label::before,
+.wall-label i {
+  margin-right: 0.37em;
+}
+.wall-label::after {
+  margin-left: 0.37em;
+}
+.wall-label i {
+  font: 400 0.82em var(--serif);
+}
+.wall-label time {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
   font-weight: 500;
-  line-height: 1.2;
+  transition:
+    max-width 0.32s cubic-bezier(0.18, 0.68, 0.3, 1),
+    opacity 0.2s;
+}
+.wall-label time::before {
+  content: '';
+  margin-inline: 0.65em;
+  border-inline-start: 1px solid #68481d5c;
+}
+.wall-label[data-seeking] time {
+  max-width: 10em;
+  opacity: 1;
+}
+.hall[data-low] .wall-label {
+  display: none;
+}
+.hall[data-low] .wall-label[data-seeking] {
+  display: flex;
+  top: auto;
+  bottom: 0.3em;
 }
 .hall-atmosphere {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+.hall-atmosphere::before {
+  opacity: 1;
   background: linear-gradient(
     #faf8f2 1%,
-    #faf8f2ed calc(var(--light-end) - 4vh),
-    transparent calc(var(--light-end) + 8vh),
+    #faf8f2f0 calc(var(--light-end) - 3vh),
+    transparent calc(var(--light-end) + 6vh),
     transparent 79%,
-    #f8f5eca1 100%
+    #f8f5ecb0 100%
   );
 }
 .hall-controls {
@@ -292,42 +473,108 @@
   letter-spacing: 0.092em;
 }
 .hall-tour {
-  gap: 1em;
+  gap: 0.64em;
   justify-self: end;
   font: 400 clamp(15px, 1.16vw, 22px) var(--serif);
   letter-spacing: 0.12em;
 }
-.hall-tour svg {
-  width: 18px;
+.hall-tour > span {
+  width: 32px;
+  height: 32px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+  transition: background 0.28s;
+}
+.hall-tour:hover > span {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.hall-tour > span > svg:first-child {
+  width: 14px;
   stroke-width: 1.4;
+}
+.hall-tour .tour-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+  fill: none;
+  stroke: var(--warm);
+  stroke-width: 1.6;
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hall-tour .tour-progress circle {
+    animation: tour-advance linear infinite;
+  }
+  @keyframes tour-advance {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+.hall-controls .frame-steps input {
+  color: var(--warm);
+}
+.hall-controls .frame-steps input::-webkit-slider-thumb {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warm) 16%, transparent);
+}
+.hall-controls .frame-steps input::-moz-range-thumb {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warm) 16%, transparent);
 }
 .hall-tour:hover,
 .hall-credit a:hover {
   color: var(--warm);
 }
-.dimmed .hall-far {
-  background: linear-gradient(#161613 14%, #24221e 69%, #65543d);
+.hall-credit a svg {
+  transition: translate 0.39s;
 }
-
-.dimmed .hall-floor {
-  background: radial-gradient(ellipse at 50% 60%, #6f5c42 0%, #27221f 46%, #141411);
+.hall-credit a:hover svg {
+  translate: 2px -2px;
+}
+.dimmed .hall-far::before,
+.dimmed .hall-floor i,
+.dimmed .hall-atmosphere::after {
+  opacity: 1;
+}
+.dimmed .hall-floor::before {
+  opacity: 0.23;
 }
 .dimmed .hall-floor::after {
   opacity: 0.046;
 }
-.dimmed .hall-atmosphere {
-  background: linear-gradient(#101111ce, transparent 24%, transparent 77%, #0b090766);
+.dimmed .hall-atmosphere::before {
+  opacity: 0;
+}
+.hall-atmosphere::after {
+  background: linear-gradient(#0e1011da, transparent 22%, transparent 80%, #0b090777);
 }
 
 .dimmed .oak-frame {
-  background: #e8e1d6;
+  background-color: #f4ebdb;
+}
+.dimmed .oak-frame .mount::after {
+  opacity: 0.15;
 }
 .dimmed .wall-label {
-  background: #bdb5a9;
+  filter: brightness(0.87);
+}
+.dimmed .hung-print:not([aria-current]) .wall-label {
+  filter: brightness(0.59);
 }
 @media (orientation: portrait) {
   .hall {
-    --frame: 2.1vw;
+    --frame: 1.9vw;
   }
   .hall-controls {
     grid-template-columns: 1fr auto;
@@ -346,27 +593,31 @@
   }
   .hall-credit {
     display: grid;
-    gap: 6px;
+    min-width: 0;
+    align-content: center;
   }
   .hall-credit a {
-    min-height: 20px;
+    min-height: 37px;
   }
   .hall-credit h2 {
     font-size: 17px;
   }
   .hung-print {
-    width: min(91%, calc(var(--limit) * var(--ratio)));
+    width: min(92%, var(--print-width));
   }
-  .wall-label {
-    top: calc(100% + 1.8svh);
-    left: auto;
-    right: 0;
-    font-size: 6px;
+  .picture-lamp {
+    width: min(40%, 26vw);
   }
   .dapple .branch-shade {
-    width: 116%;
-    bottom: 27%;
-    left: -9%;
+    width: 114%;
+    top: 8%;
+    left: -10%;
+    opacity: 0.16;
+  }
+  .dapple .branch-shade + .branch-shade {
+    width: 79%;
+    bottom: 11%;
+    right: -12%;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -390,13 +641,7 @@
   }
 }
 
-@media (orientation: portrait) and (max-height: 645px) {
-  .wall-label {
-    display: none;
-  }
-}
-
-.hung-print::after {
+.hung-print .oak-frame::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -404,18 +649,27 @@
   opacity: 0.16;
   transition: opacity 0.83s;
 }
-.hung-print[aria-current]::after {
+.dimmed .hung-print:not([aria-current]) .oak-frame::after {
+  opacity: 0.4;
+}
+.hung-print[aria-current] .oak-frame::after {
   opacity: 0;
 }
 
 .sculpture stop {
   transition: stop-color 0.61s;
 }
+.sculpture path {
+  transition:
+    fill 0.61s,
+    stroke 0.61s;
+}
 .sculpture .slant {
   transition: opacity 0.6s;
 }
-.dimmed .dapple .branch-shade {
+.dimmed .hall .dapple .branch-shade {
   opacity: 0;
+  animation-play-state: paused;
 }
 .museum-glow {
   pointer-events: none;
@@ -425,7 +679,7 @@
   top: calc(var(--eye) + var(--bottom) + 1svh);
   left: 50%;
   translate: -50% 0;
-  mask-image: linear-gradient(transparent 0%, black 14%, transparent 67%);
+  mask-image: radial-gradient(ellipse 49% 36% at 50% 27%, black 9%, transparent 100%);
   animation: glass-reflection 0.75s 0.3s both ease-out;
 }
 .museum-glow img {

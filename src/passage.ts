@@ -16,12 +16,16 @@ export function usePage() {
   const shown = useRef(path)
   const waiting = useRef<Journey | undefined>(undefined)
   const cut = useRef<ViewTransition | undefined>(undefined)
+  const tap = useRef<{ to: string; x: number; y: number; at: number } | null>(null)
   const visit = useCallback(async (next: string, intentional: boolean, carry?: Carry) => {
     if (waiting.current?.destination === next) return
     waiting.current?.cancel()
     if (next === shown.current) return
     cut.current?.skipTransition()
     const from = shown.current
+    const point = tap.current
+    tap.current = null
+    const origin = point?.to === next && performance.now() - point.at < 500 ? point : undefined
     const ready = prepare(next, true)
     const prior = document.querySelector('main')
     if (!prior || manager(from) || manager(next) || !intentional) {
@@ -64,6 +68,10 @@ export function usePage() {
     if (!document.startViewTransition) return print()
     const root = document.documentElement
     root.dataset.exposure = chapter(from) === chapter(next) ? 'short' : 'long'
+    // The camera, letter and other objects on the desk open like a lens
+    // at the reader's touch. A keyboard visit opens from the centre.
+    root.style.setProperty('--expose-x', (origin?.x ?? 50) + 'vw')
+    root.style.setProperty('--expose-y', (origin?.y ?? 50) + 'vh')
     const transition = document.startViewTransition(() => print(true))
     cut.current = transition
     // Interrupting a view transition rejects ready but still calls print.
@@ -72,6 +80,8 @@ export function usePage() {
       if (cut.current === transition) {
         cut.current = undefined
         delete root.dataset.exposure
+        root.style.removeProperty('--expose-x')
+        root.style.removeProperty('--expose-y')
       }
     }
     void transition.finished.then(close, close)
@@ -92,6 +102,15 @@ export function usePage() {
       const anchor = (event.target as Element)?.closest<HTMLAnchorElement>('a[href^="#/"]')
       intent = anchor?.hash ?? ''
       clicked = performance.now()
+      tap.current =
+        intent && event.detail && anchor?.closest('main')
+          ? {
+              to: intent,
+              x: (event.clientX / innerWidth) * 100,
+              y: (event.clientY / innerHeight) * 100,
+              at: clicked,
+            }
+          : null
       if (intent) void prepare(intent, true)
     }
     const keepKeys = (event: KeyboardEvent) => {

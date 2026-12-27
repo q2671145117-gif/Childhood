@@ -1,4 +1,51 @@
-/* A sewn bookmark peeks out below each cover. */
+.ar-shelf {
+  position: relative;
+  isolation: isolate;
+}
+.ar-shelf .book-light {
+  z-index: -1;
+  opacity: 0.73;
+  background: linear-gradient(
+    120deg,
+    transparent 16%,
+    #e8d5b83b 18% 23%,
+    transparent 25% 51%,
+    #fff7d769 53% 67%,
+    transparent 69%
+  );
+  mask-image: linear-gradient(transparent 8%, #000 34% 67%, transparent);
+}
+.ar-shelf .book-light .branch-shade {
+  top: 1%;
+  width: min(64vw, 72svh);
+}
+.ar-book {
+  --book-thread: #cf8c30;
+}
+.ar-book:nth-child(4n + 2) {
+  --book-thread: #70999a;
+}
+.ar-book:nth-child(4n + 3) {
+  --book-thread: #ac614d;
+}
+.ar-book:nth-child(4n + 4) {
+  --book-thread: #838e60;
+}
+/* The cloth spine and its bookmark come from the same bolt. */
+.ar-book .ar-cover::after {
+  background:
+    linear-gradient(
+      90deg,
+      #2219056e,
+      #fff2 1.45%,
+      transparent 3.75%,
+      #221d0c55 4.32%,
+      #fff4 5.04%,
+      transparent 6.14%
+    ),
+    repeating-linear-gradient(3deg, transparent 0 1px, #ffefc442 1.56px, #3020003b 2px) 0 0/4% 100% no-repeat,
+    linear-gradient(90deg, var(--book-thread) 4%, transparent 4.1%);
+}
 .ar-binding::after {
   content: '';
   position: absolute;
@@ -6,24 +53,18 @@
   top: 96%;
   width: 6%;
   height: 11%;
-  background: #dea145;
+  background:
+    repeating-linear-gradient(3deg, transparent 0 1px, #ffeed33b 1.6px, #37220922 2px),
+    linear-gradient(90deg, #30170222, #fff3 15%, transparent 75%, #321c0c30), var(--book-thread);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
   box-shadow: inset 0 14px 10px #422c1155;
-  transition: transform 0.65s ease;
-}
-.ar-book:nth-child(4n + 2) .ar-binding::after {
-  background: #83a3a4;
-}
-.ar-book:nth-child(4n + 3) .ar-binding::after {
-  background: #b8715c;
-}
-.ar-book:nth-child(4n + 4) .ar-binding::after {
-  background: #929c71;
-}
-.ar-book:is(:hover, :focus-visible) .ar-binding::after {
-  transform: translateY(18%);
+  transform-origin: top;
+  transition: transform 0.89s cubic-bezier(0.2, 0.8, 0.32, 1.45);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ar-book:is(:hover, :focus-visible) .ar-binding::after {
+    transform: translateY(16%) rotate(-6deg);
+  }
   /* The cover catches the light as it turns away from the inner print. */
   .ar-book .ar-cover::before,
   .ar-book .ar-paper::after {
@@ -64,11 +105,11 @@
   width: 0.93em;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ar-shelf .ar-sprout path {
+  :is(.ar-shelf, .book-back) .ar-sprout path {
     stroke-dasharray: 68;
     animation: ar-sprout 0.9s ease-out both;
   }
-  .ar-shelf .ar-sprout path:last-child {
+  :is(.ar-shelf, .book-back) .ar-sprout path:last-child {
     animation-delay: 0.53s;
     animation-duration: 0.45s;
   }
@@ -85,6 +126,39 @@
   font: 400 clamp(24px, 2vw, 34px)/1.2 var(--hand);
   letter-spacing: 0.03em;
   transform: rotate(-3deg);
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .ar.ar-shelf {
+    padding-top: calc(var(--compact-header, 54px) + 10px);
+    padding-inline: max(5vw, env(safe-area-inset-left)) max(5vw, env(safe-area-inset-right));
+  }
+  .ar-shelf .ar-kicker {
+    display: none;
+  }
+  .ar-shelf h1 {
+    font-size: 24px;
+  }
+  .ar-shelf .shelf-index {
+    width: auto;
+  }
+  .ar-shelf .ar-books {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 38px 4.2vw;
+    margin-top: 22px;
+  }
+  .ar-shelf .ar-binding {
+    max-width: min(100%, 36svh);
+    margin-inline: auto;
+  }
+  .ar-shelf .ar-book-title {
+    margin-top: 17px;
+    font-size: 17px;
+  }
+  .ar-shelf .ar-years {
+    font-size: 11px;
+    margin-top: 4px;
+    letter-spacing: 0;
+  }
 }
 .reel-launch {
   margin-top: 30px;

@@ -38,6 +38,26 @@
   bottom: 0;
   height: calc(100% - var(--waterline) + 1px);
 }
+.evening-flare {
+  position: absolute;
+  top: var(--sun-y);
+  left: var(--sun-x);
+  translate: -50% -50%;
+  width: min(80svh, 95vw);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #fffbb669 0 7%, #ffd98247 11%, #ffbf6800 53%);
+  animation: evening-glow 11s ease-in-out alternate infinite;
+}
+@keyframes evening-glow {
+  from {
+    opacity: 0.08;
+    transform: scale(0.81);
+  }
+  to {
+    opacity: 0.75;
+    transform: scale(1.13);
+  }
+}
 .evening::after {
   content: '';
   position: absolute;
@@ -71,6 +91,7 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   outline-offset: 6px;
+  transform-origin: 50% 61%;
   width: clamp(84px, 12.1vw, 208px);
   top: calc(var(--waterline) + 14.2%);
   left: calc(var(--sun-x) + 5.7%);
@@ -81,11 +102,38 @@
   transform-origin: 50% 59%;
   animation: sail 9.7s ease-in-out infinite alternate;
 }
+.paper-boat[data-sailing] > span {
+  animation-play-state: paused;
+}
 .skiff {
   display: block;
   width: 100%;
+  overflow: visible;
   transform-origin: 50% 62%;
   transition: filter 0.6s;
+}
+.caught-sun {
+  opacity: 0;
+}
+.skiff-reflection {
+  animation: folded-light 2.78s infinite alternate ease-in-out;
+}
+.skiff-reflection.stroke-1 {
+  animation-delay: -1.67s;
+  animation-duration: 2.08s;
+}
+@keyframes folded-light {
+  0% {
+    transform: translate(-3%, 1.6%);
+    opacity: 0.8;
+  }
+  56% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate(4%, -1%);
+    opacity: 1;
+  }
 }
 .paper-boat:is(:hover, :focus-visible) .skiff {
   filter: drop-shadow(0 0 7px #ffcf7c99) brightness(1.1);
@@ -179,10 +227,17 @@
   .paper-boat {
     left: 49%;
     top: 86%;
-    width: 32vw;
+    width: min(32vw, 21svh);
   }
 }
-.reading .evening * {
+@media (min-aspect-ratio: 2/3) and (max-aspect-ratio: 94/100) {
+  .paper-boat {
+    top: 87%;
+  }
+}
+.reading .evening *,
+.evening[data-resting] *,
+.future:has(.evening[data-resting]) .mail-hover {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {

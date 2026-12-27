@@ -87,7 +87,7 @@ export function Title() {
             />
           </g>
         </g>
-        <g stroke="#ffda6d" strokeWidth="5.5">
+        <g className="mast-rays" stroke="#ffda6d" strokeWidth="5.5">
           <Pen at={1.65} over={0.14} d="M524 40L534 33M516 27L521 12M502 19L501 6" />
         </g>
       </svg>

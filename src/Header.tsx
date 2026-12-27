@@ -29,9 +29,22 @@ const symbols = [Optical, Optical, Optical, Calendar, BookOpen, Mail]
 
 function prints(photos: Photo[]) {
   const used = new Set<string>()
+  const days = new Set<string>()
   const pick = (category?: Photo['category']) => {
-    const p = photos.find((p) => !used.has(p.id) && (!category || category === p.category))
-    if (p) used.add(p.id)
+    // Each thumbnail opens a different room. Avoid filling the entire strip
+    // with adjacent exposures from one burst when other days are available.
+    const available = (p: Photo) => !used.has(p.id) && (!category || category === p.category)
+    const fresh = (p: Photo) => !days.has(p.date) && available(p)
+    // A vertical negative retains the edges of upright photographs. The
+    // supplied wide covers have their own focal positions on this strip.
+    const p =
+      photos.find((p) => fresh(p) && (p.width <= p.height * 1.12 || p.thumb.startsWith('./photos/h'))) ??
+      photos.find(fresh) ??
+      photos.find(available)
+    if (p) {
+      used.add(p.id)
+      days.add(p.date)
+    }
     return p?.thumb
   }
   const teacher = pick('teacher'),
@@ -223,11 +236,19 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
               >
                 {expanded && (
                   <div className="nav-negative" aria-hidden>
-                    {images[index] ? (
-                      <img src={images[index]} alt="" draggable={false} />
-                    ) : (
+                    <div className="nav-print">
                       <Stamp strokeWidth={1.3} />
-                    )}
+                      {images[index] && (
+                        <img
+                          key={images[index]}
+                          src={images[index]}
+                          alt=""
+                          draggable={false}
+                          decoding="async"
+                          onLoad={(e) => e.currentTarget.setAttribute('data-developed', '')}
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
                 <span>{title}</span>

@@ -25,7 +25,17 @@
   opacity: 0.135;
   transition: background-color 1s;
 }
+.color-study::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--stationery-grain);
+  opacity: 0.22;
+}
 .pigment-desk {
+  position: relative;
   flex: 1;
   min-height: 0;
   margin: 0 var(--edge);
@@ -35,6 +45,23 @@
   align-items: center;
   justify-items: center;
   container-type: size;
+}
+.pigment-bead {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: -10px;
+  width: 20px;
+  aspect-ratio: 1;
+  z-index: 2;
+  border-radius: 49% 54% 48% 55%;
+  border: 1px solid #fff9;
+  background: radial-gradient(ellipse at 33% 25%, #ffffffe6, transparent 23%), var(--pigment);
+  box-shadow:
+    0 2px 7px #44241338,
+    inset -1px -1px 3px #33171127;
+  opacity: 0;
 }
 .pigment-print {
   min-width: 0;
@@ -55,7 +82,9 @@
   aspect-ratio: var(--ratio);
   background: #ede9dd;
   cursor: crosshair;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
   box-shadow:
     0 2px 6px #4c433611,
     0 14px 34px -20px #42312547;
@@ -111,8 +140,16 @@
 .color-lens span {
   rotate: 45deg;
 }
+.color-lens[data-below] {
+  translate: -50% 34%;
+  border-radius: 100% 2px 100% 100%;
+}
 .pigment-label {
-  width: 100%;
+  /* On a narrow vertical photograph let the caption use the paper beside it. */
+  position: relative;
+  width: max(100%, min(50cqw, 224px));
+  left: 50%;
+  translate: -50%;
   min-height: 45px;
   display: flex;
   gap: 1.3em;
@@ -164,13 +201,47 @@
   display: grid;
   place-items: center;
   isolation: isolate;
+  color: #151610;
 }
-.drop canvas {
+.drop > canvas,
+.last-wash {
   position: absolute;
   width: 100%;
   inset: 0;
   z-index: -1;
+}
+.drop > canvas {
   animation: water-spread 0.82s both;
+}
+.last-wash {
+  animation: soak-away 0.58s 0.23s both;
+}
+.last-wash canvas {
+  width: 100%;
+}
+.drop[data-wet] > canvas {
+  animation: water-bloom 0.79s 0.24s both;
+}
+@keyframes soak-away {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes water-bloom {
+  from {
+    opacity: 0;
+    scale: 0.71;
+    clip-path: circle(2%);
+  }
+  48% {
+    opacity: 1;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    clip-path: circle(71%);
+  }
 }
 @keyframes water-spread {
   from {
@@ -188,6 +259,9 @@
   justify-items: center;
   gap: 4cqw;
   animation: unwash 0.72s both;
+}
+.drop[data-wet] > div {
+  animation-delay: 0.22s;
 }
 .drop strong {
   font: 400 clamp(23px, 10.6cqw, 76px)/1.5 var(--serif);
@@ -274,7 +348,22 @@
 .pigment-actions i {
   flex: 1;
   height: 1px;
-  background: #462b132b;
+  background: linear-gradient(90deg, transparent 0, #462b132b 16%);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pigment-actions i svg {
+  width: min(150px, 22%);
+  height: 7px;
+  fill: var(--pigment);
+  transform-origin: left;
+  animation: pigment-streak 0.66s 0.25s both;
+}
+@keyframes pigment-streak {
+  from {
+    scale: 0 0.7;
+  }
 }
 .pigment-actions div,
 .pigment-actions button {
@@ -330,10 +419,53 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform-origin: var(--spot-x) calc(var(--spot-y) * 100%);
   transition: scale 0.6s;
 }
 .pigment-roll button:hover img {
   scale: 1.06;
+}
+.match-point {
+  pointer-events: none;
+  position: absolute;
+  left: var(--spot-x);
+  top: calc(var(--height) * var(--spot-y));
+  width: clamp(11px, 1vw, 16px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 1px 1px #29221c40,
+    0 1px 5px #45393663;
+  translate: -50% -50%;
+  background: var(--paint);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.match-point[data-echo] {
+  animation: pigment-echo 1.8s;
+}
+@keyframes pigment-echo {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+  24% {
+    scale: 1.15;
+    opacity: 1;
+  }
+  59% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+.pigment-roll button:is(:focus-visible, :hover) .match-point {
+  opacity: 1;
+  animation: none;
 }
 .move-colors {
   position: absolute;
@@ -393,7 +525,13 @@
   .picker {
     aspect-ratio: var(--ratio);
   }
+  .color-lens {
+    width: 65px;
+    font-size: 12px;
+    border-width: 2px;
+  }
   .pigment-label {
+    width: max(100%, min(92cqw, 224px));
     font-size: 14px;
     gap: 0.6em;
     min-height: 38px;
@@ -405,7 +543,7 @@
     gap: 0;
   }
   .pigment-pool {
-    width: 39%;
+    width: min(39%, 18svh);
     max-height: none;
   }
   .drop strong {
@@ -444,6 +582,10 @@
   .pigment-actions h2 {
     font-size: 15px;
     letter-spacing: 0.08em;
+  }
+  .pigment-actions i svg {
+    width: 90%;
+    height: 5px;
   }
   .pigment-actions button {
     font-size: 13px;
@@ -487,6 +629,11 @@
     min-height: 32px;
     font-size: 13px;
   }
+  .color-lens {
+    width: 51px;
+    font-size: 11px;
+    border-width: 2px;
+  }
   .pigment-pool {
     width: min(32cqw, 65cqh);
     max-height: 65%;
@@ -526,10 +673,13 @@
     justify-content: center;
     gap: 0.8rem;
   }
-  .drop canvas {
+  .drop > canvas {
     position: static;
     height: 100%;
     width: auto;
+  }
+  .last-wash {
+    display: none;
   }
   .drop > div {
     color: var(--ink);
@@ -560,12 +710,12 @@
   opacity: 0;
   pointer-events: none;
 }
-@media (max-width: 700px) and (max-height: 710px) and (orientation: portrait) {
+@media (max-width: 700px) and (max-height: 800px) and (orientation: portrait) {
   .gallery.pigments .gallery-head {
     margin-block: 0;
   }
   .pigment-pool {
-    width: 34%;
+    width: min(34%, 18svh);
   }
   .wash-samples p {
     font-size: 12px;
@@ -581,5 +731,24 @@
   }
   .pigment-shelf {
     --height: 11.5dvh;
+  }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .gallery.children.pigments {
+    padding-top: calc(var(--compact-header) + 12px);
+  }
+  .color-study {
+    padding-bottom: max(1svh, env(safe-area-inset-bottom));
+  }
+  .pigment-desk {
+    margin-top: 0;
+  }
+  .pigment-print {
+    width: min(100%, calc(27dvh * var(--ratio)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pigment-bead {
+    display: none;
   }
 }

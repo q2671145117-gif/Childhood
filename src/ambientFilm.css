@@ -108,19 +108,27 @@
   rotate: -9deg;
   scale: 1.12;
 }
+/* The film control becomes available after the first photo comes into
+   focus. Reserve its place so the chapter names stay still as it arrives. */
+.top.sky:not(:has(.film-key)) .lookup {
+  margin-right: 44px;
+}
 @media (min-width: 851px) and (max-width: 1100px) {
-  .top:has(.film-key) nav {
+  .top:is(.sky, :has(.film-key)) nav {
     gap: 1.8vw;
   }
-  .top:has(.film-key) .lookup {
+  .top:is(.sky, :has(.film-key)) .lookup {
     margin-left: 24px;
   }
-  .top:has(.film-key) .lookup:before {
+  .top:is(.sky, :has(.film-key)) .lookup:before {
     right: calc(100% + 7px);
   }
 }
 @media (max-width: 390px) {
-  .top:has(.film-key) :is(.lookup, .film-key, .cil-sound, .projection-link) {
+  .top.sky:not(:has(.film-key)) .lookup {
+    margin-right: 38px;
+  }
+  .top:is(.sky, :has(.film-key)) :is(.lookup, .film-key, .cil-sound, .projection-link) {
     width: 38px;
     margin-inline: 0;
   }

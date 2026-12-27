@@ -55,13 +55,13 @@ export function Exposure({ photo, lit, leaving, expose, fail }: ExposureProps) {
 
 // The beam travels from the projector's lens to the actual edge of
 // the print. On phones the projector is below the screen, not beside it.
-export function Beam({ id }: { id: string }) {
+export function Beam({ id }: { id?: string }) {
   const cone = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = cone.current!
     const stage = el.parentElement!
     const light = stage.querySelector('.slide-lamp')!
-    const photo = stage.querySelector('.projected-slide[data-visible=true]')
+    const photo = stage.querySelector('.projected-slide[data-visible=true], .screen-leader')
     if (!photo) return
 
     function aim() {
@@ -98,12 +98,22 @@ export function Beam({ id }: { id: string }) {
   return (
     <div ref={cone} className="wall-beam" aria-hidden>
       <div className="beam-light" />
-      {Array.from({ length: 23 }, (_, i) => (
-        <i
-          key={i}
-          style={sceneStyle({ '--i': i, '--t': 0.08 + ((i * 17) % 84) / 100, '--u': ((i * 31) % 97) / 100 })}
-        />
-      ))}
+      <div className="lamp-air">
+        <div className="gate-light" key={id} />
+        {Array.from({ length: 23 }, (_, i) => (
+          <i
+            key={i}
+            style={sceneStyle({
+              '--i': i,
+              '--t': 0.08 + ((i * 17) % 84) / 100,
+              '--u': ((i * 31) % 97) / 100,
+              '--diameter': 1.05 + ((i * 17) % 9) * 0.22 + 'px',
+              '--lift': 13 + ((i * 23) % 34) + 'px',
+              '--float': ((i * 13) % 37) - 18 + 'px',
+            })}
+          />
+        ))}
+      </div>
     </div>
   )
 }

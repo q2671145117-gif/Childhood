@@ -10,8 +10,14 @@
   font-size: calc(var(--mast-width) * 0.094);
 }
 .home .hero[data-composed] .mast::before {
-  inset: -120% -48%;
-  opacity: calc(var(--title-light, 0.26) * 0.52 + 0.065);
+  inset: -115% -45%;
+  background: radial-gradient(ellipse closest-side, #102633ed, #172d40c9 43%, #24323c68 72%, transparent);
+  opacity: calc(var(--title-light, 0.26) * 0.68 + 0.08);
+}
+.home .hero[data-composed] .mast > svg,
+.home .hero[data-composed] .mast span {
+  filter: drop-shadow(0 1px 2px rgb(9 33 51 / calc(0.08 + var(--title-light, 0.3) * 0.52)))
+    drop-shadow(0 1px 9px rgb(15 34 43 / calc(var(--title-light, 0.3) * 0.34)));
 }
 .cover-glow {
   display: none;
@@ -31,18 +37,32 @@
   width: 100%;
   height: 100%;
 }
+.frames .proof-print[data-field] picture {
+  overflow: hidden;
+}
 .frames [data-field='high'] picture {
   height: var(--extent);
   top: 29%;
   mask-image: linear-gradient(
     transparent,
-    #0004 3.5%,
-    #000e 8%,
-    black 12% 89%,
+    #0002 2.5%,
+    #000a 7%,
+    black 13% 89%,
     #000b 94%,
     #0002 98%,
     transparent
   );
+}
+.frames [data-field='high']::after {
+  /* Extend the first light into the soft margin above a horizontal print. */
+  content: '';
+  position: absolute;
+  inset: 0 0 59%;
+  background:
+    radial-gradient(88% 39% at 4% 78%, #ffb36269, transparent),
+    radial-gradient(75% 60% at 97% 46%, #9fc1cb45, transparent),
+    linear-gradient(#0b273ae3 0%, #18394cc7 40%, #425d6c99 73%, #efcbab4d 86%, transparent);
+  mask-image: linear-gradient(#000 68%, #0008 85%, transparent 95%);
 }
 .frames [data-field='side'] picture {
   width: var(--extent);

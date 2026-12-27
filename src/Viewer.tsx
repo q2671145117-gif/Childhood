@@ -230,6 +230,7 @@ export default function Viewer({
   returning,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const information = useRef<HTMLElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const counter = useRef<HTMLButtonElement>(null)
   const spring = useRef<Animation | null>(null)
@@ -255,18 +256,19 @@ export default function Viewer({
   const selected = useSelection()
   const lit = selected.includes(photo.id)
   const selectable = tray.available(photo.id)
-  const [message, report] = useState<{ add: boolean; count: number }>()
+  const [message, report] = useState<{ add: boolean; count: number; id: string }>()
   const [reading, hold] = useState(false)
   useLayoutEffect(() => {
     if (!message || reading) return
+    if (message.id !== photo.id) return report(undefined)
     const timeout = window.setTimeout(() => report(undefined), message.add ? 4000 : 2200)
     return () => window.clearTimeout(timeout)
-  }, [message, reading])
+  }, [message, photo.id, reading])
   function star() {
     const result = tray.toggle(photo.id)
     if (!result) return
     hold(false)
-    report(result)
+    report({ ...result, id: photo.id })
     wake()
   }
   const byline = photo.cloud ? photo.photographerLabel : photo.category === 'kids' ? photo.child : ''
@@ -451,7 +453,17 @@ export default function Viewer({
     // Rotation and browser chrome both resize the stage. Keep the same point
     // of the photo centered, subject to the new letterbox limits.
     const fit = (width: number, height: number) => Math.min(width / photo.width, height / photo.height)
-    bounds.current = { width: stage.clientWidth, height: stage.clientHeight }
+    // A landscape print on a phone can leave two generous strips of empty
+    // space. Use them for the caption and arrows, without moving the photo
+    // or changing the coordinate system used by pinch and double tap.
+    const measure = (width: number, height: number) => {
+      bounds.current = { width, height }
+      const matte = (height - photo.height * fit(width, height)) / 2
+      const room = width <= 680 && matte >= (long ? 185 : 155)
+      dialog.current!.toggleAttribute('data-matte', room)
+      if (room) dialog.current!.style.setProperty('--pv-matte', matte + 'px')
+    }
+    measure(stage.clientWidth, stage.clientHeight)
     const observer = new ResizeObserver(() => {
       const { width, height } = bounds.current
       const w = stage.clientWidth,
@@ -464,7 +476,7 @@ export default function Viewer({
       move(0, 0)
       retain(undefined)
       dissolve.current?.cancel()
-      bounds.current = { width: w, height: h }
+      measure(w, h)
       const { k, x, y } = view.current
       if (k > 1 && width && height) {
         const ratio = fit(w, h) / fit(width, height)
@@ -484,7 +496,24 @@ export default function Viewer({
       paint.current = 0
       stage.removeEventListener('wheel', wheel)
     }
-  }, [index, photo.id])
+  }, [index, photo.id, long])
+
+  // Captions can wrap to many lines. Only shift the next arrow if the
+  // open information panel would actually cover its hit area.
+  useLayoutEffect(() => {
+    const panel = information.current
+    const modal = dialog.current!
+    if (!panel || !many) return
+    const arrange = () => modal.toggleAttribute('data-crowded', panel.offsetTop < modal.clientHeight / 2 + 36)
+    const observer = new ResizeObserver(arrange)
+    observer.observe(panel)
+    observer.observe(modal)
+    arrange()
+    return () => {
+      observer.disconnect()
+      modal.removeAttribute('data-crowded')
+    }
+  }, [details, many, photo.id])
 
   // A distant frame is outside the three-print window. Keep the previous
   // React layer (no copied pixels or second request) until a new image decodes.
@@ -747,7 +776,13 @@ export default function Viewer({
             (message && (
               <>
                 <Star lit={message.add} />
-                {message.add ? '已选 ' + message.count + ' 张　·　刷新后清空' : '已从放映室移出'}
+                {message.add ? (
+                  <span>
+                    已选 {message.count} 张<small>刷新后清空</small>
+                  </span>
+                ) : (
+                  '已从放映室移出'
+                )}
                 {message.add && onScreening && (
                   <button
                     className="pv-visit"
@@ -763,7 +798,11 @@ export default function Viewer({
             ))}
         </p>
       )}
-      <div className="pv-controls" onClick={wake}>
+      <div
+        className="pv-controls"
+        data-still={(!details && !dial && zoom.k === 1) || undefined}
+        onClick={wake}
+      >
         <div className="pv-bar">
           <div className="pv-heading" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
             {long ? (
@@ -779,13 +818,13 @@ export default function Viewer({
                 onClick={toggleDial}
               >
                 <span>
-                  {number(index + 1)} <i>/</i> {number(list.length)}
+                  <b>{number(index + 1)}</b> <i>/</i> {number(list.length)}
                 </span>
                 <ChevronDown aria-hidden />
               </button>
             ) : (
               <span>
-                {number(index + 1)} <i>/</i> {number(list.length)}
+                <b>{number(index + 1)}</b> <i>/</i> {number(list.length)}
               </span>
             )}
             <div key={photo.id}>
@@ -813,37 +852,63 @@ export default function Viewer({
               title={(lit ? '从放映室移出' : '加入放映室') + '（S）'}
             >
               <Star lit={lit} />
+              {message?.add && message.id === photo.id && lit && (
+                <span className="pv-glimmer" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
             </button>
           )}
           <button
             className="pv-minus"
             aria-label="缩小"
+            title="缩小（−）"
             disabled={zoom.k === 1}
             onClick={() => magnify(zoom.k / 1.6)}
           >
             <ZoomOut />
           </button>
-          <button aria-label="放大" disabled={zoom.k === 8} onClick={() => magnify(zoom.k * 1.6)}>
+          <button
+            aria-label="放大"
+            title="放大（＋）"
+            disabled={zoom.k === 8}
+            onClick={() => magnify(zoom.k * 1.6)}
+          >
             <ZoomIn />
           </button>
-          <button aria-label="照片信息" aria-expanded={details} onClick={toggleInfo}>
+          <button
+            aria-label="照片信息"
+            title="照片信息（I）"
+            aria-keyshortcuts="I"
+            aria-expanded={details}
+            onClick={toggleInfo}
+          >
             <Info />
           </button>
           {document.fullscreenEnabled && (
             <button
               className="pv-expand"
               aria-label={screen ? '退出全屏' : '全屏观看'}
-              title="全屏观看（F）"
+              title={(screen ? '退出全屏' : '全屏观看') + '（F）'}
               aria-keyshortcuts="F"
               onClick={() => void toggleScreen()}
             >
               {screen ? <Minimize /> : <Maximize />}
             </button>
           )}
-          <button aria-label="关闭" onClick={onClose}>
+          <button aria-label="关闭" title="关闭（Esc）" onClick={onClose}>
             <X />
           </button>
         </div>
+        {photo.caption && (
+          <p className="pv-caption" key={photo.id}>
+            {photo.caption}
+          </p>
+        )}
         {dial && (
           <FrameNumber
             list={list}
@@ -858,10 +923,22 @@ export default function Viewer({
         )}
         {many && (
           <>
-            <button className="pv-prev" aria-label="上一张" onClick={() => step(-1)}>
+            <button
+              className="pv-prev"
+              aria-label="上一张"
+              title="上一张（←）"
+              aria-keyshortcuts="ArrowLeft"
+              onClick={() => step(-1)}
+            >
               <ChevronLeft />
             </button>
-            <button className="pv-next" aria-label="下一张" onClick={() => step(1)}>
+            <button
+              className="pv-next"
+              aria-label="下一张"
+              title="下一张（→）"
+              aria-keyshortcuts="ArrowRight"
+              onClick={() => step(1)}
+            >
               <ChevronRight />
             </button>
             <Film list={list} index={index} select={select} pause={stop} wake={wake} playing={playing} />
@@ -869,7 +946,7 @@ export default function Viewer({
         )}
       </div>
       {details && (
-        <aside className="pv-info" key={photo.id} aria-label="作品详情">
+        <aside ref={information} className="pv-info" key={photo.id} aria-label="作品详情">
           <p className="pv-source">
             {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
             {byline && '　/　' + byline}

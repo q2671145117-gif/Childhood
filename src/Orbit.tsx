@@ -1,11 +1,13 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react'
 import { GalleryPrint } from './GalleryPrint'
 import { Night, Moon } from './Night'
+import { DateMoon, DialHorizon } from './DialHorizon'
 import { TimeHead } from './TimeHead'
 import { dateCover, dayLabel, formatted, monthText, type ArchiveSet } from './days'
 import { useTrack, mod, clamp } from './useTrack'
 import { sceneStyle } from './scene'
+import { savesData } from './network'
 import type { Photo } from './types'
 
 const counter = (n: number) => String(n).padStart(2, '0')
@@ -31,6 +33,40 @@ const Scale = memo(function Scale({ w, r, span }: { w: number; r: number; span: 
   return <>{marks}</>
 })
 
+// Reveal the nearby dates on the moving brass edge as the reader reaches for it.
+// These are the actual dates in the archive, not consecutive calendar days.
+const Engraving = memo(function Engraving({
+  dates,
+  origin,
+  span,
+  r,
+}: {
+  dates: string[]
+  origin: number
+  span: number
+  r: number
+}) {
+  const labels = []
+  for (let i = -1; i <= 1; i++) {
+    const date = dates[dates.length - 1 - mod(origin + i, dates.length)]
+    labels.push(
+      <text
+        key={date}
+        textAnchor="middle"
+        y="40"
+        transform={'rotate(' + i * span * radToDeg + ' 0 ' + r + ')'}
+      >
+        {formatted(date.slice(5))}
+      </text>,
+    )
+  }
+  return (
+    <g className="dial-etch" fill="currentColor">
+      {labels}
+    </g>
+  )
+})
+
 const Jump = memo(function Jump({
   dates,
   now,
@@ -51,10 +87,12 @@ const Jump = memo(function Jump({
   }, [dates])
   return (
     <label className="dial-jump">
+      <CalendarDays size={18} strokeWidth={1.3} aria-hidden />
       <span>{monthText(now)}</span>
-      <ChevronDown size={16} strokeWidth={1.25} />
+      {dates.length > 1 && <ChevronDown size={16} strokeWidth={1.25} aria-hidden />}
       <select
         aria-label="直接选择拍摄日"
+        disabled={dates.length === 1}
         value={now}
         onChange={(e) => choose(dates.length - 1 - dates.indexOf(e.target.value))}
       >
@@ -91,23 +129,28 @@ function datedPrints(
   radius: number,
   gap: number,
   offset: number,
+  tray: number,
+  groups: ArchiveSet['groups'],
 ) {
   const result: DatePrint[] = []
   const count = prints.length
   const mid = Math.floor(position)
   if (!w || !h) return result
-  const space = Math.max(36, h - gap - offset)
   const small = w < 680
-  const maxWidth = w * (small ? 0.795 : h > w * 0.66 ? 0.61 : 0.454)
+  const maxWidth = w * (small ? 0.795 : clamp(0.454 + (h / w - 0.5) * 0.68, 0.454, 0.73))
   const inset = small ? -w * 0.016 : clamp(w * 0.022, 14, 54)
   for (let i = mid - 5; i <= mid + 6; i++) {
     const d = i - position
     const photo = prints[mod(i, count)]
+    // Each date travels with its own margin. A day with just one photo
+    // must not change its neighbours' sizes halfway through a drag.
+    const margin = groups.get(photo.date)!.length > 1 ? tray : 0
+    const space = Math.max(36, h - gap - offset - margin)
     const ratio = photo.width / photo.height
     const peak = Math.min(space, maxWidth / ratio)
     const height = peak * (0.705 + 0.295 * Math.exp(-1.56 * d * d))
     const width = height * ratio
-    const lift = Math.max(0, space - height) * (small ? 0.51 : 0.34)
+    const lift = margin + Math.max(0, space - height) * (small ? 0.51 : 0.4)
     const half = Math.atan2(width / 2 + inset * 0.5, radius + gap + lift)
     const previous = result[result.length - 1]
     const angle = previous ? previous.angle + previous.half + half : 0
@@ -125,6 +168,7 @@ function datedPrints(
 export default function Orbit({ groups, dates }: ArchiveSet) {
   const count = dates.length
   const arc = useRef<HTMLDivElement>(null)
+  const dial = useRef(false)
   const [{ w, h }, measure] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
     const el = arc.current!
@@ -132,40 +176,60 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
     const observer = new ResizeObserver(resize)
     observer.observe(el)
     resize()
-    return () => observer.disconnect()
+    const room = el.parentElement!
+    let onScreen = true
+    const update = () => room.toggleAttribute('data-rest', !onScreen || document.hidden)
+    const visibility = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+      update()
+    })
+    visibility.observe(room)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      document.removeEventListener('visibilitychange', update)
+      visibility.disconnect()
+      observer.disconnect()
+    }
   }, [])
   const covers = useMemo(() => dates.map((date) => dateCover(groups.get(date)!)).reverse(), [dates, groups])
   const [initial] = useState(() => {
     const i = dates.indexOf(history.state?.diaryDay)
     return count - 1 - Math.max(0, i)
   })
+  const small = w < 680
+  // The lower edge belongs to the same gesture surface as the prints, but
+  // one date here travels only the distance between two engraved tall ticks.
+  const base = Math.max(28, w * (small ? 2.05 : 1.18))
+  const span = clamp((w / base) * 0.102, 0.096, 0.15)
   const track = useTrack({
     count,
+    keyboard: count > 1,
     initial,
     duration: 940,
-    distance: () => Math.min(w * 0.52, Math.max(180, h * 0.95)),
+    distance: () => (dial.current ? base * span : Math.min(w * 0.52, Math.max(180, h * 0.95))),
     remember: (i) => history.replaceState({ ...history.state, diaryDay: dates[count - 1 - i] }, ''),
   })
   const { position, index, target, dragging, step, jump, gestures } = track
   const day = dates[count - 1 - index]
   const entries = groups.get(day)!
-  const small = w < 680
-  // ResizeObserver registers after the first render. Avoid emitting an
-  // invalid circle or NaN transform before the drawing surface exists.
-  const base = Math.max(28, w * (small ? 2.05 : 1.18))
+  const season = Math.floor((Number(day.slice(5, 7)) % 12) / 3)
   const gap = clamp(h * 0.149, 35, 114)
-  const crown = h > Math.min(w * 0.976, 587)
-  const aside = entries.length > 1 && h > 380 && w < h * 1.52
-  const tray = aside ? Math.min(83, h * 0.16) : 0
+  const high = w >= 820 && h > 280 && w > h * 1.32
+  const crown = high || h > 380
+  const proofs = (small ? h > 260 : h > 360) && !savesData()
+  const aside = entries.length > 1 && proofs
+  const proofH = clamp(w * 0.06, 44, 50)
+  const bottom = Math.max(32, gap * (w < h * 1.52 ? 0.8 : 0.44))
+  const tray = proofs ? Math.max(0, bottom + proofH + 18 - gap) : 0
   const [peek, inspect] = useState<{ day: string; id: string }>()
   const sample = useMemo(() => {
     const first = covers[index]
     const others = entries.filter((p) => p !== first)
-    const span = Math.min(4, others.length)
-    return [first, ...Array.from({ length: span }, (_, i) => others[Math.floor((i * others.length) / span)])]
+    if (others.length <= 4) return [first, ...others]
+    // Include the day's last photograph as well as its first, even on long days.
+    return [first, ...Array.from({ length: 4 }, (_, i) => others[Math.round((i * (others.length - 1)) / 3)])]
   }, [covers, entries, index])
   const preview = peek?.day === day && aside ? sample.find((p) => p.id === peek.id) : undefined
-  const span = clamp((w / base) * 0.102, 0.096, 0.15)
   const negatives = useMemo(() => {
     if (!preview || preview === covers[index]) return covers
     const list = covers.slice()
@@ -173,39 +237,42 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
     return list
   }, [covers, index, preview])
   const sampling = !!preview && !dragging && position === target
-  const prints = datedPrints(negatives, position, w, h, base, gap + tray, crown ? 86 : 13)
+  const prints = datedPrints(negatives, position, w, h, base, gap, crown && !high ? 86 : 13, tray, groups)
   const here = '#/dates/' + day
   return (
-    <section className="time-room">
+    <section className="time-room" data-season={['winter', 'spring', 'summer', 'autumn'][season]}>
       <Night />
       <TimeHead view="dial" dates={dates} />
       <div
         className={'orbit' + (dragging ? ' turning' : sampling ? ' sampling' : '')}
         ref={arc}
         role="region"
-        aria-label="年轮，横向拖动或用方向键切换拍摄日"
-        {...gestures}
+        aria-label={count > 1 ? '年轮，拖动照片或刻度，或用方向键切换拍摄日' : '年轮'}
+        data-single={count === 1 || undefined}
+        {...(count > 1 ? gestures : {})}
+        onPointerDownCapture={(e) => {
+          if (e.isPrimary) dial.current = (e.target as Element).matches('.dial-touch')
+        }}
+        onClick={(e) => {
+          if (!dial.current || !e.detail || count < 2 || (e.target as Element).closest('button, a')) return
+          const bounds = e.currentTarget.getBoundingClientRect()
+          const angle = Math.atan2(e.clientX - bounds.left - w / 2, base + bounds.bottom - e.clientY)
+          const delta = Math.round(angle / span)
+          if (delta) step(delta)
+        }}
       >
-        {crown && (
-          <div className="lunar-crown">
-            <svg viewBox="0 0 250 56" fill="none" aria-hidden>
-              <path
-                d="M8 12Q125 42 242 12M8 44Q125 14 242 44"
-                opacity=".57"
-                stroke="currentColor"
-                strokeWidth=".6"
-              />
-              <path
-                d="M44 28l5 -2 2 -5 2 5 5 2-5 2-2 5-2-5ZM192 28l5 -2 2 -5 2 5 5 2-5 2-2 5-2-5Z"
-                fill="currentColor"
-              />
-            </svg>
-            <Moon day={day} />
-          </div>
-        )}
+        <div className="night-twilight" aria-hidden />
+        {crown && <DateMoon day={day} season={season} high={high} />}
         {w > 0 && h > 0 && (
-          <svg className="dial-ruler" width={w} height={h} aria-hidden>
+          <svg
+            className="dial-ruler"
+            data-scrubbing={(dragging && dial.current) || undefined}
+            width={w}
+            height={h}
+            aria-hidden
+          >
             <g transform={'translate(' + w / 2 + ' ' + h + ')'}>
+              {h > 262 && <DialHorizon width={w} radius={base} gap={gap} />}
               <circle cy={base} r={base + 5} fill="none" stroke="currentColor" opacity=".51" />
               <circle
                 cy={base}
@@ -215,16 +282,36 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
                 opacity=".26"
                 strokeDasharray="1 5"
               />
-              <g transform={'rotate(' + (-position % 1) * span * radToDeg + ' 0 ' + base + ')'}>
+              <g
+                transform={
+                  'rotate(' + (Math.round(position) - position) * span * radToDeg + ' 0 ' + base + ')'
+                }
+              >
                 <Scale w={w} r={base} span={span} />
+                {count > 2 && <Engraving dates={dates} origin={Math.round(position)} r={base} span={span} />}
               </g>
-              <path d="M0 -17L4 -11 0 -6 -4 -11ZM0 -10V27" fill="currentColor" stroke="currentColor" />
+              <path
+                d="M0 -18Q1-12 6-11Q1-10 0 -4Q-1-10-6-11Q-1-12 0-18ZM0-10V27"
+                fill="currentColor"
+                stroke="currentColor"
+              />
+              <circle key={day} className="dial-pulse" r="9" cy="-11" fill="none" stroke="currentColor" />
+              {count > 1 && (
+                <circle
+                  className="dial-touch"
+                  r={base - 8}
+                  cy={base}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="48"
+                />
+              )}
             </g>
           </svg>
         )}
         {prints.map(({ photo, slot, date, width, height, angle, distance, lift }) => {
           const active = slot === target
-          const radial = base + height / 2 + gap + lift + tray
+          const radial = base + height / 2 + gap + lift
           const x = w / 2 + Math.sin(angle) * radial
           const y = h + base - Math.cos(angle) * radial
           const clarity = Math.exp(-1.35 * distance * distance)
@@ -267,30 +354,31 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
                   photo={photo}
                   sharp={active}
                   anticipate={distance < 1.1}
-                  sizes="(max-width:680px) 76vw, 40vw"
+                  sizes="(max-width:680px) 80vw, (orientation:portrait) 73vw, 46vw"
                 />
               </span>
-              <time dateTime={date}>{formatted(date.slice(small ? 5 : 0))}</time>
+              <time dateTime={date}>{formatted(date.slice(w < 870 || width < 126 ? 5 : 0))}</time>
             </a>
           )
         })}
-        {aside && (
+        {aside && (dragging || Math.abs(target - position) < 0.54) && (
           <div
             className="orbit-samples"
             role="group"
             aria-label="预览当天照片"
             key={day}
-            style={{ bottom: gap * 0.79, height: Math.min(tray * 0.8, w * 0.117) }}
+            style={{ bottom, height: proofH }}
           >
             {sample.map((p, n) => (
               <button
                 type="button"
                 key={p.id}
-                aria-label={'预览当天照片 ' + (n + 1)}
+                style={sceneStyle({ '--proof-number': n + 1 })}
+                aria-label={'预览当天照片 ' + (n + 1) + '，' + p.title}
                 aria-pressed={(preview || covers[index]).id === p.id}
                 onClick={() => inspect({ day, id: p.id })}
               >
-                <img src={p.thumb} alt="" draggable={false} />
+                <img src={p.thumb} alt="" draggable={false} fetchPriority="low" />
               </button>
             ))}
           </div>

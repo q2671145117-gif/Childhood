@@ -33,11 +33,11 @@
   display: flex;
   align-items: center;
   grid-column: 2 / -1;
-  width: min(100%, 740px);
+  width: min(100%, clamp(660px, 56vw, 964px));
   position: relative;
   justify-self: end;
   gap: 1.2em;
-  border-bottom: 1px solid rgb(82 63 34 / 30%);
+  border-bottom: 1px solid rgb(82 63 34 / 33%);
   padding-block: 5px;
   transition: border-color 0.4s;
 }
@@ -45,6 +45,7 @@
   min-width: 0;
   flex: 1;
   gap: inherit;
+  cursor: text;
 }
 .finder-field .finder-shuffle {
   width: auto;
@@ -55,15 +56,15 @@
   color: #71552d;
 }
 .finder-field .finder-shuffle svg {
-  width: 1.25em;
-  height: 1.25em;
-  transition: transform 0.38s cubic-bezier(0.2, 0.75, 0.2, 1);
+  width: 1.68em;
+  height: 1.68em;
+  overflow: visible;
 }
 .finder-field .finder-shuffle:disabled {
   opacity: 0.45;
 }
-.finder-field .finder-shuffle:enabled:is(:hover, :focus-visible) svg {
-  transform: rotate(-10deg) translateY(-2px);
+.finder-field .finder-shuffle:enabled:is(:hover, :focus-visible) {
+  color: #985c20;
 }
 .photo-finder .finder-field:focus-within {
   border-color: rgb(80 58 20/62%);
@@ -71,6 +72,7 @@
 .finder-input {
   min-width: 0;
   width: 100%;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   appearance: none;
@@ -159,15 +161,19 @@
   object-fit: cover;
 }
 .magnifier > span:before {
-  background: #ddd8cb;
+  background: radial-gradient(ellipse at 26% 73%, #f4f2e4, #d5d5c5 52%, #c4b497);
 }
 .magnifier img {
   rotate: 33deg;
   animation: print-in 0.44s both;
 }
 .magnifier > span:after {
-  box-shadow: inset 1px 2px 4px #100b0866;
-  background: linear-gradient(0, transparent 49%, #fff8 84%, #fff2);
+  box-shadow:
+    inset 1px 2px 4px #100b0866,
+    inset 0 1px 1px #fff8;
+  background:
+    linear-gradient(78deg, transparent 40%, #fffa 49%, #fff2 51%, transparent 54%) 0 0 / 300% 100%,
+    linear-gradient(0, transparent 49%, #fff8 84%, #fff2);
 }
 .finder-scope {
   position: relative;
@@ -204,13 +210,14 @@
   pointer-events: none;
 }
 .photo-finder .contact-line i {
-  font: 400 0.75em var(--serif);
-  color: #755638;
-  border: 1px solid #8b6f474f;
-  border-radius: 50%;
-  text-indent: 0.05em;
-  width: 1.64em;
-  height: 1.64em;
+  --stamp: #815534;
+  color: var(--stamp);
+  font: 500 clamp(11px, 0.79vw, 14px)/1 var(--serif);
+  border: 1px solid color-mix(in srgb, var(--stamp) 45%, transparent);
+  border-radius: 48% 52% 46% 51%;
+  letter-spacing: 0;
+  width: 1.7em;
+  height: 1.7em;
   display: grid;
   place-items: center;
   flex: none;
@@ -238,12 +245,13 @@
     gap: 2.9vw;
   }
   .finder-field .finder-shuffle {
-    width: 38px;
-    margin-right: -9px;
+    min-width: 44px;
+    gap: 0.4em;
     flex: none;
   }
-  .finder-field .finder-shuffle span {
-    display: none;
+  .finder-field .finder-shuffle svg {
+    width: 1.55em;
+    height: 1.55em;
   }
 }
 @media (max-width: 600px) {
@@ -260,7 +268,7 @@
   }
   .photo-finder .index-tools .finder-field {
     grid-column: 1 / -1;
-    gap: 0.82em;
+    gap: 0.65em;
     padding-block: 5px;
     max-width: none;
   }
@@ -294,10 +302,22 @@
     font-size: 12px;
   }
   .photo-finder .index-tools > button {
-    width: 36px;
+    width: 44px;
+  }
+  .finder-input::placeholder {
+    font-size: 13px;
+    letter-spacing: 0.015em;
   }
   .finder-scope {
     gap: 2.5vw;
+  }
+}
+@media (max-width: 372px) {
+  .photo-finder .finder-shuffle svg {
+    display: none;
+  }
+  .photo-finder .index-tools .finder-field {
+    gap: 0.5em;
   }
 }
 @media (max-width: 349px) {
@@ -312,7 +332,6 @@
     gap: 2.3vw;
   }
   .photo-finder .sheet-date span {
-    max-width: 70px;
     word-spacing: -0.18em;
   }
   .photo-finder .sheet-date svg {
@@ -341,5 +360,238 @@
   }
   .photo-finder .index-empty {
     padding-top: 5svh;
+  }
+}
+
+.photo-finder:has(.finder-field[data-single]) .contact-line {
+  justify-content: center;
+}
+/* A proof's own width matters more than screen width. A narrow vertical
+   print can sit beside a wide one on the very same line. */
+.photo-finder .contact:not(.dense) .contact-line button {
+  container: finder-proof / inline-size;
+}
+.photo-finder .contact-line button[aria-label^='查看原幅 童 '] i {
+  --stamp: #386861;
+}
+/* The automatic titles include the only distinguishing serial number
+   after the date. Give the number its own line when the strip is narrow. */
+.photo-finder .contact-line button[title*='-'][title*=' · '] > span {
+  color: #46493d;
+  font-family: var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+  font-size: clamp(14px, 1.18vw, 19px);
+  letter-spacing: 0.045em;
+}
+@container finder-proof (max-width: 278px) {
+  .photo-finder .contact-line button > span:not(.contact-match) > span,
+  .photo-finder .contact-match > span > span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .photo-finder .contact-line button > .contact-match {
+    padding-top: 4px;
+    gap: 1px;
+  }
+  .photo-finder .contact-match small {
+    line-height: 1.2;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+@container finder-proof (max-width: 172px) {
+  .photo-finder .contact-line button > span:not(.contact-match),
+  .photo-finder .contact-match > span {
+    gap: 4px;
+  }
+  .photo-finder .contact-line button > span,
+  .photo-finder .contact-line button[title*='-'][title*=' · '] > span {
+    letter-spacing: 0.01em;
+    font-size: 13px;
+  }
+}
+@container finder-proof (max-width: 85px) {
+  .photo-finder .contact-line button[title*='-'][title*=' · '] i {
+    position: absolute;
+    left: 6px;
+    bottom: calc(var(--legend) + 6px);
+    background: var(--paper);
+    border: 0;
+    outline: 1px solid #30231326;
+  }
+  .photo-finder .contact-line button[title*='-'][title*=' · '] > span {
+    font-size: clamp(12px, 21cqi, 13px);
+    letter-spacing: -0.025em;
+  }
+  .photo-finder .contact-line button:not([title*=' · ']) > span {
+    text-wrap: balance;
+    font-size: 12px;
+  }
+}
+@container finder-proof (max-width: 53px) {
+  .photo-finder
+    .contact-line
+    button[title*='-'][title*=' · ']
+    :is(.contact-match > span, button > span:not(.contact-match))
+    > span {
+    line-height: 10.6px;
+    -webkit-line-clamp: 3;
+  }
+}
+.photo-finder .index-count b {
+  color: #65471f;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.finder-scope button:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0 -5px 0 -13px;
+}
+.photo-finder .sheet-date[data-filtered] {
+  font-variant-numeric: tabular-nums;
+}
+.photo-finder .index-empty {
+  padding-top: clamp(10px, 9svh, 160px);
+  gap: 14px;
+}
+.photo-finder .index-empty p {
+  position: relative;
+  padding-top: 76px;
+}
+.photo-finder .index-empty p::before {
+  content: '';
+  --tick: linear-gradient(#856039ab, #856039ab);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 72px;
+  height: 46px;
+  transform: translateX(-50%) rotate(-6deg);
+  background:
+    var(--tick) left top / 1px 9px,
+    var(--tick) right top / 1px 9px,
+    var(--tick) left bottom / 1px 9px,
+    var(--tick) right bottom / 1px 9px,
+    var(--tick) left top / 9px 1px,
+    var(--tick) right top / 9px 1px,
+    var(--tick) left bottom / 9px 1px,
+    var(--tick) right bottom / 9px 1px,
+    radial-gradient(closest-side, #ffdd8e69, transparent);
+  background-repeat: no-repeat;
+}
+.photo-finder .index-empty p::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 23px;
+  width: 17px;
+  height: 23px;
+  translate: -50% -50%;
+  rotate: 9deg;
+  background: #d8a038;
+  clip-path: polygon(
+    50% 0,
+    60% 35%,
+    72% 43%,
+    100% 50%,
+    73% 57%,
+    61% 66%,
+    50% 100%,
+    39% 66%,
+    27% 57%,
+    0 50%,
+    28% 43%,
+    40% 35%
+  );
+}
+.photo-finder .index-empty button {
+  min-height: 44px;
+  background: linear-gradient(90deg, transparent, #b68442, transparent) center bottom 7px / 72% 1px no-repeat;
+}
+@media (max-height: 540px) {
+  .photo-finder .index-empty {
+    padding-top: 5svh;
+    gap: 5px;
+  }
+  .photo-finder .index-empty p {
+    padding-top: 0;
+  }
+  .photo-finder .index-empty p::before,
+  .photo-finder .index-empty p::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-finder .finder-field::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 1px;
+    transform-origin: 0 0;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, #bf913f 0%, #815d20b8, transparent 98%);
+    transition: transform 0.55s cubic-bezier(0.23, 0.78, 0.26, 1);
+  }
+  .photo-finder .finder-field:focus-within::after {
+    transform: scaleX(1);
+  }
+  .finder-field .magnifier > span:has(img)::after {
+    animation: finder-glint 0.86s cubic-bezier(0.18, 0.72, 0.23, 1) both;
+  }
+  .finder-shuffle svg > path,
+  .finder-shuffle svg > g {
+    transform-origin: 50% 70%;
+  }
+  .finder-shuffle svg > path,
+  .finder-shuffle svg > g,
+  .photo-finder .sheet-date svg,
+  .finder-clear svg,
+  .photo-finder .index-empty button svg {
+    transition:
+      translate 0.4s ease,
+      rotate 0.43s cubic-bezier(0.18, 0.85, 0.26, 1.18);
+  }
+  .finder-shuffle:enabled:is(:hover, :focus-visible, :active) svg > path {
+    translate: -1px -1px;
+    rotate: -12deg;
+  }
+  .finder-shuffle:enabled:is(:hover, :focus-visible, :active) svg > g {
+    translate: 1px -2px;
+    rotate: 7deg;
+  }
+  .photo-finder .sheet-date:is(:hover, :focus-within) svg:last-of-type {
+    translate: 0 2px;
+  }
+  .finder-clear:is(:hover, :focus-visible) svg,
+  .photo-finder .index-empty button:is(:hover, :focus-visible) svg {
+    rotate: 90deg;
+  }
+  .photo-finder .index-empty p::after {
+    animation: finder-spark 0.85s 0.08s cubic-bezier(0.15, 0.71, 0.3, 1.21) backwards;
+  }
+}
+@keyframes finder-glint {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+@keyframes finder-spark {
+  from {
+    opacity: 0;
+    scale: 0.35;
+    rotate: -84deg;
+    translate: -130% -30%;
   }
 }

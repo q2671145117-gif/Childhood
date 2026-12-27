@@ -288,12 +288,13 @@
   height: 44px;
   justify-content: center;
 }
-.duet-steps button:disabled {
+.duet-steps button[aria-disabled='true'] {
+  cursor: default;
   opacity: 0.28;
 }
 .duet-steps a:hover,
 .duet-link:hover,
-.duet-steps button:enabled:hover {
+.duet-steps button:not([aria-disabled='true']):hover {
   color: #4b809d;
 }
 .duet-steps svg {
@@ -552,146 +553,232 @@
   min-height: 44px;
   align-content: center;
 }
+/* An exchange lever belongs between the two prints on a wide spread.
+   On a phone both tools stay within the same short reach. */
 .counterturn svg {
-  width: clamp(41px, 3.65vw, 61px);
+  width: clamp(40px, 3.45vw, 58px);
   height: auto;
-  transition: transform 0.86s cubic-bezier(0.39, 0.08, 0.14, 1);
+}
+.turn-arrows {
+  transform-origin: 32px 32px;
+  transition: transform 0.88s cubic-bezier(0.42, 0.02, 0.13, 1);
 }
 .counterturn span {
-  font: 12px/1.6 var(--serif);
-  letter-spacing: 0.08em;
+  font: 500 clamp(12px, 0.92vw, 16px)/1.55 var(--serif);
+  letter-spacing: 0.1em;
   white-space: nowrap;
+  margin-top: 0.32em;
 }
-.counterturn:hover {
-  color: #a56616;
+.counterturn[aria-pressed='true'] .turn-arrows {
+  transform: rotate(180deg);
 }
-.counterturn:hover svg {
-  transform: rotate(13deg);
-}
-.counterturn[aria-pressed='true'] svg {
-  transform: rotate(360deg);
-}
-.counterturn[aria-pressed='true']:hover svg {
-  transform: rotate(345deg);
-}
-@media (max-aspect-ratio: 1/1), (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
-  .counterturn {
-    position: static;
-    translate: none;
-  }
-  .counterturn span {
-    display: none;
-  }
-  .duet-heading {
-    gap: min(3vw, 20px);
-  }
-  .duet-heading em,
-  .duet-heading h2 {
-    white-space: nowrap;
-  }
-}
-@media (max-height: 654px) and (min-width: 801px) and (min-aspect-ratio: 1/1) {
-  .counterturn span {
-    display: none;
-  }
-}
-@media (max-width: 355px), (max-height: 500px) and (orientation: landscape) and (max-width: 682px) {
-  .duet-heading {
-    gap: 7px;
-  }
-  .duet-heading em {
-    font-size: 18px;
-  }
-  .duet-heading h2 {
-    font-size: 16px;
-    letter-spacing: 0.04em;
-  }
-  .counterturn svg {
-    width: 34px;
-  }
-}
-.duet-heading {
-  align-self: start;
+.counterturn:hover,
+.counterturn:focus-visible {
+  color: #98611b;
 }
 .duet-steps {
   align-self: end;
 }
-.duet-child {
-  align-self: center;
-}
 .duet-legend {
   min-width: 0;
 }
+.duet-heading {
+  align-self: start;
+}
 .duet-enter {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 40px;
-  gap: 0.42em;
+  gap: 0.5em;
   white-space: nowrap;
 }
-.duet-enter svg {
-  width: 0.82em;
-  height: 0.82em;
-  stroke-width: 1.25;
-  color: #855f2b;
-  transition: translate 0.4s;
+.compare-prints {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: center;
+  color: #815617;
+  font: 500 clamp(13px, 1vw, 17px)/1.35 var(--serif);
+  letter-spacing: 0.09em;
+  position: relative;
 }
-.duet-enter:hover svg {
-  translate: 2px -3px;
+.compare-prints > svg:first-child {
+  width: 1.97em;
+  height: auto;
 }
-@media (max-height: 500px) and (orientation: landscape) {
-  .duet-enter {
-    min-height: 30px;
+.compare-prints > svg:last-child {
+  width: 1.15em;
+  height: 1.15em;
+  stroke-width: 1.55;
+  margin-left: -0.32em;
+}
+.compare-prints:after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto 24%;
+  height: 0.22em;
+  background: #e9b33f;
+  border-radius: 90% 55% 90% 20%;
+  transform: rotate(-3deg) scaleX(0.56);
+  opacity: 0.62;
+  transform-origin: left;
+}
+.duet[data-stack] .duet-print:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 1% 3% 2% 3%;
+  background: linear-gradient(155deg, #fffbf3, #f9f3e6 70%, #fffef9);
+  box-shadow: 0 3px 10px #57371a21;
+  transform: rotate(8deg) translate(1.6%, 1.5%);
+}
+.duet[data-turning] .duet-print:before {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compare-prints path,
+  .compare-prints > svg:last-child,
+  .compare-prints:after,
+  .duet-print:before {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      transform 0.6s cubic-bezier(0.2, 0.75, 0.15, 1),
+      opacity 0.36s;
+  }
+  .compare-prints:after {
+    transform-origin: left;
+  }
+  .duet-enter:is(:hover, :focus-visible) .compare-prints:after {
+    transform: rotate(-2deg) scaleX(1);
+    opacity: 1;
+  }
+  .duet-enter:is(:hover, :focus-visible) path:first-child:not(:only-child) {
+    transform: translate(-2px, -1px) rotate(-9deg);
+  }
+  .duet-enter:is(:hover, :focus-visible) path + path {
+    transform: translate(2px, -1px) rotate(9deg);
+  }
+  .duet-enter:is(:hover, :focus-visible) svg:last-child {
+    transform: translate(2px, -3px);
+  }
+  .duet[data-turning] .counterturn circle {
+    animation: camera-flare 0.84s ease-out both;
+  }
+  .duet-print:hover:before {
+    transform: rotate(11deg) translate(1.6%, 3%);
+  }
+  .duet-steps button svg {
+    transition: translate 0.38s ease;
+  }
+  .duet-steps button:first-child:not([aria-disabled='true']):hover svg {
+    translate: -3px 0;
+  }
+  .duet-steps button:last-child:not([aria-disabled='true']):hover svg {
+    translate: 3px 0;
   }
 }
-/* Keep the title, link and exchange key clear of the fixed navigation
-   on a small landscape display. */
-@media (max-height: 500px) and (orientation: landscape) and (min-width: 550px) {
+@keyframes camera-flare {
+  28% {
+    fill: #fffef6;
+    stroke: #e9b33f;
+    filter: drop-shadow(0 0 5px #ffdf8a);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .counterturn:hover .turn-arrows {
+    transform: rotate(12deg);
+  }
+  .counterturn[aria-pressed='true']:hover .turn-arrows {
+    transform: rotate(168deg);
+  }
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   .duet-heading {
     display: grid;
-    grid-template-columns: auto 44px;
-    grid-template-rows: 16px 28px;
-    column-gap: 1.3vw;
-    row-gap: 0;
-    justify-items: center;
-  }
-  .duet-heading .counterturn {
-    grid-column: 2;
-    grid-row: 1/3;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    grid-template-rows: 18px 28px;
+    gap: 0 clamp(7px, 2vw, 15px);
+    align-items: center;
+    text-align: left;
   }
   .duet-heading em {
-    grid-column: 1;
-    grid-row: 1;
-    font-size: 18px;
-    line-height: 0.9;
-    rotate: -2deg;
-    translate: 0 -4px;
+    grid-area: 1/1;
+    white-space: nowrap;
+    rotate: -4deg;
+    transform-origin: left;
+    font-size: clamp(20px, 4.5vw, 28px);
+    width: max-content;
   }
   .duet-heading h2 {
-    grid-column: 1;
-    grid-row: 2;
+    grid-area: 2/1;
+    white-space: nowrap;
   }
-  .duet-heading .duet-enter {
+  .duet-enter {
+    flex-direction: row;
+    justify-content: space-between;
     min-height: 28px;
+    gap: 0;
+  }
+  .compare-prints {
+    font-size: 12px;
+    margin-top: -18px;
+    min-height: 44px;
+  }
+  .compare-prints:after {
+    top: 80%;
+  }
+  .counterturn {
+    grid-area: 1/2/3/3;
+    position: static;
+    translate: none;
+    min-height: 44px;
+    width: 100%;
+    margin: 0;
+  }
+  .counterturn svg {
+    width: 28px;
+  }
+  .counterturn span {
+    font-size: 12px;
+    margin: 0;
+    line-height: 1.2;
+    letter-spacing: 0.07em;
   }
 }
-@media (orientation: portrait) and (max-width: 390px) {
+@media (orientation: portrait) and (max-width: 500px),
+  (max-height: 500px) and (orientation: landscape),
+  (max-width: 560px) and (max-height: 655px) {
   .duet-heading {
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 46px;
   }
-  .duet-heading em {
-    font-size: 19px;
+  .compare-prints {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.08em;
+    width: 46px;
+    letter-spacing: 0.07em;
   }
-  .duet-heading .duet-enter {
-    gap: 4px;
+  .compare-prints > svg:first-child {
+    width: 2.35em;
+    height: 28px;
   }
-}
-@media (orientation: portrait) and (max-width: 350px) {
-  .duet-heading em {
-    font-size: 17px;
+  .compare-prints > svg:last-child,
+  .compare-prints:after {
+    display: none;
   }
   .duet-heading h2 {
-    font-size: 15px;
+    font-size: clamp(15px, 4.7vw, 21px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .duet-heading h2 {
+    font-size: clamp(15px, 2.1vw, 19px);
+  }
+  .duet-heading em {
+    font-size: 18px;
+    rotate: -2deg;
   }
 }
 @media (orientation: portrait) and (max-height: 654px) {

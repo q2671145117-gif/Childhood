@@ -6,6 +6,7 @@ import type { Pair } from './homeSequence'
 import { useApproach } from './useApproach'
 import { canPrefetch } from './network'
 import { layoutOfPair, turnPrints } from './turnPrints'
+import { cue } from './cue'
 import './diptychs.css'
 
 // A default upload label is already printed as the date below the pair.
@@ -108,6 +109,11 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
     }
   }, [length, scrollSteps])
   function select(next: number) {
+    // A single day is a hand-turned loop. The other spreads follow the
+    // scroll position, so stop at their first and last days.
+    if (length < 2) return
+    if (!scrollSteps) next = (next + length) % length
+    if (next < 0 || next >= length) return
     const el = root.current!,
       frame = stage.current!
     const range = el.offsetHeight - frame.offsetHeight
@@ -133,6 +139,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
   function exchange() {
     const el = stage.current!
     if (el.hasAttribute('data-turning')) return
+    cue('paper', reversed ? -1 : 1)
     history.replaceState({ ...history.state, lookThrough: !reversed }, '')
     if (!reduced()) {
       pending.current = layoutOfPair(el)
@@ -182,8 +189,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
                 dy = e.clientY - origin.y
               moved.current = Math.hypot(dx, dy) > 9
               if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.5) return
-              const target = current + (dx < 0 ? 1 : -1)
-              if (target >= 0 && target < length) select(target)
+              select(current + (dx < 0 ? 1 : -1))
             }}
             onClick={(e) => {
               if (!moved.current || e.detail === 0) open(collection, current * 2 + (child ? 1 : 0))
@@ -261,7 +267,19 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
       style={{ '--steps': scrollSteps } as CSSProperties}
       aria-label="同一天，两种目光"
     >
-      <div className="duet" ref={stage}>
+      <div
+        className="duet"
+        ref={stage}
+        data-stack={length > 1 || undefined}
+        onKeyDown={(e) => {
+          if (length < 2 || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.defaultPrevented) return
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+          e.preventDefault()
+          e.stopPropagation()
+          if (e.repeat) return
+          select(current + (e.key === 'ArrowLeft' ? -1 : 1))
+        }}
+      >
         <div className="duet-light" aria-hidden="true">
           {pairs.map((duo, i) => (
             <img
@@ -285,7 +303,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
           <div className="duet-heading">
             <button
               className="counterturn"
-              aria-label="换个视角"
+              aria-label="换主图，换个视角"
               aria-pressed={reversed}
               onClick={exchange}
               title={reversed ? '切换到老师的视角' : '切换到孩子的视角'}
@@ -301,13 +319,16 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M10 34Q9 13 31 11 44 10 51 22L50 12M51 22L41 21 M54 31Q55 51 33 53 19 54 13 42L13 52M13 42L23 43" />
-                <path
-                  stroke="#c58d38"
-                  d="M26 27L37 26Q40 25 40 27L41 37L25 38L24 28Z M28 32L30 34L34 29L39 35 M29 22V19M34 22L36 18"
-                />
+                <g className="turn-arrows" strokeWidth="2">
+                  <path d="M6 34C5 7 40-4 54 18L53 7M54 18 43 17 M58 30C59 57 25 67 10 46L11 57M10 46 21 47" />
+                </g>
+                <g transform="rotate(-7 32 32)" strokeWidth="1.9">
+                  <path fill="#fffbef" d="M18 26h7l2-4h9l2 4 8 1v15l-28-1Z" />
+                  <circle cx="32" cy="33" r="6" fill="#ffda78" />
+                  <path d="m40 30 2 .2M28 34q-.1-4 4-4" />
+                </g>
               </svg>
-              <span>换个视角</span>
+              <span>换主图</span>
             </button>
             <em>Side by side</em>
             <h2>
@@ -322,7 +343,11 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
             </a>
             {length > 1 && (
               <div role="group" aria-label={scrollSteps ? '按日期切换组图' : '切换同日组图'}>
-                <button disabled={current === 0} aria-label="上一对照片" onClick={() => select(current - 1)}>
+                <button
+                  aria-disabled={!!scrollSteps && current === 0}
+                  aria-label="上一对照片"
+                  onClick={() => select(current - 1)}
+                >
                   <ArrowLeft />
                 </button>
                 <span aria-live="polite">
@@ -333,7 +358,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
                   {String(length).padStart(2, '0')}
                 </span>
                 <button
-                  disabled={current === length - 1}
+                  aria-disabled={!!scrollSteps && current === length - 1}
                   aria-label="下一对照片"
                   onClick={() => select(current + 1)}
                 >

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Scan, Images } from 'lucide-react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -18,7 +18,7 @@ import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
 import { PhotoRibbon } from './PhotoRibbon'
 import { LightAir } from './LightAir'
-import { Sunlight } from './Sunlight'
+import { StoryAlbum } from './StoryAlbum'
 import type { Photo, GalleryProps, Settings } from './types'
 import { cloud } from './cloud/environment'
 import { seed, defaults } from './seed'
@@ -106,7 +106,7 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
       }
       if (!active || !img.naturalWidth || source !== img.currentSrc) return
       const { index, direction } = request
-      if (index !== current && !history.state?.light)
+      if (index !== current && (location.hash || '#/') === '#/' && !history.state?.light)
         history.replaceState({ ...history.state, slide: index }, '')
       setFailed(false)
       setFrame({ current: index, last: ready ? current : -1, dir: direction, ready: true })
@@ -152,9 +152,9 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
           const at = plan.cropX * 100 + '% ' + plan.cropY * 100 + '%'
           img.style.objectPosition = at
           if (proof) proof.style.objectPosition = at
-          const identity = img.currentSrc + frame
-          if (ready && lit !== identity) {
-            spillLight(img, plan)
+          const identity = light.currentSrc + frame
+          if (lit !== identity) {
+            spillLight(light, plan)
             lit = identity
           }
           el.style.setProperty('--mast-left', plan.left * 100 + '%')
@@ -302,17 +302,22 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
       <div className={'frames ' + (dir > 0 ? 'forward' : 'reverse')}>
         <canvas ref={glass} className="iris-projection" hidden aria-hidden />
         {last < 0 && firstPhoto.cloud && firstPhoto.thumb !== firstPhoto.src && (!ready || preview) && (
-          <img
-            className="cover-proof"
-            key={String(proofOpaque)}
-            crossOrigin={proofOpaque ? undefined : 'anonymous'}
-            onError={() => setProofOpaque(true)}
-            src={firstPhoto.thumb}
-            alt=""
-            fetchPriority="high"
-            draggable={false}
-            onLoad={() => setPreview(true)}
-          />
+          <div className="proof-print" aria-hidden>
+            <canvas className="cover-glow" width="54" height="48" />
+            <picture>
+              <img
+                className="cover-proof"
+                key={String(proofOpaque)}
+                crossOrigin={proofOpaque ? undefined : 'anonymous'}
+                onError={() => setProofOpaque(true)}
+                src={firstPhoto.thumb}
+                alt=""
+                fetchPriority="high"
+                draggable={false}
+                onLoad={() => setPreview(true)}
+              />
+            </picture>
+          </div>
         )}
         {photos.map((p, i) =>
           i === last ||
@@ -418,66 +423,6 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
     </section>
   )
 }
-function Flight() {
-  const flight = useRef<SVGSVGElement>(null)
-  const trail = 'M0 101 C127 165 295 103 271 45 C246 -12 171 53 239 91 S437 148 603 17'
-  useLayoutEffect(() => {
-    const svg = flight.current!
-    const path = svg.querySelector<SVGPathElement>('mask path')!
-    const plane = svg.querySelector('g')!
-    const length = path.getTotalLength()
-    const move = (progress: number) => {
-      const distance = progress * length
-      const { x, y } = path.getPointAtLength(distance)
-      const ahead = path.getPointAtLength(distance + 1)
-      const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI
-      plane.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')')
-      path.setAttribute('stroke-dashoffset', String(1 - progress))
-    }
-    const match = gsap.matchMedia()
-    move(0.995)
-    match.add('(prefers-reduced-motion: no-preference)', () => {
-      const state = { progress: 0.01 }
-      move(state.progress)
-      gsap.to(state, {
-        progress: 0.995,
-        duration: 0.92,
-        ease: 'sine.inOut',
-        onUpdate: () => move(state.progress),
-        scrollTrigger: {
-          trigger: svg,
-          start: 'center 98%',
-          toggleActions: 'play none none reverse',
-        },
-      })
-      return () => move(0.995)
-    })
-    return () => match.revert()
-  }, [])
-  return (
-    <svg className="flight" viewBox="-25 -20 680 178" ref={flight} aria-hidden="true" fill="none">
-      <defs>
-        <mask id="flight-ink">
-          <path pathLength="1" strokeDasharray="1" d={trail} stroke="white" strokeWidth="6" />
-        </mask>
-      </defs>
-      <path
-        mask="url(#flight-ink)"
-        d={trail}
-        stroke="#728e9f"
-        strokeWidth="1.7"
-        strokeDasharray="5 9"
-        strokeLinecap="round"
-      />
-      <g stroke="#5481a1" strokeWidth="2" strokeLinejoin="round">
-        <path d="M-16 -23L37 0L-16 23L-8 4L-15 0L-7 -5Z" fill="#fff" />
-        <path d="M-8 4L37 0L-7 -5L-15 0Z" fill="#f8d584" />
-        <path d="M-15 0L37 0" />
-      </g>
-    </svg>
-  )
-}
-
 // Pull focus once as the type reaches the frame. After that, the reader can
 // stop, reverse direction or return from an album without losing the text.
 function observeHomeText(root: HTMLElement) {
@@ -522,9 +467,11 @@ function observeHomeText(root: HTMLElement) {
 }
 
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
-  const byId = new Map(photos.map((p) => [p.id, p]))
-  const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
-  const covers = chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
+  const covers = useMemo(() => {
+    const byId = new Map(photos.map((p) => [p.id, p]))
+    const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
+    return chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
+  }, [photos, settings.covers])
   const coverKey = covers.map((p) => p.id).join(',')
   const { pairs, picks, ribbon } = useMemo(() => sequence(photos, settings.covers), [photos, settings.covers])
   const wrapper = useRef<HTMLDivElement>(null)
@@ -546,9 +493,11 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       for (const { target, isIntersecting } of entries)
         target.toggleAttribute('data-resting', !isIntersecting)
     })
-    wrapper.current?.querySelectorAll('.sunlight, .hero, .indexes').forEach((el) => ambient.observe(el))
+    wrapper.current
+      ?.querySelectorAll('.sunlight, .story, .hero, .indexes, .duet')
+      .forEach((el) => ambient.observe(el))
     return () => ambient.disconnect()
-  }, [hasRibbon])
+  }, [coverKey, hasPair, hasRibbon])
   useLayoutEffect(() => observeHomeText(wrapper.current!), [hasPair, hasRibbon])
   useLayoutEffect(() => {
     if (!covers.length) return
@@ -583,8 +532,12 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           hero,
           {
             duration: 0.76,
-            scale: () =>
-              innerHeight <= 500 ? 0.166 : innerHeight < 670 ? 0.18 : innerWidth < 610 ? 0.218 : 0.205,
+            scale: () => {
+              if (innerWidth >= 851 && innerHeight < 600) return 0.16
+              if (innerHeight <= 500) return 0.166
+              if (innerHeight < 670) return 0.18
+              return innerWidth < 610 ? 0.218 : 0.205
+            },
             ease: 'power2.inOut',
           },
           0,
@@ -594,18 +547,24 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         .to(
           hero,
           {
-            yPercent: () =>
-              innerHeight <= 500
-                ? -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
-                : innerWidth < 610
-                  ? -26
-                  : innerHeight < 700
-                    ? -25.5
-                    : -27.5,
+            yPercent: () => {
+              // Make room for the fixed bar and the raised corner on a
+              // shallow laptop window without cropping the centre print.
+              if (innerWidth >= 851 && innerHeight < 600)
+                return -50 + Math.max(0.245, (88 + innerWidth * 0.004) / innerHeight + 0.08) * 100
+              if (innerHeight <= 500) return -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
+              return innerWidth < 610 ? -26 : innerHeight < 700 ? -25.5 : -27.5
+            },
             duration: 0.55,
             ease: 'power1.in',
           },
           0.45,
+        )
+        .fromTo(
+          hero,
+          { '--paper-edge': 0 },
+          { '--paper-edge': 1, ease: 'power2.inOut', duration: 0.62 },
+          0.225,
         )
         .to('.frames', { scale: 1.064, yPercent: 1.8, duration: 0.68, ease: 'power2.out' }, 0)
       gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
@@ -646,46 +605,14 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
         <div className="print-path">
           <Hero key={coverKey} photos={covers} open={open} onFirst={prepareStory} />
         </div>
-        <section className="story">
-          <Sunlight />
-          {picks.map(
-            (p, i) =>
-              p && (
-                <button
-                  className={'memory m' + i}
-                  key={i}
-                  style={{ '--ratio': p.width / p.height } as CSSProperties}
-                  onClick={() => open(photos, photos.indexOf(p))}
-                  aria-label={'查看原幅，' + p.title}
-                >
-                  <img
-                    data-print-source={p.id}
-                    src={mounted ? p.thumb : undefined}
-                    srcSet={
-                      mounted && !covers.includes(p) && typeof p.metadata?.srcSet === 'string'
-                        ? p.metadata.srcSet
-                        : undefined
-                    }
-                    sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
-                    loading="lazy"
-                    fetchPriority="low"
-                    alt=""
-                  />
-                </button>
-              ),
-          )}
-          <div className="story-note">
-            <em>Childhood in Light</em>
-            <p>
-              {settings.intro.split(/\r?\n/).map((line, i) => (
-                <span key={i} style={{ '--line': Math.min(i, 3) } as CSSProperties}>
-                  {line || <br />}
-                </span>
-              ))}
-            </p>
-            <Flight />
-          </div>
-        </section>
+        <StoryAlbum
+          photos={photos}
+          open={open}
+          intro={settings.intro}
+          picks={picks}
+          covers={covers}
+          mounted={mounted}
+        />
       </div>
       <Diptychs pairs={pairs} open={open} photos={photos} />
       {!hasPair && (

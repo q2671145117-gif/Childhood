@@ -1,6 +1,6 @@
 import { cue } from './cue'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { CalendarDays, ChevronDown, Wind, Scan } from 'lucide-react'
+import { CalendarDays, ChevronDown, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Sky, Weather } from './Sky'
 import { GalleryPrint } from './GalleryPrint'
@@ -15,6 +15,38 @@ const Peg = memo(function Peg() {
     </span>
   )
 })
+
+// Each folded corner has a sunlit face and a darker return. Keep the stem
+// still when either the slow breeze or the visitor sets the blades moving.
+const Pinwheel = memo(function Pinwheel() {
+  return (
+    <svg className="windmill" aria-hidden viewBox="0 0 52 62" fill="none">
+      <path d="m25 25 3.3 34" stroke="#966c43" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="m24.7 25 3.1 34" stroke="#f0c282" strokeWidth="1.4" strokeLinecap="round" />
+      <g transform="translate(26 25)">
+        <g className="windmill-turn">
+          <g className="windmill-blades">
+            {[
+              ['#f9bf41', '#d88720'],
+              ['#83b9c9', '#437f9e'],
+              ['#f88e67', '#d15c43'],
+              ['#9db885', '#5f885b'],
+            ].map(([front, fold], i) => (
+              <g key={front} transform={`rotate(${90 * i})`}>
+                <path d="M0 0 -17 -17H0Q4 -10 0 0Z" fill={front} />
+                <path d="M0 0Q3 -10 0 -17C8 -14 10 -4 0 0Z" fill={fold} />
+                <path d="M-16 -16.5 -.5 -16.5 -1 -4" stroke="#fffbe2" opacity=".55" />
+              </g>
+            ))}
+          </g>
+        </g>
+        <circle r="3.3" fill="#fff8dc" stroke="#98562c" />
+        <circle r="1.6" fill="#e9a331" />
+      </g>
+    </svg>
+  )
+})
+
 function Paper({
   photo,
   active,
@@ -28,15 +60,14 @@ function Paper({
   style: CSSProperties
   inspect: () => void
 }) {
-  const automatic = /^\d{4}[-.]\d{2}[-.]\d{2}(\s*[·•]\s*\d+)?$/.test(photo.title.trim())
-  const title = automatic ? photo.title.replaceAll('-', ' . ') : photo.title
+  const stamp = /^(\d{4})[-.](\d{2})[-.](\d{2})(?:\s*[·•]\s*(\d+))?$/.exec(photo.title.trim())
   return (
     <button
       className="line-print"
       style={style}
       tabIndex={active ? 0 : -1}
       aria-current={active ? 'true' : undefined}
-      aria-label={(active ? '查看原幅 ' : '移到中央 ') + title + ' ' + photo.child}
+      aria-label={(active ? '查看原幅 ' : '移到中央 ') + photo.title + ' ' + photo.child}
       onClick={inspect}
     >
       <span className="line-paper">
@@ -50,8 +81,23 @@ function Paper({
           {active && <Scan strokeWidth={1.3} aria-hidden />}
         </span>
         <span className="line-legend">
-          <span>{title}</span>
-          {photo.child && <small>{photo.child}</small>}
+          {stamp ? (
+            <time dateTime={stamp.slice(1, 4).join('-')}>
+              <span>{stamp[1]} . </span>
+              {stamp[2]} . {stamp[3]}
+              {photo.child && stamp[4] && ' · ' + stamp[4]}
+            </time>
+          ) : (
+            <span>{photo.title}</span>
+          )}
+          {photo.child ? (
+            <small>{photo.child}</small>
+          ) : (
+            stamp?.[4] && <small className="print-edition">{stamp[4]}</small>
+          )}
+          <svg aria-hidden viewBox="0 0 122 10" preserveAspectRatio="none">
+            <path d="M2 7Q38 1 115 3Q63 4 35 8" pathLength="1" />
+          </svg>
         </span>
       </span>
       <Peg />
@@ -101,23 +147,48 @@ const DayPicker = memo(function DayPicker({
 export default function DryingLine({ photos, open }: GalleryProps) {
   const count = photos.length
   const stage = useRef<HTMLDivElement>(null)
+  const fan = useRef<HTMLButtonElement>(null)
+  const breeze = useRef(new Set<Animation>())
   const [{ width: w, height: h }, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     const el = stage.current!
+    const room = el.parentElement!
     const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight })
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     measure()
-    return () => observer.disconnect()
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const rest = () => {
+      room.toggleAttribute('data-resting', document.hidden)
+      if (document.hidden || motion.matches) breeze.current.forEach((a) => a.cancel())
+    }
+    rest()
+    document.addEventListener('visibilitychange', rest)
+    motion.addEventListener('change', rest)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', rest)
+      motion.removeEventListener('change', rest)
+      room.removeAttribute('data-resting')
+      breeze.current.forEach((a) => a.cancel())
+    }
   }, [])
   const tall = h > w * 0.8
   const narrow = tall && w < 700
-  const pictWidth = Math.min(w * (narrow ? 0.82 : tall ? 0.63 : w < 1060 ? 0.407 : 0.341), h * 0.8)
-  const pitch = pictWidth * (narrow ? 0.746 : tall ? 0.87 : 1.066)
+  const pictWidth = Math.min(w * (narrow ? 0.82 : tall ? 0.63 : w < 1060 ? 0.407 : 0.355), h * 0.84)
+  const paperWidth = (n: number) => {
+    const photo = photos[mod(n, count)]
+    return Math.min(pictWidth, (h * (tall ? 0.66 : 0.69)) / (0.924 * (photo.height / photo.width) + 0.182))
+  }
+  // Use the two real paper widths between adjacent pegs. With three upright
+  // photographs a fixed landscape pitch leaves almost half the sky empty.
+  const clearance = narrow ? 0.76 : tall ? 0.88 : 1.065
+  const minPitch = Math.min(w * (narrow ? 0.42 : tall ? 0.35 : 0.2), pictWidth * clearance)
+  const pitch = (n: number) => Math.max(minPitch, ((paperWidth(n) + paperWidth(n + 1)) / 2) * clearance)
   const track = useTrack({
     count,
     initial: mod(history.state?.position || 0, count),
-    distance: () => pitch,
+    distance: () => pitch(history.state?.position || 0),
     remember: (position) => history.replaceState({ ...history.state, position }, ''),
   })
   const { position, index, target, step, jump, gestures, dragging } = track
@@ -129,58 +200,89 @@ export default function DryingLine({ photos, open }: GalleryProps) {
     step(Math.min(count - 1, 2 + Math.floor(Math.random() * 2)))
     if (quiet()) return
     const el = stage.current!
-    el.querySelectorAll('.line-paper').forEach((paper, i) => {
-      paper.animate(
+    breeze.current.forEach((a) => a.cancel())
+    const blow = (node: Element | null, frames: Keyframe[], options: KeyframeAnimationOptions) => {
+      if (!node) return
+      const animation = node.animate(frames, options)
+      breeze.current.add(animation)
+      animation.onfinish = animation.oncancel = () => breeze.current.delete(animation)
+    }
+    blow(
+      fan.current?.querySelector('.windmill-blades') ?? null,
+      [{ transform: 'rotate(0turn)' }, { transform: 'rotate(3turn)' }],
+      {
+        duration: 2100,
+        easing: 'cubic-bezier(.14,.4,.24,1)',
+      },
+    )
+    el.querySelectorAll('.line-paper').forEach((paper, i, papers) => {
+      blow(
+        paper,
         [
           { rotate: '0deg' },
-          { rotate: '-9deg', offset: 0.27 },
-          { rotate: '5deg', offset: 0.52 },
-          { rotate: '-2deg', offset: 0.77 },
+          { rotate: '9deg', offset: 0.23 },
+          { rotate: '-4deg', offset: 0.49 },
+          { rotate: '2deg', offset: 0.75 },
           { rotate: '0deg' },
         ],
-        { duration: 1650, delay: i * 65, easing: 'ease-in-out' },
+        { duration: 1650, delay: (papers.length - i - 1) * 64, easing: 'ease-in-out' },
       )
     })
-    el.querySelector('.fair-weather')?.animate(
+    blow(
+      el.querySelector('.fair-weather'),
       [
         { transform: 'translate(0,0)' },
-        { transform: 'translate(8%,-2%)', offset: 0.56 },
+        { transform: 'translate(-7%,-3%)', offset: 0.35 },
         { transform: 'translate(0,0)' },
       ],
       { duration: 3500, easing: 'ease-in-out' },
     )
-    el.querySelector('.gust-lines')?.animate(
-      [
-        { transform: 'translateX(-22%)', opacity: 0 },
-        { opacity: 0.8, offset: 0.32 },
-        { transform: 'translateX(45%)', opacity: 0 },
-      ],
-      { duration: 1450, easing: 'ease-in-out' },
+    el.querySelectorAll('.gust-lines path').forEach((path, i) =>
+      blow(
+        path,
+        [
+          { strokeDashoffset: 1, opacity: 0 },
+          { opacity: 1, offset: 0.3 },
+          { strokeDashoffset: -1, opacity: 0 },
+        ],
+        {
+          duration: 1640 - i * 175,
+          delay: i * 140,
+          easing: 'cubic-bezier(.36,.15,.27,.96)',
+        },
+      ),
     )
   }
   const prints = []
-  const sag = Math.min(0.101 * h, (tall ? 0.047 : 0.071) * w)
-  const hangingY = h * (tall ? 0.275 : 0.234)
-  const rope = `M0 ${hangingY - sag} Q${w / 2} ${hangingY + sag} ${w} ${hangingY - sag}`
-  const radius = pitch ? Math.min(6, Math.ceil(w / (2 * pitch) + 0.42)) : 0
+  const slack = Math.min(0.101 * h, (tall ? 0.047 : 0.071) * w)
+  // A passing photograph briefly lifts the centre. The cord and every peg
+  // share the same quadratic, so the two ends stay fixed during a swipe.
+  const anchor = h * (tall ? 0.275 : 0.234) - slack
+  const sag = slack - Math.min(13, slack * 0.45) * Math.sin(Math.PI * position) ** 2
+  const rope = `M0 ${anchor} Q${w / 2} ${anchor + 2 * sag} ${w} ${anchor}`
+  const radius = minPitch ? Math.min(6, Math.ceil(w / (2 * minPitch) + 0.42)) : 0
   const middle = Math.round(position)
+  const left = Math.floor(position)
+  let offset = (left - position) * pitch(left)
+  for (let n = middle - radius; n < left; n++) offset -= pitch(n)
   for (let n = middle - radius; n <= middle + radius && w > 0; n++) {
+    const f = offset / w
+    offset += pitch(n)
     // With a very small selection never hang the same print twice.
     const d = n - position
     if (count <= 2 * radius && (d <= -count / 2 || d > count / 2)) continue
     const i = mod(n, count)
     const photo = photos[i]
-    const f = (d * pitch) / w
-    if (Math.abs(f) > 0.5 + (Math.max(pictWidth, pitch) * 0.8) / w && n !== target) continue
     const size = 1 / (1 + (tall ? 0.39 : 0.165) * d * d)
     const ratio = photo.width / photo.height
-    const printWidth = Math.min(pictWidth, (h * 0.662) / (0.924 / ratio + 0.182)) * size
+    const printWidth = paperWidth(n) * size
+    if (Math.abs(f) > 0.5 + (printWidth * 0.8) / w && n !== target) continue
     const angle = (Math.atan((-8 * sag * f) / w) * 180) / Math.PI
     const pull = dragging ? Math.sin((target - position) * 2) * 7 : clamp(target - position, -1, 1) * -6
     const style = {
       width: printWidth,
       left: w * (0.5 + f),
-      top: hangingY - sag * (2 * f) ** 2,
+      top: anchor + sag * (1 - (2 * f) ** 2),
       transform: 'translateX(-50%) rotate(' + (angle + (i % 2 ? 1.4 : -1.5)) + 'deg)',
       zIndex: 100 - Math.round(Math.abs(d) * 12),
       '--pendulum': pull + 'deg',
@@ -217,21 +319,18 @@ export default function DryingLine({ photos, open }: GalleryProps) {
           <path d={rope} fill="none" stroke="#fee6b6" strokeDasharray="1.5 2.4" strokeWidth="1.3" />
         </svg>
         {prints}
-        <svg className="gust-lines" aria-hidden viewBox="0 0 920 120" fill="none">
-          <path
-            d="M10 72C162 24 388 18 458 63S476 113 473 80S682 38 914 54M224 19Q309 6 385 25M604 75Q701 51 804 80"
-            stroke="white"
-            strokeLinecap="round"
-            strokeWidth="2"
-          />
+        <svg className="gust-lines" aria-hidden viewBox="0 0 920 120" fill="none" preserveAspectRatio="none">
+          <path pathLength="1" d="M917 70C769 35 587 18 503 53S495 119 489 74 322 11 3 82" />
+          <path pathLength="1" d="M852 37Q781 14 675 20M377 79Q221 46 98 81" />
+          <path pathLength="1" d="M718 82Q638 59 574 80M301 12Q199 13 127 33" />
         </svg>
       </div>
       <div className="fair-controls">
         <DayPicker photos={photos} day={day} choose={jump} />
         <FrameSteps index={index} count={count} step={step} jump={jump} />
         {count > 1 && (
-          <button className="send-wind" onClick={gust}>
-            <Wind size={22} strokeWidth={1.4} />
+          <button className="send-wind" ref={fan} onClick={gust}>
+            <Pinwheel />
             吹一阵风
           </button>
         )}

@@ -13,7 +13,7 @@ export function PairLink({ date, pair, photos }: { date: string; pair?: Pair; ph
       href={path}
       className={pair ? 'duet-enter' : 'day-duet'}
       title="打开双轨观片台"
-      aria-label={(pair ? '同一天，' : '') + '两种目光，打开双轨观片台'}
+      aria-label={(pair ? '同一天，两种目光，对照看' : '两种目光') + '，打开双轨观片台'}
       onPointerEnter={() => prepare(path)}
       onFocus={() => prepare(path)}
       onClick={(e) => {
@@ -39,7 +39,22 @@ export function PairLink({ date, pair, photos }: { date: string; pair?: Pair; ph
     >
       {pair ? (
         <>
-          同一天，两种目光 <ArrowUpRight aria-hidden />
+          同一天，两种目光
+          <span className="compare-prints" aria-hidden>
+            <svg
+              viewBox="0 0 34 27"
+              width="34"
+              height="27"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinejoin="round"
+            >
+              <path d="M3 5 15 5 15 22 3 22Z M6 17l3-5 4 5M8 9h1" />
+              <path d="M19 5h12v17H19Z M20 16l3-4 2 2 2-3 3 5M22 9h1" />
+            </svg>
+            对照看 <ArrowUpRight />
+          </span>
         </>
       ) : (
         <>

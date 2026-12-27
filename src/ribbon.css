@@ -60,12 +60,35 @@
   place-items: center;
   background: #fffef777;
   transition: background 0.35s;
+  position: relative;
 }
 .ribbon-head button:hover {
   background: #fffdf5;
 }
 .ribbon-head button svg {
   width: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-head button:after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: #cb9034;
+    animation: ribbon-reel 5.5s linear infinite paused;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .ribbon[data-phase='ready'][data-playing] .sunlight:not([data-resting]) + .ribbon-head button:after {
+    animation-play-state: running;
+    opacity: 1;
+  }
+  @keyframes ribbon-reel {
+    to {
+      rotate: 1turn;
+    }
+  }
 }
 .ribbon-window {
   display: grid;
@@ -134,23 +157,67 @@
   display: block;
   position: absolute;
   inset: auto 0 0;
-  padding: 2.8em 1.1em 1em;
+  padding: 3.6em 0 0.98em min(8%, 1.25em);
   text-align: left;
   color: white;
-  background: linear-gradient(transparent, #171a1870);
+  background: linear-gradient(transparent, #151b16bd);
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.35s;
+  transition: opacity 0.44s;
+}
+.ribbon-shot time:after {
+  content: '';
+  display: block;
+  margin-top: 0.25em;
+  height: 2px;
+  width: 2.15em;
+  background: #ffd677;
+  border-radius: 85% 40%;
+  transform-origin: left;
+  transform: rotate(-2.1deg);
 }
 .ribbon-shot.focused {
   outline: 2px solid white;
 }
-.ribbon-shot.focused time {
+.ribbon-shot.focused time,
+.ribbon-strip[data-dragging] time {
   opacity: 1;
 }
+.ribbon-strip[data-dragging] time {
+  transition-duration: 0.18s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-shot time {
+    translate: 0 0.4em;
+    transition:
+      opacity 0.42s ease-out 0.35s,
+      translate 0.54s ease 0.35s;
+  }
+  .ribbon-shot time:after {
+    scale: 0 1;
+    transition: scale 0.5s;
+  }
+  .ribbon-shot.focused time,
+  .ribbon-strip[data-dragging] time {
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+  .ribbon-shot.focused time:after,
+  .ribbon-strip[data-dragging] time:after {
+    scale: 1 1;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
+  .ribbon-shot time {
+    transition-delay: 0s;
+  }
   .ribbon-shot:hover time {
     opacity: 1;
+    translate: 0 0;
+  }
+  .ribbon-shot:hover time:after {
+    scale: 1 1;
   }
 }
 .ribbon-strip:active,
@@ -175,7 +242,12 @@
     width: 18px;
   }
   .ribbon-head button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .ribbon-shot time {
+    font-size: 13px;
+    letter-spacing: 0.065em;
   }
 }

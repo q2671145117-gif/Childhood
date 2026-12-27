@@ -6,7 +6,7 @@ import { sceneStyle, Presentation, Scenes } from './scene'
 import { dateCover, formatted } from './days'
 import { Back, Empty, More, groupByDay, preview, useView } from './archiveTools'
 import { GrowthReel, Sprout } from './GrowthReel'
-import Album from './Album'
+import Album, { BookLight } from './Album'
 type Props = GalleryProps & { selection: string }
 const childRoute = (id: string) => '#/growth/' + encodeURIComponent(id)
 type JournalInfo = Pick<Person, 'name' | 'wish' | 'letter' | 'entries'>
@@ -67,6 +67,7 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
         present(link.hash, { bookShelf: true }, true)
       }}
     >
+      <BookLight />
       <div className="ar-bar">
         <div>
           <p className="ar-kicker">Growing up</p>

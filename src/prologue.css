@@ -29,10 +29,39 @@
     position: sticky;
     top: 0;
     height: var(--view);
-    box-shadow:
-      0 0 0 clamp(16px, 1.9vw, 38px) #fffef9,
-      3px 24px 33px 23px #6c491627,
-      12px 66px 98px #7c621643;
+    --edge-shadow:
+      0 0 0 clamp(16px, 1.9vw, 38px) #fffef9, 3px 24px 33px 23px #6c491627, 12px 66px 98px #7c621643;
+    box-shadow: var(--edge-shadow);
+  }
+  /* On tall screens, trim away the sky we borrowed for the lettering.
+     Preserve the dimensions observed by the light meter and ScrollTrigger. */
+  .print-path .hero[data-print]:has(.live[data-field='high']) {
+    --trim: calc(17% * var(--paper-edge, 0));
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .hero[data-print]:has(.live[data-field='high']) :is(.frames, .finder) {
+    inset: var(--trim) 0;
+    height: auto;
+  }
+  .hero[data-print]:has(.live[data-field='high']) .frames {
+    background: var(--paper);
+    box-shadow: var(--edge-shadow);
+  }
+  .hero[data-print] .frames [data-field='high'] picture {
+    top: calc(29% * (1 - var(--paper-edge, 0)));
+    height: calc(var(--extent) + (100% - var(--extent)) * var(--paper-edge, 0));
+    mask-size: 100% calc(100% + 42% * max(0, (var(--paper-edge, 0) - 0.8) * 5));
+    mask-position: center;
+  }
+  .hero[data-print] .frames [data-field='high']::after {
+    opacity: calc(1 - var(--paper-edge, 0));
+  }
+  .hero[data-print]::before,
+  .hero[data-print]::after {
+    opacity: 0;
+    transition-duration: 0.35s;
   }
   .hero[data-print] .finder {
     cursor: zoom-in;
@@ -46,8 +75,8 @@
   }
   .story {
     overflow: visible;
-    padding-top: 30svh;
-    padding-bottom: 20svh;
+    padding-top: 38svh;
+    padding-bottom: 28svh;
   }
   .story .sunlight {
     top: -100svh;
@@ -80,10 +109,6 @@
       top: 64%;
       left: 31%;
     }
-    .story {
-      padding-top: 36svh;
-      padding-bottom: 23svh;
-    }
   }
   @media (max-width: 600px) {
     .story .m0 {
@@ -93,14 +118,6 @@
     .story .m3 {
       right: 6%;
       --turn: 10deg;
-    }
-    .story .m0,
-    .story .m3 {
-      top: max(17%, 112px);
-    }
-    .story {
-      padding-top: max(37svh, 211px);
-      padding-bottom: max(30svh, 190px);
     }
     .story .wind-seed {
       top: 68%;
@@ -122,19 +139,38 @@
     font-size: clamp(29px, min(5.2svh, 3vw), 60px);
   }
 }
-@media (max-width: 600px) {
+/* Keep both pairs inside their own margins when a handwritten introduction
+   wraps onto a second screen, including with motion turned off. */
+@media (min-width: 601px) and (max-width: 850px) {
+  .story {
+    padding-block: max(37svh, 207px) max(32svh, 178px);
+  }
+  .story .m0,
+  .story .m3 {
+    top: max(13svh, 84px);
+  }
+  .story .m1,
   .story .m2 {
-    bottom: 7%;
+    bottom: 8svh;
+  }
+}
+@media (max-width: 600px) {
+  .story {
+    padding-block: max(38svh, 211px) max(29svh, 164px);
+  }
+  .story .m2 {
+    bottom: 7svh;
     left: 10%;
   }
   .story .m1 {
     right: 10%;
+    bottom: 8svh;
   }
   .story .m0,
   .story .m3 {
-    top: max(16%, 92px);
+    top: max(16svh, 92px);
   }
-  .story .flight {
+  .story .send-plane {
     width: min(38vw, 27svh);
   }
 }
@@ -172,13 +208,18 @@
   .story em {
     font-size: 26px;
   }
-  .story .flight {
+  .story .send-plane {
     width: min(26vw, 43svh);
   }
 }
 @media (max-width: 359px) {
   .story .m2 {
     left: 7%;
-    bottom: 6.5%;
+    bottom: 6.5svh;
+  }
+}
+@media (max-width: 600px) and (min-height: 700px) {
+  .story .m0 {
+    top: 18svh;
   }
 }

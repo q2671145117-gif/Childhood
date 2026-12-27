@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { memo, useId } from 'react'
 import { BranchShade } from './BranchShade'
 
 export type Space = {
@@ -15,12 +15,29 @@ export type Space = {
   dark: boolean
 }
 type Edge = { x: number; y: number }
+const contactShadows = [
+  [1, 0.18],
+  [3, 0.12],
+  [7, 0.053],
+  [13, 0.053],
+  [22, 0.024],
+]
+const windowLight = [0.08, 0.11, 0.25, 0.273, 0.29, 0.311, 0.51, 0.53, 0.57, 0.58, 0.738, 0.75].map(
+  (x, i) => (
+    <stop
+      key={x}
+      offset={x}
+      stopColor="var(--hall-ray)"
+      stopOpacity={i % 4 === 1 || i % 4 === 2 ? 0.76 - i * 0.022 : 0}
+    />
+  ),
+)
 function face(a: Edge, b: Edge) {
   return 'M' + a.x + ' 0H' + b.x + 'V' + b.y + 'L' + a.x + ' ' + a.y + 'Z'
 }
 // Project the feet of the walls from the very same circle and eye as the
 // photograph transforms. Only the prints require full-resolution 3D layers.
-export function ExhibitSpace({ space: s }: { space: Space }) {
+export const ExhibitSpace = memo(function ExhibitSpace(s: Space) {
   const id = useId()
   const { w, h, eye, focus, floor, pitch, radius, travel, angle, position, dark } = s
   const walls = []
@@ -39,43 +56,34 @@ export function ExhibitSpace({ space: s }: { space: Space }) {
     const a = sin < 0 ? r : l
     const b = edge(((sin < 0 ? 1 : -1) * pitch) / 2, Math.min(w * 0.024, h * 0.05))
     const cast = sin < 0 ? b.x > a.x : b.x < a.x
-    const plinth = Math.max(2, h * 0.0045)
+    const plinth = Math.max(2, h * 0.0065)
+    const skirting = 'M' + l.x + ' ' + l.y + 'L' + r.x + ' ' + r.y
     walls.push(
       <g key={slot}>
-        {cast && <path d={face(a, b)} fill={dark ? '#151411' : sin < 0 ? '#a99b85' : '#c0b69f'} />}
+        {cast && <path d={face(a, b)} fill={dark ? '#121313' : sin < 0 ? '#b6a68c' : '#e1d1b4'} />}
         <path d={face(l, r)} fill={'url(#' + id + '-stone)'} />
         <path d={face(l, r)} className="slant" opacity={dark ? 0 : 1} fill={'url(#' + id + '-light)'} />
-        <path d={face(l, r)} opacity={(1 - cos) * 0.45} fill={dark ? '#060505' : '#544634'} />
+        <path d={face(l, r)} opacity={(1 - cos) * 0.48} fill={dark ? '#060505' : '#59452f'} />
+        <path d={skirting} stroke={dark ? '#161514' : '#aa9a83'} strokeWidth={plinth} />
         <path
-          d={'M' + l.x + ' ' + l.y + 'L' + r.x + ' ' + r.y}
-          stroke={dark ? '#100f0d' : '#716757'}
-          strokeOpacity=".7"
-          strokeWidth={plinth}
+          d={skirting}
+          stroke="#fff8dc"
+          strokeOpacity={dark ? 0.08 : 0.53}
+          transform={'translate(0 ' + -plinth / 2 + ')'}
         />
-        {[1, 3, 7, 12].map((n) => (
+        <path
+          d={skirting}
+          stroke="#21170b"
+          strokeOpacity=".44"
+          transform={'translate(0 ' + plinth / 2 + ')'}
+          strokeWidth={Math.max(1, plinth * 0.4)}
+        />
+        {contactShadows.map(([n, opacity]) => (
           <path
             key={n}
             fill="#241b0b"
-            opacity={n === 1 ? 0.18 : n === 3 ? 0.12 : 0.053}
-            d={
-              'M' +
-              l.x +
-              ' ' +
-              l.y +
-              'L' +
-              r.x +
-              ' ' +
-              r.y +
-              'l' +
-              n * 0.13 +
-              ' ' +
-              n +
-              'L' +
-              (l.x + n * 0.13) +
-              ' ' +
-              (l.y + n) +
-              'Z'
-            }
+            opacity={opacity}
+            d={skirting + 'l' + n * 0.68 + ' ' + n + 'L' + (l.x + n * 0.68) + ' ' + (l.y + n) + 'Z'}
           />
         ))}
       </g>,
@@ -92,27 +100,30 @@ export function ExhibitSpace({ space: s }: { space: Space }) {
         preserveAspectRatio="none"
       >
         <defs>
-          <radialGradient id={id + '-stone'} cx=".51" cy=".5" r=".76">
-            <stop stopColor={dark ? '#96774f' : '#fbf7ec'} />
-            <stop offset=".81" stopColor={dark ? '#221f1d' : '#e7e1d4'} />
-            <stop offset="1" stopColor={dark ? '#141412' : '#c6b9a1'} />
+          <radialGradient id={id + '-stone'} cx=".47" cy=".53" r=".71">
+            <stop stopColor={dark ? '#554c3e' : '#f9f4e9'} />
+            <stop offset=".58" stopColor={dark ? '#35312c' : '#e5decf'} />
+            <stop offset="1" stopColor={dark ? '#151719' : '#bcb3a1'} />
           </radialGradient>
-          <linearGradient id={id + '-light'} x1="0%" y1="12%" x2="100%" y2="78%">
-            {[0.18, 0.19, 0.28, 0.29, 0.31, 0.32, 0.48, 0.49, 0.52, 0.53, 0.64, 0.65].map((x, i) => (
-              <stop
-                key={x}
-                offset={x}
-                stopColor="#fffde9"
-                stopOpacity={i % 4 === 1 || i % 4 === 2 ? 0.62 : 0}
-              />
-            ))}
+          {/* A single bank of high windows casts light across the entire room.
+              A print passes through a shaft as we turn, without moving the sun. */}
+          <linearGradient
+            id={id + '-light'}
+            gradientUnits="userSpaceOnUse"
+            x1={0}
+            y1={eye}
+            x2={w * 0.84}
+            y2={eye - Math.min(w * 0.4, h * 0.5)}
+          >
+            {windowLight}
           </linearGradient>
         </defs>
         {walls}
       </svg>
-      <div className="dapple">
+      <div className="dapple" aria-hidden>
+        <BranchShade />
         <BranchShade />
       </div>
     </>
   )
-}
+})

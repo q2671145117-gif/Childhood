@@ -79,6 +79,75 @@ async function checkOpening(page, start, mobile) {
   }
 }
 
+async function checkPaperPlane(page) {
+  const visible = () =>
+    page
+      .locator('.memory img[data-print-source]')
+      .evaluateAll((images) => images.map((image) => image.dataset.printSource))
+  const original = await visible()
+  assert.equal(original.length, 4)
+  const fly = page.locator('button.send-plane')
+  // Hold the first developing photograph. A decode error must leave the
+  // previous prints in place and allow the same request to be retried.
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode
+    HTMLImageElement.prototype.decode = function () {
+      if (!this.closest('.memory [data-waiting]')) return decode.call(this)
+      HTMLImageElement.prototype.decode = decode
+      return new Promise((_, reject) => {
+        window.spoilPrint = () => reject(new Error('damaged test print'))
+      })
+    }
+  })
+  await fly.click()
+  await page.waitForFunction(() => typeof window.spoilPrint === 'function')
+  assert.deepEqual(await visible(), original)
+  assert.equal(await page.locator('.memory [data-waiting] img').count(), 4)
+  await page.evaluate(() => window.spoilPrint())
+  await fly.getByText('再试一次').waitFor()
+  assert.deepEqual(await visible(), original)
+  await fly.click()
+  await page.waitForFunction(() => history.state?.paper === 4)
+  await page.locator('.memory [data-leaving]').first().waitFor({ state: 'detached' })
+  const changed = await visible()
+  assert.equal(new Set([...original, ...changed]).size, 8)
+  await page.locator('.memory').first().click()
+  const viewer = page.locator('dialog.pv')
+  await viewer.waitFor()
+  assert.equal(await viewer.getAttribute('data-print-id'), changed[0])
+  await page.goBack()
+  await viewer.waitFor({ state: 'detached' })
+  assert.deepEqual(await visible(), changed)
+
+  // An unreadable group must not trap the whole album behind it.
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode
+    let failures = 2
+    HTMLImageElement.prototype.decode = function () {
+      if (!this.closest('.m0 [data-waiting]')) return decode.call(this)
+      if (!--failures) HTMLImageElement.prototype.decode = decode
+      return Promise.reject(new Error('permanent test failure'))
+    }
+  })
+  await fly.click()
+  await fly.getByText('再试一次').waitFor()
+  await fly.click()
+  await fly.getByText('跳过这组').waitFor()
+  assert.deepEqual(await visible(), changed)
+  // Freeze the incoming sheet before it lands and tap what is still in view.
+  const style = await page.addStyleTag({
+    content: '.m1 [data-incoming] {animation-play-state: paused !important}',
+  })
+  await fly.click()
+  await page.waitForFunction(() => history.state?.paper === 12)
+  await page.locator('.memory.m1').evaluate((button) => button.click())
+  await viewer.waitFor()
+  assert.equal(await viewer.getAttribute('data-print-id'), changed[1])
+  await style.evaluate((node) => node.remove())
+  await page.goBack()
+  await viewer.waitFor({ state: 'detached' })
+}
+
 async function checkRibbonEntrance(page) {
   const ribbon = page.locator('.ribbon')
   assert.equal(await ribbon.getAttribute('data-phase'), 'waiting')
@@ -107,27 +176,36 @@ async function checkRibbonEntrance(page) {
     )
     await page.waitForTimeout(250)
     assert.equal(await ribbon.getAttribute('data-phase'), 'waiting', 'wait for the first visible photos')
+    // Start sampling in the page before releasing the delayed request.
+    // A round trip to the test runner after the transition starts can miss
+    // the first half of the fade when the browser is busy compositing.
+    await ribbon.evaluate((el) => {
+      const viewport = el.querySelector('.ribbon-window')
+      const rows = [...el.querySelectorAll('.ribbon-strip')]
+      el.exposures = new Promise((resolve) => {
+        const samples = []
+        const deadline = performance.now() + 5000
+        function sample() {
+          const phase = el.dataset.phase
+          if (phase !== 'waiting') {
+            const style = getComputedStyle(viewport)
+            samples.push({
+              phase,
+              blur: Number(style.filter.match(/blur\(([\d.]+)/)?.[1] ?? 0),
+              opacity: Number(style.opacity),
+              left: rows.map((row) => row.querySelector('.ribbon-shot').getBoundingClientRect().left),
+            })
+          }
+          if (phase === 'ready' || performance.now() > deadline) resolve(samples)
+          else requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
+    })
   } finally {
     release()
   }
-  await page.locator('.ribbon[data-phase="focusing"]').waitFor()
-  const frames = await ribbon.evaluate(async (el) => {
-    const viewport = el.querySelector('.ribbon-window')
-    const rows = [...el.querySelectorAll('.ribbon-strip')]
-    const samples = []
-    const deadline = performance.now() + 4000
-    do {
-      await new Promise(requestAnimationFrame)
-      const style = getComputedStyle(viewport)
-      samples.push({
-        phase: el.dataset.phase,
-        blur: Number(style.filter.match(/blur\(([\d.]+)/)?.[1] ?? 0),
-        opacity: Number(style.opacity),
-        left: rows.map((row) => row.querySelector('.ribbon-shot').getBoundingClientRect().left),
-      })
-    } while (el.dataset.phase === 'focusing' && performance.now() < deadline)
-    return samples
-  })
+  const frames = await ribbon.evaluate((el) => el.exposures)
   const focusing = frames.filter((frame) => frame.phase === 'focusing')
   assert(focusing.length >= 2 && focusing.some((f) => f.blur > 1 && f.opacity < 0.95), 'blurred fade-in')
   for (const frame of focusing) {
@@ -279,6 +357,7 @@ try {
     assert(await get('.cover-tools').evaluate((el) => el.inert), 'receded controls do not catch clicks')
     await page.waitForFunction(isSharp, await intro.elementHandle())
     assert.deepEqual(await storyPose(-0.05), settled, 'story should settle before filling the viewport')
+    await checkPaperPlane(page)
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForFunction(() => !document.querySelector('.cover-tools').inert)
     assert(await get('.hero').evaluate((el) => el.getBoundingClientRect().width >= innerWidth - 1))
@@ -323,7 +402,7 @@ try {
     assert.equal(await get('.pv-heading strong').innerText(), '天上有只小狗')
     await page.goBack()
     await get('.pv').waitFor({ state: 'detached' })
-    await button('换个视角')
+    await button('换主图，换个视角')
     assert.equal(await get('.duet-lead a').getAttribute('href'), '#/kids')
     assert.equal(await get('.duet-child a').getAttribute('href'), '#/teacher')
     await click('.duet-large')
@@ -337,10 +416,17 @@ try {
     await page.goBack()
     await check('.duets')
     assert.equal(await get('.duet-lead a').getAttribute('href'), '#/kids')
-    await button('换个视角')
+    await button('换主图，换个视角')
     assert.equal(await get('.duet-legend strong').innerText(), '捞一朵云')
     await button('下一对照片')
     assert.equal(await get('.duet-legend strong').innerText(), '雨天的小红帽')
+    assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
+    const nextPair = page.getByRole('button', { name: '下一对照片' })
+    await nextPair.focus()
+    await page.keyboard.press('ArrowRight')
+    assert(await nextPair.isDisabled())
+    assert(await nextPair.evaluate((button) => button === document.activeElement))
+    await page.keyboard.press('ArrowLeft')
     assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
     await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await check('[aria-label="播放长卷"]')

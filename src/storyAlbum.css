@@ -1,0 +1,308 @@
+.story-note[data-poem] em {
+  font-size: clamp(26px, min(4.45svh, 2.7vw), 54px);
+}
+.story-note[data-poem] p {
+  font-size: clamp(20px, min(3.25svh, 2.18vw), 44px);
+  line-height: 1.93;
+  letter-spacing: 0.17em;
+  padding-left: 0.17em;
+  margin-top: 0.89em;
+}
+.send-plane {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  color: #456c7d;
+  outline-offset: 5px;
+}
+.send-plane[aria-busy='true'] {
+  cursor: progress;
+}
+.send-plane .flight {
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.folded-plane {
+  filter: drop-shadow(-3px 5px 2px #7b69312b);
+}
+.flight-caption {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  font: 400 clamp(13px, 1vw, 19px)/1.3 var(--serif);
+  letter-spacing: 0.13em;
+  transition:
+    color 0.35s,
+    translate 0.42s;
+}
+.flight-caption:after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: -0.14em;
+  width: 100%;
+  height: 4px;
+  border-top: 2px solid #e9ac42;
+  border-radius: 50%;
+  rotate: -4deg;
+  transform-origin: left center;
+  scale: 0 1;
+  transition: scale 0.42s;
+}
+.send-plane:is(:hover, :focus-visible) .flight-caption {
+  color: #2e5067;
+  translate: 0 -2px;
+}
+.send-plane:is(:hover, :focus-visible) .flight-caption:after {
+  scale: 1 1;
+}
+.memory-sheet {
+  --corner: 1;
+  --settle: 0.08s;
+}
+.m1 .memory-sheet,
+.m3 .memory-sheet {
+  --corner: -1;
+}
+.m1 .memory-sheet {
+  --settle: 0.3s;
+}
+.m2 .memory-sheet {
+  --settle: 0s;
+}
+.m3 .memory-sheet {
+  --settle: 0.19s;
+}
+.memory-sheet:is([data-waiting], [data-leaving]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.m3 .memory-sheet,
+.m1 .memory-sheet {
+  left: auto;
+  right: 0;
+}
+.m1 .memory-sheet,
+.m2 .memory-sheet {
+  top: auto;
+  bottom: 0;
+}
+.memory-sheet[data-waiting] {
+  visibility: hidden;
+}
+.memory-sheet time {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 30%) rotate(-2.8deg);
+  white-space: nowrap;
+  padding: 0.45em 1em;
+  box-shadow: 0 3px 9px #805f2921;
+  background: var(--stationery-grain), #fff7de;
+  color: #543d29;
+  font: 500 clamp(14px, 1.05vw, 22px)/1.2 var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.045em;
+  opacity: 0;
+  transition:
+    opacity 0.28s,
+    transform 0.4s;
+  pointer-events: none;
+}
+.memory:is(:focus-visible, :hover) .memory-sheet:not([data-leaving], [data-waiting]) time {
+  opacity: 1;
+  transform: translate(-50%, 54%) rotate(-1.5deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .folded-plane {
+    animation: paper-updraft 3.4s ease-in-out alternate infinite paused;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  .story:not([data-resting]) .folded-plane {
+    animation-play-state: running;
+  }
+  .send-plane:hover .folded-plane {
+    scale: 1.13;
+    transition: scale 0.46s;
+  }
+  .send-plane[aria-busy='true'] .flight-caption {
+    animation: ink-focus 0.6s -0.1s both;
+  }
+  .memory-sheet[data-incoming] {
+    z-index: 1;
+    animation: lay-print 0.88s var(--settle) cubic-bezier(0.22, 0.66, 0.22, 1) backwards;
+  }
+  .memory-sheet[data-leaving] {
+    animation: lose-print 0.52s var(--settle) ease-in both;
+  }
+  @keyframes paper-updraft {
+    from {
+      transform: translate(-2px, 4px) rotate(-5deg);
+    }
+    to {
+      transform: translate(5px, -6px) rotate(6deg);
+    }
+  }
+  @keyframes lay-print {
+    0% {
+      opacity: 0;
+      transform: perspective(790px) translate3d(calc(var(--corner) * -13%), -20%, 60px)
+        rotate(calc(var(--corner) * -13deg)) rotateX(-17deg);
+    }
+    60% {
+      opacity: 1;
+      transform: perspective(790px) translate3d(0, -2%, 12px) rotate(calc(var(--corner) * 2deg)) rotateX(3deg);
+    }
+  }
+  @keyframes lose-print {
+    to {
+      opacity: 0;
+      transform: scale(0.91) translate(calc(var(--corner) * 11%), 9%) rotate(calc(var(--corner) * 10deg));
+    }
+  }
+}
+@media (max-width: 850px) {
+  .story-note[data-poem] p {
+    font-size: clamp(19px, 3.5vw, 24px);
+  }
+  .story .send-plane {
+    width: min(47vw, 35svh);
+  }
+  .flight-caption {
+    font-size: 12px;
+    right: auto;
+    left: 3%;
+    bottom: 49%;
+  }
+  .memory-sheet time {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .story .send-plane {
+    width: min(50vw, 27svh);
+    top: calc(100% + 2svh);
+  }
+  .folded-plane {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: 1.16;
+  }
+}
+@media (max-width: 850px) and (min-height: 501px), (max-width: 500px) and (orientation: portrait) {
+  /* On a tall sheet the flight has its own line. The pencil trail and
+     the two upright prints should never cut through one another. */
+  .story .send-plane {
+    position: relative;
+    top: auto;
+    left: auto;
+    translate: none;
+    margin: 2svh auto 0;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .story .send-plane {
+    width: min(23vw, 42svh);
+    top: calc(100% + 1.3svh);
+  }
+  .story-note[data-poem] p {
+    font-size: 17px;
+    line-height: 1.72;
+  }
+  .story-note[data-poem] em {
+    font-size: 24px;
+  }
+  .flight-caption {
+    font-size: 11px;
+    bottom: -13%;
+  }
+}
+.summer-seeds {
+  position: absolute;
+  width: min(16vw, 22svh, 302px);
+  overflow: visible;
+  bottom: 14.4%;
+  left: 4.5vw;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.89;
+}
+.garden-stems {
+  transform-origin: 140px 242px;
+  filter: drop-shadow(4px 7px 3.5px #66421836);
+}
+.flying-seeds use {
+  opacity: 0;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garden-stems {
+    animation: seed-head 6s ease-in-out infinite alternate;
+  }
+  .flying-seeds use {
+    animation: send-a-wish 5.6s ease-out both;
+  }
+  .flying-seeds use:nth-child(2) {
+    animation-delay: 0.18s;
+    --float-x: 139px;
+    --float-y: -192px;
+  }
+  .flying-seeds use:last-child {
+    animation-delay: 0.48s;
+    --float-x: 253px;
+    --float-y: -85px;
+  }
+  .story[data-resting] .summer-seeds * {
+    animation-play-state: paused;
+  }
+  @keyframes seed-head {
+    from {
+      transform: rotate(-2deg);
+    }
+    to {
+      transform: rotate(3deg);
+    }
+  }
+  @keyframes send-a-wish {
+    0% {
+      transform: scale(0.68) rotate(4deg);
+    }
+    14% {
+      opacity: 0.95;
+    }
+    47% {
+      transform: translate(100px, -45px) scale(0.82) rotate(44deg);
+      opacity: 0.87;
+    }
+    74% {
+      opacity: 0.65;
+    }
+    100% {
+      transform: translate(var(--float-x, 182px), var(--float-y, -139px)) rotate(-24deg) scale(0.63);
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 850px) {
+  .summer-seeds {
+    bottom: 9.5svh;
+    left: 2%;
+    width: min(21vw, 15svh);
+  }
+}
+@media (max-width: 600px) {
+  .summer-seeds {
+    bottom: 8.5svh;
+    left: 0.4%;
+    width: min(25vw, 12svh);
+  }
+}
+@media (max-width: 359px), (max-height: 620px) {
+  .summer-seeds {
+    display: none;
+  }
+}

@@ -68,7 +68,7 @@
   width: 8vw;
   background: radial-gradient(closest-side, #dcfff90f, #b3ffe818 76%, transparent 85%);
 }
-.hero[data-resting] .light-air i,
+.hero:is([data-resting], [data-print]) .light-air i,
 body:has(dialog[open], .top.expanded) .light-air i {
   animation-play-state: paused;
 }
@@ -103,4 +103,109 @@ body:has(dialog[open], .top.expanded) .light-air i {
   .light-air i:nth-child(even) {
     display: none;
   }
+}
+
+/* Follow the three birds from the opening into the extra sky above a
+   horizontal photograph. They stay outside the crop and the title. */
+.morning-flight {
+  display: none;
+  position: absolute;
+  width: min(18vw, 9svh);
+  left: 13%;
+  top: 11%;
+  color: #ffefd1;
+  opacity: 0.77;
+}
+@media (min-height: 690px) {
+  .hero:has(.live[data-field='high']):not(:has(.film-light[data-playing])) .morning-flight {
+    display: block;
+    animation: over-the-hill 21s linear infinite;
+  }
+  .morning-flight path {
+    transform-origin: 21px 6px;
+    animation: soar 1.9s ease-in-out infinite;
+  }
+  .morning-flight g:nth-child(2) path {
+    animation-delay: -0.6s;
+  }
+  .morning-flight g:nth-child(3) path {
+    animation-delay: -1.4s;
+  }
+}
+@keyframes over-the-hill {
+  0% {
+    transform: translate(-12vw, 1svh);
+    opacity: 0;
+  }
+  8%,
+  80% {
+    opacity: 0.77;
+  }
+  50% {
+    transform: translate(21vw, -1svh);
+  }
+  100% {
+    transform: translate(71vw, 0);
+    opacity: 0;
+  }
+}
+@keyframes soar {
+  0%,
+  30%,
+  74%,
+  100% {
+    transform: scaleY(1);
+  }
+  53% {
+    transform: scaleY(-0.42);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mast > svg > g:first-child > g {
+    animation: ink-in-air 0.64s var(--nib, 0.22s) ease-out backwards;
+  }
+  .mast > svg > g:first-child > g:nth-child(2) {
+    --nib: 0.45s;
+  }
+  .mast > svg > g:first-child > g:nth-child(3) {
+    --nib: 0.65s;
+  }
+  .mast > svg > g:first-child > g:nth-child(4) {
+    --nib: 0.94s;
+  }
+  .mast > svg > g:first-child > g:nth-child(5) {
+    --nib: 1.36s;
+  }
+  .mast-rays {
+    transform-box: fill-box;
+    transform-origin: bottom left;
+    animation: catch-light 9s 1.8s ease-out infinite;
+  }
+  @keyframes catch-light {
+    0%,
+    8%,
+    100% {
+      transform: none;
+      filter: none;
+    }
+    3% {
+      transform: scale(1.15);
+      filter: drop-shadow(0 0 6px #fff2a5);
+    }
+  }
+  @keyframes ink-in-air {
+    from {
+      opacity: 0.24;
+      filter: blur(5px);
+      translate: 0 5px;
+    }
+    to {
+      opacity: 1;
+      filter: blur(0px);
+    }
+  }
+}
+.hero:is([data-resting], [data-print]) :is(.morning-flight, .morning-flight path, .mast-rays),
+body:has(dialog[open], .top.expanded) :is(.morning-flight, .morning-flight path, .mast-rays) {
+  animation-play-state: paused;
 }

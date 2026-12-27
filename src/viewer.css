@@ -1,5 +1,6 @@
 dialog.pv {
   --pv-seek: 0px;
+  --pv-frame: 68px;
   --pv-side: clamp(14px, 3.2vw, 60px);
   --pv-left: max(var(--pv-side), env(safe-area-inset-left));
   --pv-right: max(var(--pv-side), env(safe-area-inset-right));
@@ -91,8 +92,8 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   width: 23%;
   height: 23%;
   inset: 38.5%;
-  filter: blur(17px) saturate(0.82);
-  opacity: 0.31;
+  filter: blur(11px) saturate(0.77);
+  opacity: 0.34;
   object-fit: cover;
   transform: scale(5.8);
 }
@@ -142,8 +143,8 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   transition: opacity 0.3s ease;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #080a099e, transparent 148px),
-    linear-gradient(0deg, #080a09bd, transparent calc(148px + var(--pv-seek)));
+    linear-gradient(180deg, #050706bf, #07090778 56px, transparent 148px),
+    linear-gradient(0deg, #080a09cc, transparent calc(165px + var(--pv-seek)));
 }
 .pv-controls:has(.pv-film) {
   touch-action: auto;
@@ -153,10 +154,10 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 .pv-film {
   pointer-events: auto;
 }
-.pv[data-show='false'] .pv-controls:not(:has(:focus-visible)) {
+.pv[data-show='false'] .pv-controls:not(:has(:focus-visible, output, [data-panning])) {
   opacity: 0;
 }
-.pv[data-show='false'] .pv-controls:not(:has(:focus-visible)) * {
+.pv[data-show='false'] .pv-controls:not(:has(:focus-visible, output, [data-panning])) * {
   pointer-events: none;
 }
 .pv-bar {
@@ -184,8 +185,13 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   white-space: nowrap;
 }
 .pv-heading i {
-  color: #ffdc8b;
+  color: #ffdc8bc9;
   margin: 0 0.3em;
+}
+.pv-heading b {
+  color: #ffe5b3;
+  font-weight: inherit;
+  font-size: 1.12em;
 }
 .pv-heading div {
   min-width: 0;
@@ -204,6 +210,15 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.15em;
   opacity: 0.8;
+}
+@media (min-width: 781px) and (min-height: 481px) {
+  .pv-heading div {
+    padding-left: 24px;
+    border-left: 1px solid #ffdf9b57;
+  }
+  .pv-heading span {
+    font-size: clamp(18px, 1.46vw, 24px);
+  }
 }
 .pv button {
   padding: 0;
@@ -256,7 +271,8 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   top: calc(50% - 27px);
   height: 54px;
   width: 54px;
-  background: #12141144;
+  background: #12141159;
+  border: 1px solid #fff4d44a;
 }
 .pv .pv-prev {
   left: calc(var(--pv-left) - 5px);
@@ -270,7 +286,8 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   stroke-width: 1.1;
 }
 .pv button[aria-expanded='true'] {
-  background: #1117187d;
+  color: #ffde9d;
+  background: #111718a8;
 }
 @media (hover: hover) {
   .pv button:not(:disabled):hover {
@@ -297,13 +314,37 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 }
 .pv-film > div {
   position: relative;
-  height: 64px;
+  height: var(--pv-frame);
+}
+.pv-emulsion {
+  position: absolute;
+  inset-block: 1px;
+  background: linear-gradient(115deg, #2a251dcc, #100f0cf0 44%, #27241ed9);
+  box-shadow:
+    inset 0 1px #ffe7c026,
+    inset 0 -1px #ffe7c01f;
+  pointer-events: none;
+}
+.pv-emulsion::before,
+.pv-emulsion::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(to right, #eee4ce69 0 6px, transparent 6px 14px) center;
+}
+.pv-emulsion::before {
+  top: 4px;
+}
+.pv-emulsion::after {
+  bottom: 4px;
 }
 .pv-film button {
   position: absolute;
-  top: 10px;
+  top: calc(50% - 22px);
   border-radius: 1px;
-  opacity: 0.67;
+  opacity: 0.76;
   transition:
     opacity 0.24s,
     transform 0.3s cubic-bezier(0.16, 0.8, 0.24, 1);
@@ -317,13 +358,45 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 .pv-film button:is(:hover, :focus-visible) {
   opacity: 1;
 }
+@media (hover: hover) {
+  .pv-film:not([data-panning]) button:not([aria-current]):hover {
+    transform: translateY(-2px);
+  }
+}
 .pv-film button[aria-current] {
   opacity: 1;
-  transform: translateY(-3px) scale(1.04);
+  transform: scale(1.03);
 }
 .pv-film button[aria-current] img {
-  outline: 1px solid #ffda8a;
+  outline: 1.5px solid #ffda8a;
   outline-offset: 2px;
+  box-shadow: 0 0 16px #ffba453d;
+}
+.pv-film .pv-chosen {
+  pointer-events: none;
+  position: absolute;
+  top: 3px;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(#1b1408a1, transparent 75%);
+}
+.pv-film .pv-chosen svg {
+  width: 14px;
+  height: 14px;
+  color: #fff1bb;
+}
+.pv-film[data-travel] {
+  cursor: grab;
+}
+.pv-film[data-panning],
+.pv-film[data-panning] button {
+  cursor: grabbing;
+}
+.pv-film[data-panning] button:not([aria-current]) {
+  opacity: 0.76;
 }
 .pv-info {
   position: absolute;
@@ -459,16 +532,16 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
     height: 23px;
   }
   .pv-info {
-    bottom: calc(var(--pv-bottom) + 66px + var(--pv-seek));
+    bottom: calc(var(--pv-bottom) + var(--pv-frame) + 7px + var(--pv-seek));
     padding: 22px 22px 12px;
     max-height: calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 128px);
   }
 }
-@media (max-width: 480px) {
-  .pv-info {
+@media (max-width: 529px) {
+  .pv .pv-info {
     width: calc(100% - var(--pv-left) - var(--pv-right));
     padding: 14px 18px 10px;
-    max-height: min(42dvh, calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 128px));
+    max-height: min(42dvh, calc(66dvh - var(--pv-bottom) - var(--pv-frame) - var(--pv-seek) - 38px));
   }
   .pv:has(.pv-info) :is(.pv-prev, .pv-next) {
     top: calc(34% - 22px);
@@ -507,12 +580,12 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 @media (max-height: 480px) {
   .pv-info {
     padding: 10px 16px 8px;
-    bottom: calc(var(--pv-bottom) + 58px + var(--pv-seek));
-    max-height: calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 112px);
+    bottom: calc(var(--pv-bottom) + var(--pv-frame) + 6px + var(--pv-seek));
+    max-height: calc(100% - var(--pv-top) - var(--pv-bottom) - var(--pv-seek) - 119px);
   }
 }
-@media (min-width: 530px) and (max-height: 480px) {
-  .pv:has(.pv-info) .pv-next {
+@media (min-width: 530px) {
+  .pv[data-crowded] .pv-next {
     right: calc(var(--pv-right) + 338px);
   }
 }
@@ -691,11 +764,18 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   .pv[data-long='true'] {
     --pv-seek: 24px;
   }
-  .pv-film > div {
-    height: 53px;
+  dialog.pv {
+    --pv-frame: 56px;
   }
-  .pv-film button {
-    top: 6px;
+  .pv-emulsion::before,
+  .pv-emulsion::after {
+    height: 3px;
+  }
+  .pv-emulsion::before {
+    top: 3px;
+  }
+  .pv-emulsion::after {
+    bottom: 3px;
   }
   .pv-film button img {
     height: 34px;
@@ -708,10 +788,8 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
 }
 .pv .pv-star[aria-pressed='true'] svg {
   color: #ffdb92;
-  animation: starred 0.45s cubic-bezier(0.18, 0.89, 0.33, 1.23) both;
 }
 .pv-mark {
-  animation: pv-open 0.25s both;
   max-width: 96vw;
 }
 .pv-mark .tiny-star {
@@ -722,14 +800,16 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   .pv .pv-bar .pv-minus:disabled {
     display: none;
   }
-  .pv .pv-bar:has(.pv-reset) .pv-star {
-    display: none;
-  }
   .pv-heading span {
     display: block;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+@media (max-width: 384px) {
+  .pv .pv-bar:has(.pv-reset) .pv-star {
+    display: none;
   }
 }
 .pv-mark:has(.pv-visit) {
@@ -950,10 +1030,14 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   .pv-bar {
     transition: translate 0.44s cubic-bezier(0.18, 0.76, 0.24, 1);
   }
-  .pv[data-show='false'] .pv-controls:not(:has(:focus-visible, button:hover)) .pv-reel {
+  .pv[data-show='false']
+    .pv-controls:not(:has(:focus-visible, output, [data-panning], button:hover))
+    .pv-reel {
     translate: 0 10px;
   }
-  .pv[data-show='false'] .pv-controls:not(:has(:focus-visible, button:hover)) .pv-bar {
+  .pv[data-show='false']
+    .pv-controls:not(:has(:focus-visible, output, [data-panning], button:hover))
+    .pv-bar {
     translate: 0 -8px;
   }
 }
@@ -981,5 +1065,205 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   from {
     opacity: 0;
     transform: translateY(-8px);
+  }
+}
+
+/* When the print leaves enough space, the title and the photographer's
+   words sit on opposite sides of the photo, outside the exposure. */
+.pv-caption {
+  display: none;
+}
+.pv[data-matte] {
+  --pv-caption-y: calc((var(--pv-matte) + var(--pv-bottom) + var(--pv-frame) + var(--pv-seek)) / 2);
+}
+.pv[data-matte] .pv-controls[data-still] .pv-heading div {
+  position: absolute;
+  top: calc((var(--pv-matte) - var(--pv-top) + 44px) / 2);
+  left: 50%;
+  translate: -50% -50%;
+  width: 90%;
+  text-align: center;
+  pointer-events: none;
+}
+.pv[data-matte] .pv-controls[data-still] .pv-heading strong {
+  font-size: clamp(18px, 5.4vw, 24px);
+  letter-spacing: 0.16em;
+}
+.pv[data-matte] .pv-controls[data-still] .pv-heading time {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 11px;
+  color: #ffdea2;
+  opacity: 0.96;
+  font-size: 15px;
+  margin-top: 6px;
+}
+.pv[data-matte] .pv-heading time::before,
+.pv[data-matte] .pv-heading time::after {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffda8ca6);
+}
+.pv[data-matte] .pv-heading time::after {
+  scale: -1;
+}
+.pv[data-matte] .pv-controls[data-still] :is(.pv-prev, .pv-next) {
+  top: auto;
+  bottom: calc(var(--pv-caption-y) - 22px);
+  background: transparent;
+}
+.pv[data-matte] .pv-controls[data-still] .pv-prev {
+  left: var(--pv-left);
+}
+.pv[data-matte] .pv-controls[data-still] .pv-next {
+  right: var(--pv-right);
+}
+.pv[data-matte] .pv-controls[data-still] .pv-caption {
+  position: absolute;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  bottom: var(--pv-caption-y);
+  left: calc(var(--pv-left) + 56px);
+  right: calc(var(--pv-right) + 56px);
+  translate: 0 50%;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font: 400 clamp(13px, 3.7vw, 17px)/1.85 var(--serif);
+  letter-spacing: 0.08em;
+  color: #fff7e8;
+  text-shadow: 0 2px 10px #0005;
+}
+.pv[data-matte]:has(.pv-notice, .pv-loading, .pv-retry, .pv-seek output)
+  .pv-controls[data-still]
+  .pv-caption {
+  display: none;
+}
+.pv-mark small {
+  font: inherit;
+  color: #fff4e1c7;
+}
+.pv-mark small::before {
+  content: '　·　';
+}
+.pv[data-matte]:has(.pv-controls[data-still]) .pv-notice {
+  bottom: var(--pv-caption-y);
+  translate: 0 50%;
+}
+.pv:has(.pv-info) .pv-notice {
+  top: calc(var(--pv-top) + 58px);
+  bottom: auto;
+}
+.pv:has(.pv-dial) .pv-mark,
+.pv:has(.pv-seek output) :is(.pv-mark, .pv-info) {
+  visibility: hidden;
+}
+@media (max-width: 410px), (min-width: 530px) and (max-width: 720px) and (max-height: 560px) {
+  .pv .pv-mark:has(.pv-visit) {
+    padding-left: 8px;
+    padding-right: 4px;
+    font-size: 12px;
+    gap: 5px;
+    line-height: 1.35;
+  }
+  .pv .pv-mark small {
+    display: block;
+    font-size: 11px;
+  }
+  .pv .pv-mark small::before {
+    content: none;
+  }
+}
+@media (max-height: 560px) and (min-width: 530px) {
+  .pv:has(.pv-info) .pv-notice {
+    left: calc(50% - 174px);
+  }
+}
+.pv .pv-star {
+  position: relative;
+}
+.pv-glimmer {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pv .pv-star[aria-pressed='true'] svg {
+    animation: starred 0.45s cubic-bezier(0.18, 0.89, 0.33, 1.23) both;
+  }
+  .pv-mark {
+    animation: pv-open 0.25s both;
+  }
+  .pv .pv-star:hover .tiny-star {
+    transform: rotate(-10deg) scale(1.1);
+  }
+  .pv-glimmer {
+    display: block;
+    pointer-events: none;
+    position: absolute;
+    inset: 50%;
+    color: #ffe29a;
+    filter: drop-shadow(0 0 5px #ffd282);
+  }
+  .pv-glimmer i {
+    --ray: 30deg;
+    --d: 22px;
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    left: -3.5px;
+    top: -5px;
+    background: currentColor;
+    clip-path: polygon(50% 0, 62% 34%, 100% 48%, 64% 59%, 48% 100%, 35% 60%, 0 51%, 34% 39%);
+    animation: pv-spark 0.85s ease-out both;
+  }
+  .pv-glimmer i:nth-child(2) {
+    --ray: 110deg;
+    --d: 19px;
+    animation-delay: 0.09s;
+  }
+  .pv-glimmer i:nth-child(3) {
+    --ray: 183deg;
+    --d: 26px;
+    animation-delay: 0.05s;
+  }
+  .pv-glimmer i:nth-child(4) {
+    --ray: 244deg;
+    --d: 21px;
+  }
+  .pv-glimmer i:nth-child(5) {
+    --ray: 313deg;
+    --d: 24px;
+    animation-delay: 0.13s;
+  }
+  .pv-chosen {
+    animation: pv-set-star 0.45s cubic-bezier(0.14, 0.85, 0.22, 1.18) backwards;
+  }
+  .pv-caption,
+  .pv-seek output img {
+    animation: pv-develop 0.56s 0.14s ease-out backwards;
+  }
+}
+@keyframes pv-set-star {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) rotate(-24deg) scale(0.55);
+  }
+}
+@keyframes pv-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--ray)) translateY(-7px) scale(0.25);
+  }
+  36% {
+    opacity: 1;
+    transform: rotate(var(--ray)) translateY(calc(-1 * var(--d))) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray)) translateY(calc(-1.36 * var(--d))) scale(0.2);
   }
 }

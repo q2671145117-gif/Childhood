@@ -15,6 +15,7 @@ import {
   Scan,
   Trash2,
   GalleryHorizontalEnd,
+  GripVertical,
   Check,
   MinusCircle,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import { Lantern } from './Lantern'
 import { Mounts } from './Mounts'
 import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
+import { sceneStyle } from './scene'
 import './screening.css'
 
 const intervals = [3, 6.5, 10, 15]
@@ -138,7 +140,7 @@ function Projection({
         <img src={current.thumb} alt="" key={current.id} />
       </div>
       {displayed >= 0 && !dark && <Beam id={current.id} />}
-      <div className="screen-window">
+      <div className="screen-window" style={sceneStyle({ '--slide-format': current.width / current.height })}>
         <button
           className="screen-print"
           aria-label={'查看原幅，' + current.title}
@@ -221,7 +223,7 @@ function Projection({
             </span>
             {!dark && lampLabel}
           </span>
-          {!dark && <Lantern turn={index} />}
+          {!dark && <Lantern turn={displayed < 0 ? index : displayed} />}
         </button>
         {dark && many && (
           <button aria-label="下一张选片" onClick={() => choose(mod(index + 1, photos.length))}>
@@ -264,8 +266,16 @@ function Projection({
 function EmptyScreen() {
   return (
     <div className="screen-empty">
-      <div>
-        <Star lit />
+      <Beam />
+      <div className="screen-leader">
+        <span className="leader-star" aria-hidden>
+          <svg viewBox="0 0 104 104" fill="none" stroke="currentColor">
+            <circle cx="52" cy="52" r="40" strokeWidth="1.1" strokeDasharray="1 4" />
+            <path d="M52 1v17m0 68v17M1 52h17m68 0h17" />
+            <path d="M20 31A38 38 0 0 1 76 23M87 66A38 38 0 0 1 30 83" strokeWidth="1.5" />
+          </svg>
+          <Star lit />
+        </span>
         <p>看原幅时，点亮星星</p>
         <p>把喜欢的照片，放在一起看。</p>
         <a href="#/find">
@@ -278,6 +288,7 @@ function EmptyScreen() {
 }
 
 export default function Screening({ photos: catalog, open }: GalleryProps) {
+  const room = useRef<HTMLElement>(null)
   const ids = useSelection()
   const photos = useMemo(() => {
     const visible = new Map(catalog.map((p) => [p.id, p]))
@@ -307,6 +318,22 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
     tray.move(active.id, next)
     choose(next)
   }
+  useLayoutEffect(() => {
+    const el = room.current!
+    let inView = true
+    const rest = () => el.toggleAttribute('data-still', document.hidden || !inView)
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      rest()
+    })
+    observer.observe(el)
+    rest()
+    document.addEventListener('visibilitychange', rest)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', rest)
+    }
+  }, [])
   useEffect(() => {
     if (!count) {
       sort(false)
@@ -351,7 +378,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
     return () => window.removeEventListener('keydown', key)
   })
   return (
-    <section className="screening" data-sorting={editing} data-playing={playing} data-dark={dark}>
+    <section ref={room} className="screening" data-sorting={editing} data-playing={playing} data-dark={dark}>
       <header className="screen-head" inert={dark} aria-hidden={dark}>
         <h1>
           我的放映室<em>Little cinema</em>
@@ -417,12 +444,23 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
                 </>
               ) : (
                 <>
-                  <span aria-live="polite">第 {index + 1} 张　·　拖动调序</span>
-                  <button disabled={index === 0} onClick={() => move(-1)}>
+                  <span aria-live="polite">
+                    第 {index + 1} 张
+                    {many && (
+                      <small>
+                        按住 <GripVertical aria-hidden /> 拖动调序
+                      </small>
+                    )}
+                  </span>
+                  <button aria-keyshortcuts="Shift+ArrowLeft" disabled={index === 0} onClick={() => move(-1)}>
                     <ArrowLeft />
                     前移
                   </button>
-                  <button disabled={index === count - 1} onClick={() => move(1)}>
+                  <button
+                    aria-keyshortcuts="Shift+ArrowRight"
+                    disabled={index === count - 1}
+                    onClick={() => move(1)}
+                  >
                     后移
                     <ArrowRight />
                   </button>
