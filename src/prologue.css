@@ -33,6 +33,16 @@
       0 0 0 clamp(16px, 1.9vw, 38px) #fffef9, 3px 24px 33px 23px #6c491627, 12px 66px 98px #7c621643;
     box-shadow: var(--edge-shadow);
   }
+  /* Keep the paper readable even when the optional scroll engine
+     is late or a connection drops during its download. */
+  .home[data-still] .print-path {
+    height: var(--view);
+    margin-bottom: 0;
+  }
+  .home[data-still] .print-path .hero {
+    position: relative;
+    box-shadow: none;
+  }
   /* On tall screens, trim away the sky we borrowed for the lettering.
      Preserve the dimensions observed by the light meter and ScrollTrigger. */
   .print-path .hero[data-print]:has(.live[data-field='high']) {

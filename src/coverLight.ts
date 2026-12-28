@@ -32,13 +32,15 @@ export function meterCover(hero: HTMLElement, image: HTMLImageElement) {
   canvas.width = 32
   canvas.height = 20
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return
+  // Return the same title bounds to the motion layer. Reading them again
+  // after writing the light variables would trigger a second style pass.
+  const rect = title.getBoundingClientRect()
+  if (!ctx) return rect
   try {
     ctx.drawImage(image, crop.left, crop.top, crop.width, crop.height, 0, 0, 32, 20)
     const sample = (x: number, y: number, width: number, height: number) =>
       highlightLevel(ctx.getImageData(x, y, width, height).data).toFixed(3)
     const layer = title.parentElement!.getBoundingClientRect()
-    const rect = title.getBoundingClientRect()
     const atTitle = sample(
       (32 * (rect.left - layer.left)) / layer.width,
       (20 * (rect.top - layer.top)) / layer.height,
@@ -52,4 +54,5 @@ export function meterCover(hero: HTMLElement, image: HTMLImageElement) {
     // A third-party host may allow display, but not canvas access.
     for (const part of ['title', 'sky', 'edge']) hero.style.removeProperty('--' + part + '-light')
   }
+  return rect
 }

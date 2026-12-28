@@ -12,7 +12,7 @@ import {
   type Pigments,
 } from './pigment'
 import { usePigments } from './usePigments'
-import { Watercolor } from './Watercolor'
+import { useWatercolorMask, Watercolor } from './Watercolor'
 import { GalleryPrint, MountedPrint } from './GalleryPrint'
 import { sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
@@ -161,18 +161,19 @@ function Wash({
   study?: Pigments | null
   pick: (p: Drop, sample?: HTMLElement) => void
 }) {
+  const mask = useWatercolorMask()
   const name = tone ? colorName(tone) : ''
   return (
     <div className="wash">
       <div className="pigment-pool" role="status" aria-live="polite" aria-atomic>
-        {tone && (
+        {mask !== undefined && tone && (
           <div key={tone.hex} className="drop" data-wet={!!previous || undefined}>
             {previous && (
               <span className="last-wash" aria-hidden>
-                <Watercolor color={previous} />
+                <Watercolor mask={mask} color={previous} />
               </span>
             )}
-            <Watercolor color={tone.hex} />
+            <Watercolor mask={mask} color={tone.hex} />
             <div className={tone.L < 0.56 ? 'white-label' : ''}>
               <strong>{name}</strong>
               <small>{tone.hex}</small>
@@ -182,21 +183,26 @@ function Wash({
       </div>
       <div className="wash-samples">
         <div className="paintbox">
-          {study?.palette.map((p) => (
-            <button
-              key={p.hex}
-              aria-label={'拾取' + colorName(p) + ' ' + p.hex}
-              onClick={(event) => pick(p, event.currentTarget)}
-              title={colorName(p)}
-              aria-pressed={p.hex === tone?.hex}
-            >
-              <Watercolor small color={p.hex} />
-            </button>
-          ))}
+          {mask !== undefined &&
+            study?.palette.map((p) => (
+              <button
+                key={p.hex}
+                aria-label={'拾取' + colorName(p) + ' ' + p.hex}
+                onClick={(event) => pick(p, event.currentTarget)}
+                title={colorName(p)}
+                aria-pressed={p.hex === tone?.hex}
+              >
+                <Watercolor mask={mask} small color={p.hex} />
+              </button>
+            ))}
         </div>
         <p>
           <Pipette size={17} strokeWidth={1.45} />
-          {study === null ? '此图暂时无法取色，可换一张' : study ? '轻点或拖动，拾取颜色' : '正在调色…'}
+          {study === null
+            ? '此图暂时无法取色，可换一张'
+            : study && mask !== undefined
+              ? '轻点或拖动，拾取颜色'
+              : '正在调色…'}
         </p>
       </div>
     </div>

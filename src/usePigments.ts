@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Photo } from './types'
 import { extract, type Pigments } from './pigment'
 import { canPrefetch } from './network'
+import { noteProof } from './Proof'
 
 type Index = Map<string, Pigments | null>
 function measure(image: HTMLImageElement): Pigments | null {
@@ -77,8 +78,10 @@ export function usePigments(photos: Photo[], group: number[]) {
     async function worker() {
       while (!signal.aborted && queue.length) {
         const photo = queue.shift()!
-        const palette = await read(prints.get(photo)!, signal)
+        const image = prints.get(photo)!
+        const palette = await read(image, signal)
         if (signal.aborted) return
+        if (image.crossOrigin === 'anonymous' && image.naturalWidth) noteProof(photo)
         seen.set(photo.thumb, palette)
         if (!frame)
           frame = requestAnimationFrame(() => {

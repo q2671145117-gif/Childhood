@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
+import { noteProof, noteDetail, PrintDetail } from './Proof'
+import { memo, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Scan, Images } from 'lucide-react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { afterOpeningFrame, useHomeMotion } from './useHomeMotion'
 import './home.css'
 import { opening as openingMusic } from './cue'
-import { Title } from './Marks'
+import { Title as Lettering } from './Marks'
 import CoverDial from './CoverDial'
-import { HomeLinks } from './HomeLinks'
-import { Diptychs } from './Diptychs'
+import { HomeLinks as Desk } from './HomeLinks'
+import { Diptychs as Pairs } from './Diptychs'
 import { sequence } from './homeSequence'
 import { meterCover } from './coverLight'
 import { throwLight } from './aperture'
@@ -16,19 +16,27 @@ import './opening.css'
 import './prologue.css'
 import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
-import { PhotoRibbon } from './PhotoRibbon'
+import { savesData } from './network'
+import { PhotoRibbon as Roll } from './PhotoRibbon'
 import { LightAir } from './LightAir'
 import { StoryAlbum } from './StoryAlbum'
 import type { Photo, GalleryProps, Settings } from './types'
+import { FirstPicture } from './FirstPicture'
+import { chosenCovers, coverSizes, savedSlide, firstPrint, releaseFirstPrint } from './cloud/firstCover'
 import { cloud } from './cloud/environment'
 import { seed, defaults } from './seed'
+// Developing the first picture reveals the four paper prints. The rest
+// of the scroll has not changed and should not be laid out again.
+const Title = memo(Lettering)
+const PhotoRibbon = memo(Roll)
+const HomeLinks = memo(Desk)
+const Diptychs = memo(Pairs)
 const opening = defaults.covers.map((id) => seed.find((p) => p.id === id)!)
-gsap.registerPlugin(ScrollTrigger)
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boolean) => void }) {
+function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boolean) => void }) {
   const [frame, setFrame] = useState(() => ({
-    current: Math.min(history.state?.slide || 0, photos.length - 1),
+    current: savedSlide(photos.length),
     last: -1,
     dir: 1,
     ready: false,
@@ -37,26 +45,35 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
   const [request, setRequest] = useState({ index: current, direction: 1 })
   const [retries, setRetries] = useState<Record<number, number>>({})
   const firstPhoto = useRef(photos[current]).current
+  const initial = firstPrint(firstPhoto)
+  const rejected = (img?: HTMLImageElement) => !!(img?.complete && img.currentSrc && !img.naturalWidth)
+  useLayoutEffect(() => releaseFirstPrint(), [])
   const [failed, setFailed] = useState(false)
   const [preview, setPreview] = useState(false)
-  const [proofOpaque, setProofOpaque] = useState(false)
+  const [proofOpaque, setProofOpaque] = useState(() => rejected(initial?.proof))
   const framing = useRef<{ id: string; frame: number; crop: Framing } | null>(null)
   const ink = useRef<{ id: string; x: number; y: number; width: number; motion?: Animation } | null>(null)
   const glass = useRef<HTMLCanvasElement>(null)
   const target = useRef<HTMLImageElement>(null)
   const hero = useRef<HTMLElement>(null)
-  const [opaque, setOpaque] = useState<Set<string>>(() => new Set())
+  const [opaque, setOpaque] = useState<Set<string>>(
+    () => new Set(rejected(initial?.detail) ? [firstPhoto.id] : []),
+  )
   const [playing, play] = useState(false)
   const gesture = useRef<{ id: number; x: number; y: number; dismiss: boolean } | null>(null)
   const tapped = useRef(false)
   const photo = photos[current]
   const visible = ready || preview
-  const neighbours = useAdjacent(ready && request.index === current && photos.length > 1, photo?.id, 1480)
+  const neighbours = useAdjacent(ready && request.index === current && photos.length > 1, photo?.id, {
+    delay: 1480,
+    aboveFold: true,
+  })
   const pending = !ready || request.index !== current
 
   useEffect(() => {
     if (ready || failed || !photo) onFirst(true)
-  }, [ready, failed, photo, onFirst])
+    else if (preview) onFirst(false)
+  }, [ready, preview, failed, photo, onFirst])
   // The thumbnail may arrive seconds before the full exposure. Wait for
   // both the iris reveal and the sharp print, including reduced motion.
   useEffect(() => {
@@ -106,6 +123,7 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
       }
       if (!active || !img.naturalWidth || source !== img.currentSrc) return
       const { index, direction } = request
+      noteDetail(photos[index], img)
       if (index !== current && (location.hash || '#/') === '#/' && !history.state?.light)
         history.replaceState({ ...history.state, slide: index }, '')
       setFailed(false)
@@ -129,14 +147,22 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
     const img = el?.querySelector<HTMLImageElement>('.live img')
     const proof = el?.querySelector<HTMLImageElement>('.cover-proof')
     if (!el || !img || !visible || !photo) return
+    if (proof?.crossOrigin === 'anonymous' && proof.naturalWidth) noteProof(firstPhoto)
     const light = ready ? img : proof
     if (!light) return
     const adaptive = photo.cloud || !/^h[1-5]$/.test(photo.id)
-    let lit: string | undefined
+    // ResizeObserver always reports the initial size. Avoid sampling the
+    // same decoded pixels twice in the first beat of the exposure.
+    let sampled = ''
     function meter() {
       if (!el || !img || !light || !light.naturalWidth || !el.clientHeight) return
+      const widthNow = el.clientWidth,
+        heightNow = el.clientHeight
+      const identity = light.currentSrc + ':' + widthNow + 'x' + heightNow
+      if (sampled === identity) return
+      sampled = identity
       if (adaptive) {
-        const frame = el.clientWidth / el.clientHeight
+        const frame = widthNow / heightNow
         const previous = framing.current
         // When the first thumbnail is a scaled copy, compose once and hold
         // the same crop during the transition to the full print.
@@ -152,23 +178,19 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
           const at = plan.cropX * 100 + '% ' + plan.cropY * 100 + '%'
           img.style.objectPosition = at
           if (proof) proof.style.objectPosition = at
-          const identity = light.currentSrc + frame
-          if (lit !== identity) {
-            spillLight(light, plan)
-            lit = identity
-          }
+          spillLight(light, plan)
           el.style.setProperty('--mast-left', plan.left * 100 + '%')
           el.style.setProperty('--mast-top', plan.middle * 100 + '%')
           el.style.setProperty('--mast-width', plan.width * 100 + 'vw')
         }
       } else el.removeAttribute('data-composed')
-      meterCover(el, light)
-      const title = el.querySelector<HTMLElement>('.mast')
-      if (!title) return
       const previous = ink.current
-      if (previous?.id === photo.id && previous.motion?.playState === 'running') return
-      previous?.motion?.cancel()
-      const { x, y, width } = title.getBoundingClientRect()
+      const moving = previous?.id === photo.id && previous.motion?.playState === 'running'
+      if (!moving) previous?.motion?.cancel()
+      const bounds = meterCover(el, light)
+      if (!bounds || moving) return
+      const title = el.querySelector<HTMLElement>('.mast')!
+      const { x, y, width } = bounds
       const position = (ink.current = {
         id: photo.id,
         x,
@@ -304,10 +326,14 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
         {last < 0 && firstPhoto.cloud && firstPhoto.thumb !== firstPhoto.src && (!ready || preview) && (
           <div className="proof-print" aria-hidden>
             <canvas className="cover-glow" width="54" height="48" />
-            <picture>
+            <FirstPicture
+              key={String(proofOpaque)}
+              photo={firstPhoto}
+              preview={setPreview}
+              failed={setProofOpaque}
+            >
               <img
                 className="cover-proof"
-                key={String(proofOpaque)}
                 crossOrigin={proofOpaque ? undefined : 'anonymous'}
                 onError={() => setProofOpaque(true)}
                 src={firstPhoto.thumb}
@@ -316,7 +342,7 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
                 draggable={false}
                 onLoad={() => setPreview(true)}
               />
-            </picture>
+            </FirstPicture>
           </div>
         )}
         {photos.map((p, i) =>
@@ -337,7 +363,13 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
               {(p.cloud || !/^h[1-5]$/.test(p.id)) && (
                 <canvas className="cover-glow" aria-hidden width="54" height="48" />
               )}
-              <picture>
+              <FirstPicture
+                key={(retries[i] || 0) + '-' + opaque.has(p.id)}
+                photo={p}
+                target={i === request.index ? target : undefined}
+                alt={i === current ? p.title : ''}
+                source={p.cloud && ready && i === current ? p.id : undefined}
+              >
                 {!p.cloud && p.id === 'h2' && (
                   <source media="(max-aspect-ratio:1/1)" srcSet="./photos/forest.webp" />
                 )}
@@ -345,19 +377,20 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
                   <source media="(max-aspect-ratio:1/1)" srcSet="./photos/sky.webp" />
                 )}
                 <img
-                  key={(retries[i] || 0) + '-' + opaque.has(p.id)}
+                  onLoad={(e) => noteDetail(p, e.currentTarget)}
+                  data-print-source={p.cloud && ready && i === current ? p.id : undefined}
                   ref={i === request.index ? target : null}
                   crossOrigin={p.cloud && !opaque.has(p.id) ? 'anonymous' : undefined}
                   className={p.cloud ? undefined : 'photo-' + p.id}
                   src={p.src}
                   srcSet={p.cloud && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
-                  sizes={'max(100vw, ' + Math.ceil((100 * p.width) / p.height) + 'vh)'}
+                  sizes={coverSizes(p)}
                   decoding="async"
                   alt={i === current ? p.title : ''}
                   draggable="false"
                   fetchPriority={i === request.index ? 'high' : 'low'}
                 />
-              </picture>
+              </FirstPicture>
             </div>
           ) : null,
         )}
@@ -383,6 +416,7 @@ function Hero({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: boo
             playing={playing}
             play={play}
             busy={pending || failed}
+            turning={ready && pending && !failed ? request.index : undefined}
             move={move}
             pick={(index) => {
               play(false)
@@ -466,196 +500,269 @@ function observeHomeText(root: HTMLElement) {
   return clear
 }
 
+const Hero = memo(Cover)
+
+// Keep the first paint independent of the entire long page beneath it.
+// Returning to a position (including Back from another room) never stages.
+// A key press or gesture gets the real page before its first scroll.
+function useBelowFold() {
+  const [show, reveal] = useState(() => !!history.state?.y || !!scrollY)
+  const [mounted, prepare] = useState(show)
+  const schedule = useRef<(() => void) | null>(null)
+  const onFirst = useCallback((sharp: boolean) => {
+    // Lazy loading still covers the next screen on many phones. In data
+    // saver mode keep the paper in place and wait for the first scroll.
+    if (sharp && !savesData()) prepare(true)
+    schedule.current?.()
+  }, [])
+  useLayoutEffect(() => {
+    if (show) return
+    const events = ['scroll', 'keydown', 'wheel', 'pointerdown', 'touchstart']
+    let frame = 0
+    const cancel = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      schedule.current = null
+      for (const event of events) window.removeEventListener(event, showPage, true)
+    }
+    const showPage = () => {
+      cancel()
+      reveal(true)
+    }
+    const afterPaint = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(showPage)
+        })
+    }
+    schedule.current = afterPaint
+    // Slow networks must not keep the rest of the document out of reach.
+    const timer = window.setTimeout(afterPaint, 1250)
+    for (const event of events) window.addEventListener(event, showPage, { capture: true, passive: true })
+    return cancel
+  }, [show])
+  useLayoutEffect(() => {
+    if (mounted) return
+    const scroll = () => prepare(true)
+    window.addEventListener('scroll', scroll, { once: true, passive: true })
+    return () => window.removeEventListener('scroll', scroll)
+  }, [mounted])
+  return { staged: show, mounted, onFirst }
+}
+
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
+  const gsap = useHomeMotion()
   const covers = useMemo(() => {
-    const byId = new Map(photos.map((p) => [p.id, p]))
-    const chosen = settings.covers.map((id) => byId.get(id)).filter((p): p is Photo => !!p)
+    const chosen = chosenCovers(photos, settings.covers)
     return chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
   }, [photos, settings.covers])
-  const coverKey = covers.map((p) => p.id).join(',')
-  const { pairs, picks, ribbon } = useMemo(() => sequence(photos, settings.covers), [photos, settings.covers])
+  // Editing copy must not restart the opening. A replaced media file,
+  // including a changed responsive set under the same ID, needs a new decode.
+  const coverKey = useMemo(
+    () => JSON.stringify(covers.map((p) => [p.id, p.src, p.thumb, p.metadata?.srcSet, p.width, p.height])),
+    [covers],
+  )
   const wrapper = useRef<HTMLDivElement>(null)
   // Nearby off-screen pictures can still steal bandwidth from the cover
   // despite loading="lazy". Keep their geometry, activate on scroll or decode.
-  const [mounted, prepareStory] = useState(() => (history.state?.y ?? 0) > 0)
-  useEffect(() => {
-    if (mounted) return
-    const reveal = () => prepareStory(true)
-    window.addEventListener('scroll', reveal, { once: true, passive: true })
-    return () => window.removeEventListener('scroll', reveal)
-  }, [mounted])
+  const { staged, mounted, onFirst } = useBelowFold()
+  // Sorting shooting days and pairing the two viewpoints serves only
+  // the chapters below. Keep those passes off the first photo's paint.
+  const { pairs, picks, ribbon } = useMemo(
+    () => (staged ? sequence(photos, settings.covers) : { pairs: [], picks: [], ribbon: [] }),
+    [staged, photos, settings.covers],
+  )
   const hasPair = pairs.length > 0
   const gates = useRef<HTMLElement>(null)
-  const nearGates = useApproach(gates, !hasPair, 0.82)
+  const nearGates = useApproach(gates, staged && !hasPair, 0.82)
   const hasRibbon = ribbon.length >= 4
   useLayoutEffect(() => {
-    const ambient = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting } of entries)
-        target.toggleAttribute('data-resting', !isIntersecting)
-    })
+    if (!staged) return
+    // The story's light extends a full screen underneath the opaque cover.
+    // Watch the paper itself and ignore edge contact at the viewport bottom.
+    const ambient = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries)
+          target.toggleAttribute('data-resting', !isIntersecting)
+      },
+      { rootMargin: '0px 0px -1px' },
+    )
     wrapper.current
-      ?.querySelectorAll('.sunlight, .story, .hero, .indexes, .duet')
+      ?.querySelectorAll('.story, .ribbon, .hero, .indexes, .duet')
       .forEach((el) => ambient.observe(el))
     return () => ambient.disconnect()
-  }, [coverKey, hasPair, hasRibbon])
-  useLayoutEffect(() => observeHomeText(wrapper.current!), [hasPair, hasRibbon])
+  }, [staged, coverKey, hasPair, hasRibbon])
+  useLayoutEffect(
+    () => (staged ? observeHomeText(wrapper.current!) : undefined),
+    [staged, hasPair, hasRibbon],
+  )
   useLayoutEffect(() => {
-    if (!covers.length) return
-    const media = gsap.matchMedia(wrapper)
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      const hero = wrapper.current!.querySelector<HTMLElement>('.hero')!
-      const finder = hero.querySelector<HTMLButtonElement>('.finder')!
-      const tools = hero.querySelector<HTMLElement>('.cover-tools')!
-      // One print all the way from the opening shot to the page. The
-      // wrapper ends exactly one viewport later, even with a long intro.
-      const print = (small: boolean) => {
-        if (small === hero.hasAttribute('data-print')) return
-        hero.toggleAttribute('data-print', small)
-        tools.inert = small
-        finder.tabIndex = small ? 0 : -1
-      }
-      const travel = gsap.timeline({
-        scrollTrigger: {
-          trigger: '.prologue',
-          start: 'top top',
-          endTrigger: '.story',
-          end: 'top top',
-          invalidateOnRefresh: true,
-          scrub: true,
-          onUpdate: ({ progress }) => print(progress > 0.2),
-          onRefresh: ({ progress }) => print(progress > 0.2),
-        },
-      })
-      travel
-        .to(tools, { opacity: 0, yPercent: -3, duration: 0.205, ease: 'power1.out' }, 0)
-        .to(
-          hero,
-          {
-            duration: 0.76,
-            scale: () => {
-              if (innerWidth >= 851 && innerHeight < 600) return 0.16
-              if (innerHeight <= 500) return 0.166
-              if (innerHeight < 670) return 0.18
-              return innerWidth < 610 ? 0.218 : 0.205
-            },
-            ease: 'power2.inOut',
+    if (!staged || !covers.length || !gsap) return
+    return afterOpeningFrame(() => {
+      const media = gsap.matchMedia(wrapper)
+      media.add('(prefers-reduced-motion: no-preference)', () => {
+        const hero = wrapper.current!.querySelector<HTMLElement>('.hero')!
+        const finder = hero.querySelector<HTMLButtonElement>('.finder')!
+        const tools = hero.querySelector<HTMLElement>('.cover-tools')!
+        // One print all the way from the opening shot to the page. The
+        // wrapper ends exactly one viewport later, even with a long intro.
+        const print = (small: boolean) => {
+          if (small === hero.hasAttribute('data-print')) return
+          hero.toggleAttribute('data-print', small)
+          tools.inert = small
+          finder.tabIndex = small ? 0 : -1
+        }
+        const travel = gsap.timeline({
+          scrollTrigger: {
+            trigger: '.prologue',
+            start: 'top top',
+            endTrigger: '.story',
+            end: 'top top',
+            invalidateOnRefresh: true,
+            scrub: true,
+            onUpdate: ({ progress }) => print(progress > 0.2),
+            onRefresh: ({ progress }) => print(progress > 0.2),
           },
-          0,
-        )
-        .to(hero, { rotation: 3.65, duration: 0.5, ease: 'power2.inOut' }, 0)
-        .to(hero, { rotation: -2.9, duration: 0.36, ease: 'sine.inOut' }, 0.5)
-        .to(
-          hero,
-          {
-            yPercent: () => {
-              // Make room for the fixed bar and the raised corner on a
-              // shallow laptop window without cropping the centre print.
-              if (innerWidth >= 851 && innerHeight < 600)
-                return -50 + Math.max(0.245, (88 + innerWidth * 0.004) / innerHeight + 0.08) * 100
-              if (innerHeight <= 500) return -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
-              return innerWidth < 610 ? -26 : innerHeight < 700 ? -25.5 : -27.5
-            },
-            duration: 0.55,
-            ease: 'power1.in',
-          },
-          0.45,
-        )
-        .fromTo(
-          hero,
-          { '--paper-edge': 0 },
-          { '--paper-edge': 1, ease: 'power2.inOut', duration: 0.62 },
-          0.225,
-        )
-        .to('.frames', { scale: 1.064, yPercent: 1.8, duration: 0.68, ease: 'power2.out' }, 0)
-      gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
-        const side = i % 2 ? 1 : -1
-        const high = i === 0 || i === 3
-        travel.from(
-          el,
-          {
-            xPercent: side * (high ? -104 : 41),
-            y: () => -hero.offsetHeight * (high ? (i === 0 ? 0.34 : 0.52) : 0.6),
-            z: high ? -340 : -180,
-            rotation: side * (high ? 19 : 11),
-            rotationY: -side * 39,
-            ease: high ? 'sine.out' : 'power2.out',
-            duration: high ? 0.66 : 0.51,
-          },
-          high ? 0.16 : 0.31,
-        )
-      })
-      travel.to({}, { duration: 1 }, 0)
-      if (!history.state?.y)
-        gsap.from('.indexes .desk-object', {
-          rotation: -10,
-          yPercent: 22,
-          opacity: 0,
-          stagger: 0.17,
-          duration: 0.78,
-          ease: 'power2.out',
-          scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
         })
-      return () => print(false)
+        travel
+          .to(tools, { opacity: 0, yPercent: -3, duration: 0.205, ease: 'power1.out' }, 0)
+          .to(
+            hero,
+            {
+              duration: 0.76,
+              scale: () => {
+                if (innerWidth >= 851 && innerHeight < 600) return 0.16
+                if (innerHeight <= 500) return 0.166
+                if (innerHeight < 670) return 0.18
+                return innerWidth < 610 ? 0.218 : 0.205
+              },
+              ease: 'power2.inOut',
+            },
+            0,
+          )
+          .to(hero, { rotation: 3.65, duration: 0.5, ease: 'power2.inOut' }, 0)
+          .to(hero, { rotation: -2.9, duration: 0.36, ease: 'sine.inOut' }, 0.5)
+          .to(
+            hero,
+            {
+              yPercent: () => {
+                // Make room for the fixed bar and the raised corner on a
+                // shallow laptop window without cropping the centre print.
+                if (innerWidth >= 851 && innerHeight < 600)
+                  return -50 + Math.max(0.245, (88 + innerWidth * 0.004) / innerHeight + 0.08) * 100
+                if (innerHeight <= 500) return -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
+                return innerWidth < 610 ? -26 : innerHeight < 700 ? -25.5 : -27.5
+              },
+              duration: 0.55,
+              ease: 'power1.in',
+            },
+            0.45,
+          )
+          .fromTo(
+            hero,
+            { '--paper-edge': 0 },
+            { '--paper-edge': 1, ease: 'power2.inOut', duration: 0.62 },
+            0.225,
+          )
+          .to('.frames', { scale: 1.064, yPercent: 1.8, duration: 0.68, ease: 'power2.out' }, 0)
+        gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
+          const side = i % 2 ? 1 : -1
+          const high = i === 0 || i === 3
+          travel.from(
+            el,
+            {
+              xPercent: side * (high ? -104 : 41),
+              y: () => -hero.offsetHeight * (high ? (i === 0 ? 0.34 : 0.52) : 0.6),
+              z: high ? -340 : -180,
+              rotation: side * (high ? 19 : 11),
+              rotationY: -side * 39,
+              ease: high ? 'sine.out' : 'power2.out',
+              duration: high ? 0.66 : 0.51,
+            },
+            high ? 0.16 : 0.31,
+          )
+        })
+        travel.to({}, { duration: 1 }, 0)
+        if (!history.state?.y)
+          gsap.from('.indexes .desk-object', {
+            rotation: -10,
+            yPercent: 22,
+            opacity: 0,
+            stagger: 0.17,
+            duration: 0.78,
+            ease: 'power2.out',
+            scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
+          })
+        return () => print(false)
+      })
+      return () => media.revert()
     })
-    return () => media.revert()
-  }, [coverKey, pairs.length, photos])
+  }, [staged, coverKey, pairs.length, photos, gsap])
   return (
-    <div className="home" ref={wrapper} data-staging={!mounted || undefined}>
+    <div className="home" ref={wrapper} data-still={!gsap || undefined} data-staging={!mounted || undefined}>
       <div className="prologue">
         <div className="print-path">
-          <Hero key={coverKey} photos={covers} open={open} onFirst={prepareStory} />
+          <Hero key={coverKey} photos={covers} open={open} onFirst={onFirst} />
         </div>
-        <StoryAlbum
-          photos={photos}
-          open={open}
-          intro={settings.intro}
-          picks={picks}
-          covers={covers}
-          mounted={mounted}
-        />
+        {staged ? (
+          <StoryAlbum
+            photos={photos}
+            open={open}
+            intro={settings.intro}
+            picks={picks}
+            covers={covers}
+            mounted={mounted}
+          />
+        ) : (
+          <section className="story" aria-hidden="true" />
+        )}
       </div>
-      <Diptychs pairs={pairs} open={open} photos={photos} />
-      {!hasPair && (
-        <section ref={gates} className="gates">
-          {[
-            ['teacher', '我的镜头', 'Through my eyes', 'h2'],
-            ['kids', '小小摄影师', 'Through their eyes', 'k1'],
-          ].map(([path, title, en, id]) => {
-            const photo =
-              photos.find((p) => p.id === id && p.category === path) ||
-              photos.find((p) => p.category === path)
-            return (
-              <a className="gate" href={'#/' + path} key={path}>
-                {photo && (
-                  <picture>
-                    <img
-                      width={photo.width}
-                      height={photo.height}
-                      src={nearGates ? photo.src : undefined}
-                      srcSet={
-                        nearGates && typeof photo.metadata?.srcSet === 'string'
-                          ? photo.metadata.srcSet
-                          : undefined
-                      }
-                      sizes="(max-width: 700px) 86vw, 40vw"
-                      alt=""
-                      loading="lazy"
-                    />
-                  </picture>
-                )}
-                <div>
-                  <em>{en}</em>
-                  <h2>
-                    {title} <ArrowUpRight />
-                  </h2>
-                </div>
-              </a>
-            )
-          })}
-        </section>
+      {staged && (
+        <>
+          <Diptychs pairs={pairs} open={open} photos={photos} />
+          {!hasPair && (
+            <section ref={gates} className="gates">
+              {[
+                ['teacher', '我的镜头', 'Through my eyes', 'h2'],
+                ['kids', '小小摄影师', 'Through their eyes', 'k1'],
+              ].map(([path, title, en, id]) => {
+                const photo =
+                  photos.find((p) => p.id === id && p.category === path) ||
+                  photos.find((p) => p.category === path)
+                return (
+                  <a className="gate" href={'#/' + path} key={path}>
+                    {photo && (
+                      <picture>
+                        {nearGates ? (
+                          <PrintDetail
+                            key={photo.src}
+                            photo={photo}
+                            width={photo.width}
+                            height={photo.height}
+                            sizes="(max-width: 700px) 86vw, 40vw"
+                            alt=""
+                            loading="lazy"
+                          />
+                        ) : (
+                          <img width={photo.width} height={photo.height} alt="" />
+                        )}
+                      </picture>
+                    )}
+                    <div>
+                      <em>{en}</em>
+                      <h2>
+                        {title} <ArrowUpRight />
+                      </h2>
+                    </div>
+                  </a>
+                )
+              })}
+            </section>
+          )}
+          <PhotoRibbon photos={ribbon} open={open} />
+          <HomeLinks photos={photos} />
+        </>
       )}
-      <PhotoRibbon photos={ribbon} open={open} />
-      <HomeLinks photos={photos} />
     </div>
   )
 }

@@ -77,10 +77,24 @@ try {
     executablePath:
       process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   })
-  for (const entry of ['home', 'restore', 'find', 'retry', 'kids/colors', 'opaque']) {
+  for (const entry of [
+    'home',
+    'restore',
+    'find',
+    'retry',
+    'kids/colors',
+    'opaque',
+    'admin',
+    'transfer',
+    'handoff',
+    'quicknav',
+    'timeline',
+    'cors',
+    'back',
+  ]) {
     const p = await browser.newPage({
       viewport: { width: 390, height: 844 },
-      reducedMotion: 'reduce',
+      reducedMotion: entry === 'timeline' ? 'no-preference' : 'reduce',
       serviceWorkers: 'block',
     })
     await p.routeWebSocket('**/*', (socket) => socket.close())
@@ -97,6 +111,29 @@ try {
       copies = 0
     const { promise, resolve } = Promise.withResolvers()
     const older = Promise.withResolvers()
+    const catalogModule = Promise.withResolvers()
+    const late = Promise.withResolvers()
+    const next = Promise.withResolvers()
+    const timeline = entry === 'timeline'
+    if (timeline)
+      await p.route(local + '/**/homeMotion-*.js', async (r) => {
+        await late.promise
+        await r.continue()
+      })
+    const transfer = entry === 'transfer'
+    if (transfer || timeline)
+      await p.addInitScript(() => {
+        Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+      })
+    const denied = entry === 'cors'
+    const back = entry === 'back'
+    const studio = entry === 'admin'
+    const handoff = entry === 'handoff'
+    const search = entry === 'find' || entry === 'quicknav'
+    await p.route(local + '/**/arrival-*.js', async (r) => {
+      await catalogModule.promise
+      await r.continue()
+    })
     await p.route(local + '/**/runtime-*.js', async (r) => {
       await promise
       await r.continue()
@@ -107,7 +144,8 @@ try {
         const sequence = ++reads
         if (entry === 'retry' && sequence === 1) return r.fulfill({ status: 503, headers })
         if (entry === 'home' && sequence === 2) await older.promise
-        if (entry === 'home' && sequence >= 3)
+        if (back && sequence === 2) await next.promise
+        if ((entry === 'home' && sequence >= 3) || ((back || handoff) && sequence >= 2))
           return r.fulfill({
             json: { ...catalogue, photos: catalogue.photos.filter((p) => p.id !== 'h2') },
             headers,
@@ -117,10 +155,14 @@ try {
       if (url.endsWith('/rpc/childhood_public_film')) return r.fulfill({ body: 'null', headers })
       if (url.endsWith('/rpc/childhood_public_settings')) {
         copies++
+        if (search || (entry === 'home' && copies === 3)) await late.promise
         return r.fulfill({ json: settings, headers })
       }
       const name = new URL(url).pathname.slice(1)
       images.push(name)
+      if (denied && images.filter((n) => n === name).length === 1) return r.abort('failed')
+      if (transfer && name === 'h2.webp') await late.promise
+      if (transfer && name === 'h1.webp') await next.promise
       if (!permitted.test(name)) return r.abort()
       return r.fulfill({
         path: 'public/photos/' + name,
@@ -129,25 +171,129 @@ try {
         contentType: 'image/webp',
       })
     })
-    const target = entry === 'restore' ? 'h1' : 'h2'
+    const target = entry === 'restore' || handoff ? 'h1' : 'h2'
     if (entry === 'restore') await p.addInitScript(() => history.replaceState({ slide: 1 }, ''))
-    const beforeReact = p.waitForResponse(api, { timeout: 7000 })
+    const copyURL = host + '/rest/v1/rpc/childhood_public_settings'
+    const beforeCode = studio
+      ? p.waitForRequest(local + '/**/AdminGate-*.js', { timeout: 7000 })
+      : Promise.all([
+          p.waitForResponse(api, { timeout: 7000 }),
+          search
+            ? p.waitForRequest(copyURL, { timeout: 7000 })
+            : p.waitForResponse(copyURL, { timeout: 7000 }),
+        ])
+    const initial = handoff ? 'h2' : target
+    const prints = [initial + '-t.webp', initial + '.webp']
+    const early = entry === 'home' || entry === 'restore' || handoff || timeline || back || denied
+    const beforeReact = denied
+      ? Promise.all(
+          prints.map((name) =>
+            p.waitForEvent('requestfailed', {
+              predicate: (req) => req.url() === host + '/' + name,
+              timeout: 7000,
+            }),
+          ),
+        )
+      : transfer
+        ? Promise.all(prints.map((name) => p.waitForRequest(host + '/' + name, { timeout: 7000 })))
+        : early &&
+          Promise.all(
+            prints.map((name) =>
+              p.waitForResponse(host + '/' + name, { timeout: 7000 }).then((response) => response.finished()),
+            ),
+          )
     try {
       await p.goto(
-        site.resolvedUrls.local[0] + '#/' + (colors ? 'kids/colors' : entry === 'find' ? 'find' : ''),
+        site.resolvedUrls.local[0] +
+          '#/' +
+          (colors ? 'kids/colors' : studio || entry === 'find' ? entry : ''),
         {
           waitUntil: 'commit',
         },
       )
-      await beforeReact
+      await beforeCode
+      assert.deepEqual(images, [], 'Do not guess a media URL before permission filtering')
+      catalogModule.resolve()
+      if (beforeReact) await beforeReact
       assert.equal(await p.locator('#root:empty').count(), 1)
-      assert.deepEqual(images, [])
+      if (entry === 'home') {
+        assert.equal(
+          await p
+            .locator(
+              'link[rel="modulepreload"][href*="/Home-"],link[rel="modulepreload"][href*="/homeMotion-"]',
+            )
+            .count(),
+          0,
+          'Leave the first round trip for the menu and the selected photo',
+        )
+      }
+      assert.deepEqual(
+        images.slice().sort(),
+        early || transfer ? prints : [],
+        'Only the authorized initial cover',
+      )
+      if (handoff)
+        await p.evaluate(() => {
+          location.hash = '#/admin'
+        })
     } finally {
+      catalogModule.resolve()
       resolve()
     }
     if (entry === 'retry') await p.getByRole('button', { name: '重新加载' }).click()
-    if (entry === 'find') await p.locator('.contact button').first().waitFor()
-    else if (colors) {
+    if (search) {
+      // A slow letter must not hold the search room hostage, but the
+      // home route still waits for its real selection of covers.
+      try {
+        if (entry === 'quicknav') {
+          await p.locator('.opening-wait[data-room="#/"]').waitFor({ timeout: 5500 })
+          await p.keyboard.press('/')
+        }
+        await p.locator('.contact button').first().waitFor({ timeout: 6000 })
+        await p.evaluate(() => {
+          location.hash = '#/'
+        })
+        await p.locator('.opening-wait[data-room="#/"]').waitFor({ timeout: 3000 })
+        assert.equal(await p.locator('.hero').count(), 0)
+      } finally {
+        late.resolve()
+      }
+    }
+    if (transfer) {
+      try {
+        await p.locator('.hero[data-phase=preview] .live img').waitFor({ state: 'attached', timeout: 7000 })
+      } finally {
+        late.resolve()
+      }
+    }
+    if (timeline) {
+      // The scroll choreography is still on the wire. The complete
+      // opening, including both original durations, is already available.
+      try {
+        await p.locator('.home[data-still] .hero[data-phase=ready] .mast').waitFor({ timeout: 6500 })
+        const timings = await p.evaluate(() =>
+          ['.hero .frames', '.hero .live.first', '.hero .live.first img'].map((q) => {
+            const style = getComputedStyle(document.querySelector(q))
+            return [style.animationName, style.animationDuration]
+          }),
+        )
+        assert.deepEqual(timings, [
+          ['first-exposure', '2.5s'],
+          ['focus-cover', '2.1s'],
+          ['inhale', '16s'],
+        ])
+      } finally {
+        late.resolve()
+      }
+      await p.locator('.home:not([data-still]) .story-note').waitFor({ timeout: 5000 })
+    }
+    if (studio || handoff) {
+      await p.locator('.adm-login button:enabled').waitFor({ timeout: 8000 })
+      await p.evaluate(() => window.dispatchEvent(new Event('online')))
+      assert.deepEqual([reads, copies, images.length], handoff ? [1, 1, 2] : [0, 0, 0])
+      await p.getByRole('link', { name: '返回网站' }).click()
+    }
+    if (colors) {
       const picker = p.locator('.picker img[data-print-source]')
       if (entry === 'opaque') {
         await p.getByText('此图暂时无法取色，可换一张').waitFor()
@@ -175,17 +321,91 @@ try {
       const image = p.locator('.hero[data-phase=ready] .live img')
       await image.waitFor()
       assert.equal(await image.getAttribute('alt'), target)
+      if (early || transfer) {
+        if (denied) {
+          assert.equal(await image.getAttribute('crossorigin'), null)
+          assert.deepEqual(
+            images.filter((name) => prints.includes(name)).sort(),
+            [...prints, ...prints].sort(),
+          )
+        } else assert.deepEqual(images.filter((name) => prints.includes(name)).sort(), prints)
+      }
       assert.equal(
         images.filter((name) => name === target + '.webp').length,
-        1,
-        'only one request for the no-store cover',
+        denied ? 2 : 1,
+        'only one request for the no-store cover per allowed mode',
       )
     }
-    assert.equal(reads, entry === 'retry' ? 2 : 1)
+    assert.equal(reads, entry === 'retry' || handoff ? 2 : 1)
     assert.equal(copies, reads)
+    if (back) {
+      await p.evaluate(() => {
+        location.hash = '#/admin'
+      })
+      await p.locator('.adm-login button:enabled').waitFor()
+      await p.evaluate(() => window.dispatchEvent(new Event('online')))
+      assert.equal(reads, 1)
+      const resumed = p.waitForRequest(api)
+      try {
+        await p.goBack()
+        await resumed
+        await p.locator('.opening-wait').waitFor()
+        assert.equal(await p.locator('.hero').count(), 0)
+      } finally {
+        next.resolve()
+      }
+      await p.locator('.hero[data-phase=ready] .live img[alt="h1"]').waitFor()
+      assert.deepEqual([reads, copies, images.filter((n) => n === 'h2.webp').length], [2, 2, 1])
+    }
+    if (transfer) {
+      // Reuse the exact proof and full exposure across picker, viewer and zoom.
+      await p.locator('.take-up').click()
+      await p
+        .locator('.negative-strip img')
+        .first()
+        .evaluate((image) => image.decode())
+      await p.keyboard.press('Escape')
+      await p.locator('.frame-info').click()
+      await p.locator('.pv-slide[data-slot="0"] img.pv-loaded').waitFor()
+      await p.getByRole('button', { name: '放大', exact: true }).click()
+      await p.locator('.pv-stage[data-zoomed=true]').waitFor()
+      await p.locator('.pv-loading').waitFor({ state: 'hidden' })
+      assert.deepEqual(images.filter((name) => prints.includes(name)).sort(), prints)
+      await p.keyboard.press('Escape')
+      await p.keyboard.press('Escape')
+      await p.locator('.pv[open]').waitFor({ state: 'hidden' })
+      // Hold the next exposure. Its number is announced only after a delay,
+      // and only the existing picture can be active until it decodes.
+      const turning = p.locator('.winding-note')
+      try {
+        await p.getByRole('button', { name: '下一张封面' }).click()
+        await turning.getByText('正在显影').waitFor({ timeout: 4000 })
+        assert.equal(await p.locator('.hero .live img').getAttribute('alt'), 'h2')
+      } finally {
+        next.resolve()
+      }
+      await p.locator('.hero .live img[alt="h1"]').waitFor()
+      assert.equal(await turning.innerText(), '')
+      const usedEngine = () =>
+        p.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .some((r) => r.name.includes('/homeMotion-') || r.name.includes('/gsap-')),
+        )
+      assert(!(await usedEngine()))
+      await p.emulateMedia({ reducedMotion: 'no-preference' })
+      await p.waitForFunction(() =>
+        performance.getEntriesByType('resource').some((r) => r.name.includes('/homeMotion-')),
+      )
+      await p.evaluate(() => scrollTo(0, Math.round(innerHeight * 0.55)))
+      await p.locator('.hero[data-print]').waitFor({ state: 'attached' })
+      assert(await usedEngine())
+    }
     if (entry === 'home') {
       // Coalesce only notifications arriving before dispatch. A later revocation
       // must win even if the older authorized response arrives after it.
+      await p.locator('.frame-info').click()
+      await p.locator('.pv[open][data-print-id=h2]').waitFor()
       const pending = p.waitForRequest(api, { timeout: 7000 })
       await p.evaluate(() => {
         window.dispatchEvent(new Event('online'))
@@ -196,7 +416,12 @@ try {
       try {
         await p.evaluate(() => window.dispatchEvent(new Event('online')))
         await p.locator('.hero[data-phase=ready] .live img[alt="h1"]').waitFor({ timeout: 7000 })
+        // The letter for this read is still pending. A removed cover must
+        // already have vanished from the page and any active viewer.
+        assert.equal(await p.locator('.hero img[alt="h2"]').count(), 0)
+        assert.equal(await p.locator('.pv[open]').count(), 0)
       } finally {
+        late.resolve()
         older.resolve()
       }
       await (await oldRequest.response()).finished()
@@ -211,9 +436,28 @@ try {
     assert(!images.some((name) => !permitted.test(name)), 'No private or revoked file requests')
     await p.close()
   }
+  // If the browser loses the very first JS bundle there is no React root
+  // to show the ordinary retry screen. Preserve the chosen route on reload.
+  const cold = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+  await cold.route('**/*', (r) => {
+    if (new URL(r.request().url()).origin === local) return r.continue()
+    errors.push('Unexpected origin on direct admin retry')
+    return r.abort()
+  })
+  const runtime = local + '/**/runtime-*.js'
+  await cold.route(runtime, (r) => r.abort())
+  await cold.goto(site.resolvedUrls.local[0] + '#/admin', { waitUntil: 'domcontentloaded' })
+  const reload = cold.getByRole('button', { name: /重新加载/ })
+  await reload.waitFor({ timeout: 3000 })
+  assert.equal(await cold.locator('#root:empty').count(), 1)
+  await cold.unroute(runtime)
+  await reload.click()
+  await cold.locator('.adm-login button:enabled').waitFor({ timeout: 8000 })
+  assert.equal(await cold.locator('.opening-help:visible').count(), 0)
+  await cold.close()
   assert.deepEqual(errors, [])
   console.log(
-    'Connected opening, curated cover, coalesced refresh, late response after revocation, saved position, retry, colour sheet, resize and inaccessible pigments passed',
+    'Studio handoff and Back, entry retry, cover fallback, slow copy and scroll engine, connected opening, curated cover, coalesced refresh, late response after revocation, saved position, retry, colour sheet, resize and inaccessible pigments passed',
   )
 } finally {
   await browser?.close()

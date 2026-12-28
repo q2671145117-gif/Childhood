@@ -246,3 +246,51 @@ test('standalone public writing survives even when a child has no published phot
   assert.equal(groups.get('A')?.person.entries?.length, 1)
   assert.equal(groups.get('letter')?.person.letter, '未来的你')
 })
+
+test('同源展示图保持响应式尺寸与鉴权，区域提示不接受外部输入或改变下载链接', () => {
+  const base = 'https://example.invalid/functions/v1/childhood-media/media/sample-1/'
+  const src = base + 'display.webp'
+  const thumb = base + 'thumb.webp'
+  const medium = base + 'medium.webp'
+  const hint = '?forceFunctionRegion=ap-northeast-2'
+  const record = {
+    ...childPhoto,
+    src,
+    thumbSrc: new URL(thumb).pathname,
+    originalSrc: src,
+    ambientSrc: base + 'ambient.webp',
+    focusSrc: 'https://another.example/focus.webp',
+    srcSet: thumb + ' 384w, ' + medium + ' 1280w, ' + src + ' 1920w',
+    downloadSrc: src + '?download=1',
+  }
+  const input = { ...catalog, photos: [record] }
+  const [plain] = projectPublicArchive(input, archive).photos
+  assert.equal(plain.src, src)
+  const [routed] = projectPublicArchive(input, archive, 'ap-northeast-2').photos
+  assert.equal(routed.src, src + hint)
+  assert.equal(routed.thumb, thumb + hint)
+  assert.equal(routed.originalSrc, src + hint)
+  assert.equal(routed.metadata?.ambientSrc, record.ambientSrc + hint)
+  assert.equal(routed.metadata?.focusSrc, record.focusSrc)
+  assert.equal(routed.downloadSrc, record.downloadSrc)
+  assert.equal(
+    routed.metadata?.srcSet,
+    [thumb + hint + ' 384w', medium + hint + ' 1280w', src + hint + ' 1920w'].join(', '),
+  )
+  const invalid = [
+    src + '?token=bad',
+    src + hint,
+    src + '#bad',
+    src + '\n',
+    base + '../storage/v1/object/sign/fake',
+    src.replace('https://', 'https://username@'),
+  ]
+  assert.deepEqual(
+    projectPublicArchive(
+      { ...input, photos: invalid.map((src, n) => ({ ...record, src, id: String(n) })) },
+      archive,
+      'ap-northeast-2',
+    ).photos,
+    [],
+  )
+})

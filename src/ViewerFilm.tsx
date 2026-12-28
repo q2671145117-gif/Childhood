@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useEffect, useRef, useState, useLayoutEffect, useMemo } from 'react'
 import type { Photo } from './types'
 import { ratioOf } from './contactLayout'
@@ -75,7 +76,7 @@ function Seek({ list, index, select, wake, pause }: Omit<Props, 'playing'>) {
       />
       {held !== null && (
         <output style={{ left: 'clamp(78px,' + (100 * step) / (list.length - 1) + '%,100% - 78px)' }}>
-          {preview === step && <img src={list[step].thumb} alt="" />}
+          {preview === step && <Proof photo={list[step]} src={list[step].thumb} alt="" />}
           <strong>
             {step + 1} / {list.length}
           </strong>
@@ -95,7 +96,8 @@ export const Film = memo(function Film({ list, index, select, wake, pause, playi
   const picked = useSelection()
   const marked = useMemo(() => new Set(picked), [picked])
   const [width, resize] = useState(0)
-  const [scroll, shift] = useState(0)
+  const positioned = useRef(false)
+  const [{ start, end }, show] = useState({ start: 0, end: 0 })
   const stops = useMemo(() => {
     const result = [0]
     list.forEach((p, i) =>
@@ -108,8 +110,11 @@ export const Film = memo(function Film({ list, index, select, wake, pause, playi
   // The perforated emulsion follows the pictures on a short roll. On a
   // longer one both ends continue softly beyond the edge of the light table.
   const bleed = length + 2 * edge > width ? 0 : Math.max(0, edge - 28)
-  const start = frameAt(stops, scroll - edge - 155)
-  const end = frameAt(stops, scroll + width - edge + 155) + 1
+  function shift(left: number) {
+    const start = frameAt(stops, left - edge - 155)
+    const end = frameAt(stops, left + width - edge + 155) + 1
+    show((v) => (v.start === start && v.end === end ? v : { start, end }))
+  }
   useLayoutEffect(() => {
     const el = element.current!
     const measure = () => resize(el.clientWidth)
@@ -119,14 +124,19 @@ export const Film = memo(function Film({ list, index, select, wake, pause, playi
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
+    if (!width) return
     const el = element.current!
     if (el.contains(document.activeElement)) el.closest('dialog')?.focus({ preventScroll: true })
     const left = edge + (stops[index] + stops[index + 1] - width) / 2
     const smooth =
+      positioned.current &&
       Math.abs(el.scrollLeft - left) < el.clientWidth &&
       !matchMedia('(prefers-reduced-motion:reduce)').matches
     el.scrollTo({ left, behavior: smooth ? 'smooth' : 'instant' })
-    if (!smooth) shift(el.scrollLeft)
+    positioned.current = true
+    // Position the empty roll before mounting any thumbnails. An opening
+    // near the end must not fetch the head of the roll first.
+    shift(el.scrollLeft)
   }, [index, stops, width, edge])
   function release(id: number) {
     if (hand.current?.id !== id) return
@@ -200,7 +210,14 @@ export const Film = memo(function Film({ list, index, select, wake, pause, playi
                   tabIndex={n === index ? 0 : -1}
                   onClick={() => select(n)}
                 >
-                  <img src={photo.thumb} alt="" draggable={false} />
+                  <Proof
+                    photo={photo}
+                    src={photo.thumb}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    fetchPriority="low"
+                  />
                   {marked.has(photo.id) && (
                     <span className="pv-chosen" aria-hidden>
                       <Star lit />

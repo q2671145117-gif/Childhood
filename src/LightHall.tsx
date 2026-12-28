@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, Pause, Play, Scan } from 'lucide-react'
 import { ExhibitSpace } from './ExhibitSpace'
@@ -224,7 +225,7 @@ function Salon({ photos, open, dark }: GalleryProps & { dark: boolean }) {
           <ExhibitSpace {...{ w, h, eye, focus, floor, pitch, radius, travel, angle, position, dark }} />
         )}
         <div className="museum-glow" key={current.id} aria-hidden>
-          <img alt="" src={current.thumb} />
+          <Proof loading="lazy" photo={current} alt="" src={current.thumb} />
         </div>
         <div className="hall-atmosphere" />
         <div ref={camera} className="hall-camera">

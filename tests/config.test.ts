@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { connection } from '../src/cloud/config.ts'
+import { archiveRequest, readingRegion, settingsRequest } from '../src/cloud/requests.ts'
 
 const config = {
   VITE_SUPABASE_URL: 'https://childhood.example.org/',
@@ -29,5 +30,33 @@ test('阻止服务端密钥、特权令牌及带凭据的地址进入公开构�
     'https://childhood.example.org/?token=fake',
   ]) {
     assert.throws(() => connection({ ...config, VITE_PUBLIC_ARCHIVE_URL: url }))
+  }
+})
+
+test('只有正式站自己的标准入口使用区域路由，公共请求不带管理会话', () => {
+  const url = 'https://example123.supabase.co'
+  const api = url + '/functions/v1/archive'
+  const site = { url, archive: api, key: config.VITE_SUPABASE_PUBLISHABLE_KEY }
+  const repo = 'q2671145117-gif/Childhood'
+  const area = readingRegion(site, repo)
+  assert.equal(area, 'ap-northeast-2')
+  assert.equal(readingRegion(site, 'someone/fork'), undefined)
+  assert.equal(readingRegion({ ...site, archive: api + '/custom' }, repo), undefined)
+  assert.equal(
+    readingRegion({ ...site, archive: 'https://other.invalid/functions/v1/archive' }, repo),
+    undefined,
+  )
+  assert.equal(readingRegion(connection(config)!, repo), undefined)
+  const [address, read] = archiveRequest(api, area)
+  assert.equal(address, api + '?forceFunctionRegion=ap-northeast-2')
+  assert.equal(archiveRequest(api)[0], api)
+  const [copy, init] = settingsRequest(site)
+  assert.equal(copy, url + '/rest/v1/rpc/childhood_public_settings')
+  for (const request of [read, init]) {
+    assert.equal(request.cache, 'no-store')
+    assert.equal(request.credentials, 'omit')
+    assert.equal(request.referrerPolicy, 'no-referrer')
+    assert.equal(request.redirect, 'error')
+    assert(!new Headers(request.headers).has('Authorization'))
   }
 })

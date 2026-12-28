@@ -1,7 +1,6 @@
 import {
   Component,
   type ReactNode,
-  lazy,
   memo,
   Suspense,
   useCallback,
@@ -13,11 +12,13 @@ import {
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/caveat'
 import '@fontsource-variable/cormorant-garamond'
+import './fonts/labels.css'
 import './style.css'
 import { Camera } from './Marks'
 import { Header } from './Header'
 import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
+import { usesCopy } from './roomPlan'
 import {
   Home,
   Gallery,
@@ -27,6 +28,7 @@ import {
   Find,
   Screening,
   Viewer,
+  AdminGate,
   prepare,
   anticipateViewer,
 } from './rooms'
@@ -35,8 +37,11 @@ import { tray } from './selection'
 import { Presentation } from './scene'
 import { href, usePage } from './passage'
 
-prepare(location.hash, true)
-const Admin = lazy(() => import('./AdminGate'))
+// Avoid suspending a fresh lazy component for another paint delay when the
+// catalogue and the room finish within milliseconds of one another. The
+// header is interactive throughout. A failed import still reaches PageBoundary.
+const landing = href()
+const entrance = prepare(landing, true)
 const decode = (token = '') => {
   try {
     return decodeURIComponent(token)
@@ -100,14 +105,17 @@ function RoutePosition({ path, page }: { path: string; page: string }) {
 // re-index all the dates and people in the exhibition underneath it.
 const Exhibition = memo(function Exhibition({
   path,
-  library,
+  photos,
+  people,
+  settings,
   open,
 }: {
   path: string
-  library: ReturnType<typeof useLibrary>
+  photos: Photo[]
+  people: ReturnType<typeof useLibrary>['people']
+  settings?: ReturnType<typeof useLibrary>['settings']
   open: GalleryProps['open']
 }) {
-  const { photos, settings, people } = library
   const [, page = '', selection, reading] = path.split('/')
   const props = { photos, open, selection: decode(selection) }
   return page === 'teacher' || page === 'kids' ? (
@@ -125,6 +133,8 @@ const Exhibition = memo(function Exhibition({
     <Archive {...props} reading={reading} />
   ) : page === 'growth' ? (
     <Growth {...props} people={people} reading={reading} />
+  ) : !settings ? (
+    <Waiting path={path} />
   ) : page === 'future' ? (
     <Future letter={settings.letter} stamp={photos.find((p) => p.id === settings.covers[0])} />
   ) : (
@@ -178,11 +188,18 @@ function App() {
   }, [ready, warning, photos])
   const { path, present } = usePage()
   const [, page = ''] = path.split('/')
+  const [entered, enter] = useState(false)
+  useEffect(() => {
+    void entrance.then(() => enter(true))
+  }, [])
+  const copy = usesCopy(path)
+  const waiting = !ready || (!entered && path === landing) || (copy && library.waitingForCopy)
   const [view, setView] = useState<Light | null>(null)
   const last = useRef<Light | null>(null)
   const returning = useRef(false)
   useEffect(anticipateViewer, [])
   const show = useCallback<GalleryProps['open']>((list, index, mode) => {
+    void Viewer.prepare().catch(() => undefined)
     savePosition()
     history.pushState({ ...history.state, light: true }, '', location.href)
     returning.current = false
@@ -219,16 +236,26 @@ function App() {
     return (
       <PageBoundary>
         <Suspense fallback={<p className="empty">正在打开照片管理…</p>}>
-          {ready || cloud ? <Admin /> : <p className="empty">正在打开照片管理…</p>}
+          {(ready || cloud) && (entered || path !== landing) ? (
+            <AdminGate />
+          ) : (
+            <p className="empty">正在打开照片管理…</p>
+          )}
           <RoutePosition path={path} page={page} />
         </Suspense>
       </PageBoundary>
     )
   return (
     <>
-      <Header film={ready && !warning} covered={!!view} page={page} prepare={prepare} photos={photos} />
+      <Header
+        film={ready && !warning && !library.waitingForCopy}
+        covered={!!view}
+        page={page}
+        prepare={prepare}
+        photos={photos}
+      />
       <main key={path} tabIndex={-1}>
-        {!ready ? (
+        {waiting ? (
           <Waiting path={path} />
         ) : warning ? (
           <Unavailable message={warning} again={() => void refreshPublic()} />
@@ -236,14 +263,20 @@ function App() {
           <PageBoundary>
             <Suspense fallback={<Waiting path={path} />}>
               <Presentation.Provider value={present}>
-                <Exhibition path={path} library={library} open={show} />
+                <Exhibition
+                  path={path}
+                  photos={photos}
+                  people={library.people}
+                  settings={copy ? settings : undefined}
+                  open={show}
+                />
               </Presentation.Provider>
               <RoutePosition path={path} page={page} />
             </Suspense>
           </PageBoundary>
         )}
       </main>
-      {ready &&
+      {!waiting &&
         !warning &&
         !['teacher', 'kids', 'find', 'screening'].includes(page) &&
         path !== '#/dates' && (

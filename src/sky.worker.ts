@@ -6,13 +6,16 @@ function bank(width: number, height: number) {
   // around the prints while its weather stays at two different distances.
   const volume = new Float32Array(width * height)
   const image = new Uint8ClampedArray(width * height * 4)
+  // This curve is constant down a column. Keep double precision until
+  // the complete height sample is stored in the relief.
+  const lift = new Float64Array(width)
+  for (let i = 0; i < width; i++) lift[i] = 0.44 * Math.pow(Math.abs(2 * (i / width) - 1), 1.8)
   for (let j = 0; j < height; j++) {
     const y = j / height
     for (let i = 0; i < width; i++) {
       const x = i / width
       const puff = billow(13 * x, 4.8 * y)
-      const lift = 0.44 * Math.pow(Math.abs(2 * x - 1), 1.8)
-      const rim = y + lift - 0.745 + 0.4 * puff + 0.09 * noise(x * 28, y * 10) + 0.012 * (next() - 0.5)
+      const rim = y + lift[i] - 0.745 + 0.4 * puff + 0.09 * noise(x * 28, y * 10) + 0.012 * (next() - 0.5)
       volume[j * width + i] = rim
     }
   }

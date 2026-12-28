@@ -86,7 +86,11 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
     const timer = window.setTimeout(() => highlight(null), 1600)
     return () => clearTimeout(timer)
   }, [mark])
-  const [visible, update] = useState(() => dayWindow(rows, 0, size.height))
+  // The sheet already reserves its full height. On return, wait for the
+  // measured rows and saved scroll position before exposing any sources.
+  const [visible, update] = useState(() =>
+    history.state?.y > 0 ? { start: 0, end: 0 } : dayWindow(rows, 0, size.height),
+  )
   useLayoutEffect(() => {
     const el = sheet.current!
     const resize = () => {
@@ -111,6 +115,7 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
     const marked = anchor.current
     const pin = precise.current
     const measured = Math.abs(el.getBoundingClientRect().width - size.width) < 0.01
+    if (!measured && firstY.current > 0) return
     if (measured && pin) {
       // Reflow may move the selected photo into a different row.
       const row = rows.find((r) => r.end > pin.index)

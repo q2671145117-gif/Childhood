@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
+import { Proof, PrintDetail } from './Proof'
 import { PairLink } from './PairLink'
 import type { Pair } from './homeSequence'
 import { useApproach } from './useApproach'
@@ -20,14 +21,6 @@ function ExhibitionLink({ kids = false }: { kids?: boolean }) {
       {kids ? '小小摄影师' : '我的镜头'} <ArrowUpRight aria-hidden="true" />
     </a>
   )
-}
-
-function preview(p: Photo, sizes: string) {
-  return {
-    src: p.src,
-    srcSet: typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined,
-    sizes,
-  }
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -203,7 +196,8 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
               // leaves the corresponding photograph and link intact.
               return (
                 <span key={print.id} className={pose(i)}>
-                  <img
+                  <Proof
+                    photo={print}
                     loading="lazy"
                     decoding="async"
                     draggable={false}
@@ -212,13 +206,14 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
                     alt={active ? p.title : ''}
                   />
                   {near && active && print.src !== print.thumb && !print.src.startsWith('blob:') && (
-                    <img
+                    <PrintDetail
+                      photo={print}
                       key={print.src}
                       className="duet-detail"
                       alt=""
                       decoding="async"
                       draggable={false}
-                      {...preview(print, full ? large : small)}
+                      sizes={full ? large : small}
                       onLoad={(e) => e.currentTarget.toggleAttribute('data-ready', true)}
                       onError={(e) => e.currentTarget.removeAttribute('data-ready')}
                     />
@@ -282,7 +277,8 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
       >
         <div className="duet-light" aria-hidden="true">
           {pairs.map((duo, i) => (
-            <img
+            <Proof
+              photo={duo[reversed ? 'kids' : 'teacher']}
               key={duo.teacher.id}
               alt=""
               src={proof(duo[reversed ? 'kids' : 'teacher'], i)}

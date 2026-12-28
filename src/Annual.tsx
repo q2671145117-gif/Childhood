@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
 import { dateCover, dayLabel, yearPages, markedDates, type ArchiveSet } from './days'
@@ -48,7 +49,7 @@ function Stamp({
       {companions.length > 0 && (
         <span className="stamp-sleeve" aria-hidden>
           {companions.map((p) => (
-            <img key={p.id} src={p.thumb} alt="" decoding="async" />
+            <Proof photo={p} key={p.id} src={p.thumb} alt="" decoding="async" />
           ))}
         </span>
       )}

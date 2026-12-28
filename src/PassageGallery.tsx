@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Play, Pause, Scan } from 'lucide-react'
 import type { GalleryProps } from './types'
@@ -187,7 +188,7 @@ function Currents({ photos, open }: GalleryProps) {
   return (
     <>
       <div className="passage-sky" aria-hidden="true">
-        <img alt="" src={selected.thumb} key={selected.thumb} />
+        <Proof photo={selected} alt="" src={selected.thumb} key={selected.thumb} />
         {Array.from({ length: 54 }, (_, i) => (
           <i
             key={i}

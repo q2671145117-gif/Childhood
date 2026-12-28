@@ -1,3 +1,4 @@
+import { Proof, useExposure } from './Proof'
 import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import {
   ArrowRight,
@@ -81,7 +82,9 @@ function FrameNumber({ list, index, go }: { list: Photo[]; index: number; go: (n
       }}
     >
       <div className="pv-proof" aria-live="polite" aria-atomic="true">
-        <div>{candidate && proof === candidate && <img src={candidate.thumb} alt="" />}</div>
+        <div>
+          {candidate && proof === candidate && <Proof photo={candidate} src={candidate.thumb} alt="" />}
+        </div>
         <div>
           {candidate ? (
             <>
@@ -139,10 +142,14 @@ function Exposure({
   onStatus?: (state: FrameReadiness) => void
   preparing: boolean
 }) {
-  const srcSet = typeof photo.metadata?.srcSet === 'string' ? photo.metadata.srcSet : undefined
+  const { anonymous, srcSet, retry } = useExposure(photo)
   const full = photo.originalSrc || photo.src
   const [display, setDisplay] = useState<'waiting' | 'ready' | 'error'>('waiting')
   const [detail, setDetail] = useState<'waiting' | 'ready' | 'error'>('waiting')
+  // A rotation can promote the responsive cover to the zoom source after
+  // the viewer has already mounted. Keep its request mode on the new layer.
+  const [detailOpaque, setDetailOpaque] = useState(false)
+  const matchDetail = anonymous && full === photo.src && !detailOpaque
   const requestDetail = (zoom.k > 1 || detail === 'ready') && (full !== photo.src || !!srcSet)
   const status = requestDetail ? detail : display
   useLayoutEffect(() => {
@@ -163,8 +170,10 @@ function Exposure({
   return (
     <>
       <div style={{ transform: translate(zoom.x, zoom.y) + ' scale(' + zoom.k + ')' }}>
-        <img
+        <Proof
+          photo={photo}
           src={photo.thumb}
+          fetchPriority={active ? 'high' : 'low'}
           alt={
             typeof photo.metadata?.alt === 'string' && photo.metadata.alt ? photo.metadata.alt : photo.title
           }
@@ -176,23 +185,26 @@ function Exposure({
             draggable="false"
             fetchPriority={active ? 'high' : 'low'}
             decoding="async"
+            crossOrigin={anonymous ? 'anonymous' : undefined}
             sizes={srcSet ? 'min(100vw, ' + (100 * photo.width) / photo.height + 'vh)' : undefined}
             srcSet={srcSet}
             src={photo.src}
             className={display === 'ready' ? 'pv-loaded' : undefined}
             onLoad={(e) => developed(e.currentTarget, () => setDisplay('ready'))}
-            onError={() => setDisplay('error')}
+            onError={() => (anonymous ? retry() : setDisplay('error'))}
           />
         )}
         {requestDetail && detail !== 'error' && (
           <img
             alt=""
             draggable="false"
+            crossOrigin={matchDetail ? 'anonymous' : undefined}
             src={full}
+            fetchPriority="high"
             decoding="async"
             className={detail === 'ready' ? 'pv-loaded' : undefined}
             onLoad={(e) => developed(e.currentTarget, () => setDetail('ready'))}
-            onError={() => setDetail('error')}
+            onError={() => (matchDetail ? setDetailOpaque(true) : setDetail('error'))}
           />
         )}
       </div>
@@ -206,7 +218,10 @@ function Exposure({
           type="button"
           className="pv-retry"
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
+          onClick={(event) => {
+            // The retry button is about to unmount. Keep keyboard controls
+            // on the open print instead of dropping focus onto the page.
+            event.currentTarget.closest('dialog')?.focus({ preventScroll: true })
             if (display === 'error') setDisplay('waiting')
             if (detail === 'error') setDetail('waiting')
           }}
@@ -697,7 +712,7 @@ export default function Viewer({
         break
       case 'Escape':
         if (details) setDetails(false)
-        else if (zoom.k > 1) magnify(1)
+        else if (view.current.k > 1) magnify(1)
         else onClose()
         break
       default:
@@ -746,7 +761,7 @@ export default function Viewer({
         onLostPointerCapture={release}
       >
         <div className="pv-track" ref={track}>
-          {(previous ? [-1, 0, 1, null] : many ? [-1, 0, 1] : [0]).map((slot) => {
+          {(previous ? [0, -1, 1, null] : many ? [0, -1, 1] : [0]).map((slot) => {
             const item = slot === null ? previous! : list[wrap(index + slot)]
             return (
               <div
@@ -756,12 +771,20 @@ export default function Viewer({
                 key={list.length === 2 && slot === -1 ? item.id + '/copy' : item.id}
                 style={{ left: slot === null ? 0 : 'calc(' + slot * 100 + '% + ' + slot * gap + 'px)' }}
               >
-                <img className="pv-spill" src={item.thumb} alt="" draggable={false} aria-hidden />
+                <Proof
+                  photo={item}
+                  className="pv-spill"
+                  src={item.thumb}
+                  fetchPriority={slot === 0 ? 'high' : 'low'}
+                  alt=""
+                  draggable={false}
+                  aria-hidden
+                />
                 <Exposure
                   photo={item}
                   active={slot === 0}
                   zoom={slot === 0 ? zoom : original}
-                  prefetch={slot !== null && (prefetch || (slot === 1 && playing))}
+                  prefetch={slot !== null && (prefetch || (slot === 1 && playing && projection.ready))}
                   preparing={playing && slot !== null && slot >= 0}
                   onStatus={slot === 0 ? projection.monitor : slot === 1 ? projection.queue : undefined}
                 />

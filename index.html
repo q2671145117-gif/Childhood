@@ -27,6 +27,26 @@
         background: var(--darkroom);
         min-height: 100vh;
       }
+      #root:not(:empty) ~ .opening-help,
+      .opening-help[hidden] {
+        display: none;
+      }
+      .opening-help {
+        position: fixed;
+        z-index: 2;
+        bottom: calc(7svh + env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 12px 20px;
+        border: 1px solid #ffefcb88;
+        border-radius: 28px;
+        background: #162931cc;
+        white-space: nowrap;
+        color: #fff4dc;
+        font: 14px/1.5 sans-serif;
+        letter-spacing: 0.07em;
+        cursor: pointer;
+      }
       /* The first exposure lives in the document, even before the catalogue
          or any font has arrived. Decoding the photo always wins the race. */
       .darkroom {
@@ -349,6 +369,28 @@
         <circle class="sun" cx="48" cy="48" r="25" fill="url(#aperture-light)" stroke="none" />
       </svg>
     </div>
+    <button class="opening-help" type="button" hidden>页面载入较慢，点此重新加载</button>
+    <noscript><p class="opening-help">请开启 JavaScript 后浏览相册</p></noscript>
+    <script>
+      // Only the entry module itself can fail before React's retry screen.
+      // Let a slow download continue and never retry a paid read automatically.
+      {
+        const retry = document.querySelector('.opening-help')
+        const offer = () => {
+          if (document.getElementById('root').childElementCount) return
+          retry.hidden = false
+          retry.onclick = () => location.reload()
+        }
+        const failed = (event) => {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') offer()
+        }
+        window.addEventListener('error', failed, true)
+        window.setTimeout(() => {
+          window.removeEventListener('error', failed, true)
+          offer()
+        }, 12000)
+      }
+    </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,76 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { coverSizes, firstPrint } from './cloud/firstCover'
+import type { Photo } from './types'
+
+// Keep the prepared element only for the lifetime of its own frame. Even a
+// detached responsive image will otherwise request new files on rotation.
+export function FirstPicture({
+  photo,
+  target,
+  alt = '',
+  preview,
+  failed,
+  children,
+  source,
+}: {
+  photo: Photo
+  target?: RefObject<HTMLImageElement | null>
+  alt?: string
+  preview?: (value: boolean) => void
+  failed?: (value: boolean) => void
+  children: ReactNode
+  source?: string
+}) {
+  const [initial] = useState(() => {
+    const image = firstPrint(photo)?.[preview ? 'proof' : 'detail']
+    // Do not append a failed CORS request. The normal opaque fallback
+    // starts directly, including on engines which retry on insertion.
+    return image?.complete && image.currentSrc && !image.naturalWidth ? undefined : image
+  })
+  const anchor = useRef<HTMLTemplateElement>(null)
+  // A later publication can edit a title without replacing its image.
+  const variants = typeof photo.metadata?.srcSet === 'string' ? photo.metadata.srcSet : ''
+  const image =
+    initial &&
+    (preview
+      ? initial.src === photo.thumb
+      : initial.src === photo.src && initial.srcset === variants && initial.sizes === coverSizes(photo))
+      ? initial
+      : undefined
+  useLayoutEffect(() => {
+    if (!image) return
+    const picture = image.parentElement!
+    anchor.current!.before(picture)
+    const show = () => preview?.(true)
+    const retry = () => failed?.(true)
+    if (preview) {
+      image.addEventListener('load', show)
+      image.addEventListener('error', retry)
+      if (image.complete && image.currentSrc) image.naturalWidth ? show() : retry()
+    }
+    return () => {
+      image.removeEventListener('load', show)
+      image.removeEventListener('error', retry)
+      picture.remove()
+      // A suspended room can synchronously reattach the print.
+      queueMicrotask(() => {
+        if (!image.isConnected && (!image.complete || (image.naturalWidth && image.srcset))) {
+          image.removeAttribute('src')
+          image.removeAttribute('srcset')
+        }
+      })
+    }
+  }, [image, preview, failed])
+  useLayoutEffect(() => {
+    if (!image) return
+    image.alt = alt
+    if (source) image.dataset.printSource = source
+    else delete image.dataset.printSource
+    if (!target) return
+    target.current = image
+    return () => {
+      if (target.current === image) target.current = null
+    }
+  }, [image, target, alt, source])
+  return image ? <template ref={anchor} /> : <picture>{children}</picture>
+}

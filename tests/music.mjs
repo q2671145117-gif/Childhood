@@ -97,7 +97,7 @@ try {
     assert(await page.evaluate(() => outputs[0].settled), 'music must wait for the aperture and cover')
     await page.locator('.sound-invite').waitFor({ state: 'detached' })
     await page.getByRole('button', { name: '下一张封面' }).click()
-    await page.locator('.switch span', { hasText: '02' }).waitFor()
+    await page.locator('.take-up > span:first-child', { hasText: '02' }).waitFor()
     await page.evaluate(() => {
       location.hash = '#/kids'
     })

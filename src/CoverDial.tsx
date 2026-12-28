@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, Pause, Play, ChevronUp } from 'lucide-react'
 import type { Photo } from './types'
@@ -7,14 +8,26 @@ type DialProps = {
   photos: Photo[]
   index: number
   busy: boolean
+  turning?: number
   playing: boolean
   play: (next: boolean) => void
   pick: (i: number) => void
   move: (step: number, automatic?: boolean) => void
 }
 
-export default function CoverDial({ photos, index, busy, playing, play, pick, move }: DialProps) {
+export default function CoverDial({ photos, index, busy, turning, playing, play, pick, move }: DialProps) {
   const [expanded, unroll] = useState(false)
+  const [waiting, wait] = useState<number>()
+  // The old print and its caption stay on the wall until the next is
+  // decoded. Signal a slow change without flashing on a warm one.
+  useEffect(() => {
+    if (turning === undefined) {
+      wait(undefined)
+      return
+    }
+    const timer = window.setTimeout(() => wait(turning), 400)
+    return () => window.clearTimeout(timer)
+  }, [turning])
   const dial = useRef<HTMLDivElement>(null)
   const sprockets = useRef<HTMLDivElement>(null)
   const open = useRef<HTMLButtonElement>(null)
@@ -168,6 +181,16 @@ export default function CoverDial({ photos, index, busy, playing, play, pick, mo
         <span>{pad(photos.length)}</span>
         <ChevronUp />
       </button>
+      <span className="winding-note" role="status" aria-atomic>
+        {!expanded && turning !== undefined && waiting === turning && (
+          <span>
+            <svg aria-hidden viewBox="0 0 22 22" fill="currentColor">
+              <path d="M11 0Q12 10 22 11Q12 12 11 22Q10 12 0 11Q10 10 11 0Z" />
+            </svg>
+            <b>{pad(turning + 1)}</b> 正在显影
+          </span>
+        )}
+      </span>
       {expanded && (
         <div
           className="negative-strip"
@@ -209,7 +232,7 @@ export default function CoverDial({ photos, index, busy, playing, play, pick, mo
               }}
               title={p.title}
             >
-              <img loading="lazy" src={p.thumb} alt="" draggable={false} />
+              <Proof photo={p} loading="lazy" src={p.thumb} alt="" draggable={false} />
               <b>{pad(i + 1)}</b>
             </button>
           ))}

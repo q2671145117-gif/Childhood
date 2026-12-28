@@ -1,5 +1,6 @@
+import { Proof } from './Proof'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { gsap } from 'gsap'
+import { afterOpeningFrame, useHomeMotion } from './useHomeMotion'
 import { Sunlight } from './Sunlight'
 import { SummerSeeds } from './SummerSeeds'
 import { memoryRoll } from './homeSequence'
@@ -8,6 +9,7 @@ import type { GalleryProps, Photo } from './types'
 import './storyAlbum.css'
 
 function Flight({ trip }: { trip: number }) {
+  const gsap = useHomeMotion()
   const replay = useRef<gsap.core.Tween | null>(null)
   const flight = useRef<SVGSVGElement>(null)
   const trail = 'M0 101 C127 165 295 103 271 45 C246 -12 171 53 239 91 S437 148 603 17'
@@ -24,29 +26,32 @@ function Flight({ trip }: { trip: number }) {
       plane.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')')
       path.setAttribute('stroke-dashoffset', String(1 - progress))
     }
-    const match = gsap.matchMedia()
     move(0.995)
-    match.add('(prefers-reduced-motion: no-preference)', () => {
-      const state = { progress: 0.01 }
-      move(state.progress)
-      replay.current = gsap.to(state, {
-        progress: 0.995,
-        duration: 1.32,
-        ease: 'sine.inOut',
-        onUpdate: () => move(state.progress),
-        scrollTrigger: {
-          trigger: svg,
-          start: 'center 98%',
-          toggleActions: 'play none none reverse',
-        },
+    if (!gsap) return
+    return afterOpeningFrame(() => {
+      const match = gsap.matchMedia()
+      match.add('(prefers-reduced-motion: no-preference)', () => {
+        const state = { progress: 0.01 }
+        move(state.progress)
+        replay.current = gsap.to(state, {
+          progress: 0.995,
+          duration: 1.32,
+          ease: 'sine.inOut',
+          onUpdate: () => move(state.progress),
+          scrollTrigger: {
+            trigger: svg,
+            start: 'center 98%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+        return () => {
+          replay.current = null
+          move(0.995)
+        }
       })
-      return () => {
-        replay.current = null
-        move(0.995)
-      }
+      return () => match.revert()
     })
-    return () => match.revert()
-  }, [])
+  }, [gsap])
   useLayoutEffect(() => {
     if (trip) replay.current?.restart()
   }, [trip])
@@ -195,7 +200,8 @@ export function StoryAlbum({ photos, open, intro, picks, covers, mounted }: Stor
               data-leaving={phase === 'last' || undefined}
               aria-hidden={!active || undefined}
             >
-              <img
+              <Proof
+                photo={p}
                 data-print-source={active ? p.id : undefined}
                 src={mounted ? p.thumb : undefined}
                 srcSet={
@@ -206,6 +212,7 @@ export function StoryAlbum({ photos, open, intro, picks, covers, mounted }: Stor
                 sizes="(max-width: 600px) 30vw, (max-width: 850px) 22vw, 18vw"
                 loading={trip ? 'eager' : 'lazy'}
                 fetchPriority={trip ? 'auto' : 'low'}
+                onLoad={(e) => e.currentTarget.setAttribute('data-developed', '')}
                 alt=""
                 draggable={false}
               />

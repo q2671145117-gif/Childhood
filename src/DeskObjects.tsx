@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { Rangefinder } from './Rangefinder'
 import { BranchShade } from './BranchShade'
 import { Herbarium } from './Herbarium'
@@ -11,7 +12,7 @@ function CameraStudy({ photos }: { photos: Photo[] }) {
     <>
       <div className="cut-film">
         {roll.slice(0, 3).map((p) => (
-          <img key={p.id} src={p.thumb} alt="" draggable={false} />
+          <Proof loading="lazy" key={p.id} photo={p} src={p.thumb} alt="" draggable={false} />
         ))}
       </div>
       <Rangefinder reflection={roll.at(-1)?.thumb} />
@@ -42,7 +43,7 @@ function Prints({ photos }: { photos: Photo[] }) {
           const photo = shots[i + shots.length - 3]
           return (
             <div key={n}>
-              {photo && <img src={photo.thumb} alt="" draggable={false} />}
+              {photo && <Proof loading="lazy" photo={photo} src={photo.thumb} alt="" draggable={false} />}
               <svg
                 className="red-star"
                 viewBox="0 0 75 68"
@@ -126,7 +127,11 @@ function Postcard({ photo }: { photo?: Photo }) {
       <div className="message-inside">To the future</div>
       <div className="address-side">
         <div className="paper-stamp">
-          {photo ? <img src={photo.thumb} draggable={false} alt="" /> : <Postmark />}
+          {photo ? (
+            <Proof loading="lazy" photo={photo} src={photo.thumb} draggable={false} alt="" />
+          ) : (
+            <Postmark />
+          )}
         </div>
         <Postmark />
         <em>Dear future,</em>

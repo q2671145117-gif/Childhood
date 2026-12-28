@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react'
 import { GalleryPrint } from './GalleryPrint'
@@ -378,7 +379,7 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
                 aria-pressed={(preview || covers[index]).id === p.id}
                 onClick={() => inspect({ day, id: p.id })}
               >
-                <img src={p.thumb} alt="" draggable={false} fetchPriority="low" />
+                <Proof photo={p} src={p.thumb} alt="" draggable={false} fetchPriority="low" />
               </button>
             ))}
           </div>

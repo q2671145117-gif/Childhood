@@ -15,7 +15,13 @@ function Clouds() {
     }
     if (sky) return draw(sky)
     if (!window.Worker) return
-    const worker = new Worker(new URL('./sky.worker.ts', import.meta.url), { type: 'module' })
+    let worker: Worker
+    try {
+      worker = new Worker(new URL('./sky.worker.ts', import.meta.url), { type: 'module' })
+    } catch {
+      // Keep the prints, birds and kite available in restricted web views.
+      return
+    }
     worker.onmessage = ({ data: { data, width, height } }) => {
       sky = new ImageData(data, width, height)
       draw(sky)

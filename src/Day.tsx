@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Grid3X3, LayoutGrid, Play, Scan, ChevronDown } from 'lucide-react'
 import { Back, Empty } from './archiveTools'
@@ -46,7 +47,7 @@ const Nearby = memo(function Nearby({
     >
       {earlier && <ChevronLeft size={18} />}
       <span className="day-postcard">
-        <img src={cover.thumb} loading="lazy" decoding="async" alt="" />
+        <Proof photo={cover} src={cover.thumb} loading="lazy" decoding="async" alt="" />
       </span>
       <span>
         <small>

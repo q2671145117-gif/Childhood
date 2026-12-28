@@ -302,20 +302,51 @@
   cursor: zoom-in;
 }
 .memory-sheet {
+  --paper-margin: clamp(3px, 0.38vw, 8px);
   position: relative;
   display: block;
   width: min(var(--size, 18vw), var(--print-height) * var(--ratio));
-  padding: clamp(3px, 0.38vw, 8px);
+  padding: var(--paper-margin);
   background: #fffefa;
   box-shadow:
     1px 4px 5px #60452112,
     3px 15px 28px #6f521d1a;
 }
+/* On a quick scroll a print can reach the paper before its picture. Echo
+   the opening hillside with ink alone, including on a metered connection. */
+.memory-sheet::before {
+  content: '';
+  position: absolute;
+  inset: var(--paper-margin);
+  background:
+    radial-gradient(ellipse 85% 40% at 95% 110%, var(--ridge, #96b2aa) 98%, transparent 100%),
+    radial-gradient(ellipse 88% 42% at 7% 102%, var(--hill, #b3c8bc) 98%, transparent 100%),
+    radial-gradient(circle at var(--sun-at, 67% 44%), #fff9df 0 9%, #ffe6b0 10%, transparent 27%),
+    linear-gradient(var(--paper-sky, #d1e3e7, #fbe8c6) 67%);
+  transform: scaleX(var(--corner));
+}
+.memory-sheet:has(img[data-developed])::before {
+  opacity: 0;
+}
 .memory img {
+  position: relative;
   width: 100%;
   aspect-ratio: var(--ratio);
   object-fit: cover;
   transition: transform 0.7s;
+}
+.memory img:not([data-developed]) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .memory-sheet::before {
+    transition: opacity 0.42s ease-out;
+  }
+  .memory img[data-developed] {
+    transition:
+      transform 0.7s,
+      opacity 0.42s ease-out;
+  }
 }
 .memory:hover img {
   transform: scale(1.04);
@@ -326,17 +357,27 @@
   --turn: -7deg;
 }
 .m1 {
+  --sun-at: 38% 56%;
+  --paper-sky: #a2afca, #ffd6b1;
+  --ridge: #778c9a;
+  --hill: #b2abae;
   right: 7%;
   bottom: 12%;
   --turn: 4deg;
 }
 .m2 {
+  --sun-at: 43% 36%;
+  --paper-sky: #b4d4e3, #ffedc7;
+  --ridge: #8ea39b;
+  --hill: #c7c59c;
   left: 13%;
   bottom: 14%;
   --size: 14vw;
   --turn: -3deg;
 }
 .m3 {
+  --sun-at: 59% 25%;
+  --paper-sky: #a7cddf, #f1f1dc;
   right: 11%;
   top: max(17%, 100px);
   --turn: 7deg;
@@ -663,8 +704,9 @@
     letter-spacing: 0;
   }
 }
-.sunlight[data-resting] > *,
-.sunlight[data-resting] .pollen::after,
+:is([data-resting], body:has(dialog[open], .top.expanded, .viewer-wait)) .sunlight > *,
+:is([data-resting], body:has(dialog[open], .top.expanded, .viewer-wait)) .sunlight .pollen::after,
+body:has(dialog[open], .top.expanded, .viewer-wait) .story :is(.folded-plane, .garden-stems),
 .hero[data-resting] .scroll i:after,
 .hero[data-resting][data-phase='ready'] .live img {
   animation-play-state: paused;

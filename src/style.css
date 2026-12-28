@@ -4,8 +4,9 @@
   --ui: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --ink: #292e27;
   --serif: 'Noto Serif CJK SC', 'Songti SC', SimSun, serif;
-  --hand: 'Caveat Variable', cursive;
-  --roman: 'Cormorant Garamond Variable', Georgia, serif;
+  --hand: 'Caveat Labels', 'Caveat Variable', cursive;
+  --book: 'Cormorant Garamond Variable', Georgia, serif;
+  --roman: 'Cormorant Numerals', var(--book);
   --margin: 4.15vw;
   --sun: #e4ac39;
   color: var(--ink);

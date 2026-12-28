@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, type CSSProperties } from 'react'
 import { Search, ArrowUpRight, Camera as Optical, BookOpen, Mail, Calendar } from 'lucide-react'
+import { Proof } from './Proof'
 import { Star } from './Star'
 import { useSelection } from './selection'
 import { Camera } from './Marks'
@@ -45,7 +46,7 @@ function prints(photos: Photo[]) {
       used.add(p.id)
       days.add(p.date)
     }
-    return p?.thumb
+    return p
   }
   const teacher = pick('teacher'),
     children = pick('kids')
@@ -58,12 +59,14 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   const header = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(0)
+  const hover = useRef<number>(0)
   const [below, setBelow] = useState(scrollY > 40)
   const selected = useSelection()
-  const images = useMemo(() => prints(photos), [photos])
+  const images = useMemo(() => (expanded ? prints(photos) : []), [expanded, photos])
   const path = location.hash || '#/'
   function close() {
     clearTimeout(timer.current)
+    clearTimeout(hover.current)
     open(undefined)
     expand(false)
   }
@@ -87,7 +90,10 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   }, [page])
   useLayoutEffect(() => {
     close()
-    return () => clearTimeout(timer.current)
+    return () => {
+      clearTimeout(timer.current)
+      clearTimeout(hover.current)
+    }
   }, [path])
 
   useEffect(() => {
@@ -204,10 +210,13 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
               style={{ '--order': index } as CSSProperties}
               onPointerEnter={(e) => {
                 if (e.pointerType !== 'mouse') return
-                prepare(route)
+                // Ignore the chapters crossed on the way to another link.
+                clearTimeout(hover.current)
+                hover.current = window.setTimeout(() => prepare(route), 85)
                 waitFor(methods.length ? route : undefined)
               }}
               onPointerLeave={(e) => {
+                clearTimeout(hover.current)
                 if (!e.currentTarget.querySelector('.quick-links :focus-visible')) waitFor()
               }}
             >
@@ -239,9 +248,10 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
                     <div className="nav-print">
                       <Stamp strokeWidth={1.3} />
                       {images[index] && (
-                        <img
-                          key={images[index]}
-                          src={images[index]}
+                        <Proof
+                          key={images[index].thumb}
+                          photo={images[index]}
+                          src={images[index].thumb}
                           alt=""
                           draggable={false}
                           decoding="async"

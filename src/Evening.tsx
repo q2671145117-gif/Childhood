@@ -302,6 +302,8 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
       dt = 0
     let pixels: Uint8ClampedArray<ArrayBuffer> | undefined
     let inView = true
+    let deferred = false
+    const covered = () => document.hidden || !inView || !!nav?.classList.contains('expanded')
     const put = (
       canvas: HTMLCanvasElement,
       buffer: Uint8ClampedArray<ArrayBuffer>,
@@ -313,7 +315,7 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
         canvas.height = height
       }
       canvas.getContext('2d', { alpha: false })?.putImageData(new ImageData(buffer, width, height), 0, 0)
-      canvas.classList.add('ready')
+      canvas.classList.toggle('ready', true)
     }
     function moor() {
       for (const animation of area.getAnimations({ subtree: true })) {
@@ -322,7 +324,9 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
     }
     function schedule() {
       clearTimeout(handle)
-      const resting = document.hidden || !inView || area.inert || !!nav?.classList.contains('expanded')
+      const hidden = covered()
+      if (!hidden && deferred) paint()
+      const resting = hidden || area.inert
       area.toggleAttribute('data-resting', resting)
       if (resting || reduce.matches) {
         moor()
@@ -342,6 +346,10 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
       )
     }
     function paint() {
+      // Resizes also arrive behind the phone menu or in a background tab.
+      // Build just the final horizon when it can actually be seen.
+      deferred = covered()
+      if (deferred) return
       const w = area.clientWidth,
         h = area.clientHeight
       const next = w / h

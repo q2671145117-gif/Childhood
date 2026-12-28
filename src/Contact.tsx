@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { CalendarDays, ChevronDown, Grid3X3, LayoutGrid, Search, X } from 'lucide-react'
 import { atHeight, contactLayout } from './contactLayout'
@@ -112,6 +113,8 @@ type Bookmark = {
 // Each browser entry can return to its own sheet. Only an opaque handle
 // goes into history, never a search string, photograph or list of results.
 const bookmarks = new Map<string, Bookmark>()
+const above = -0.78
+const below = 1.82
 function visit() {
   const { sheetVisit, author, position = 0 } = history.state ?? {}
   const path = location.hash
@@ -131,13 +134,40 @@ export type FinderTools = {
   count: ReactNode
 }
 
+// Updating a controlled select visits every option, even when its children
+// are unchanged. Keep hundreds of dates out of the scrolling work.
+const DateFilter = memo(function DateFilter({
+  days,
+  filter,
+  choose,
+}: {
+  days: string[]
+  filter: string
+  choose: (day: string) => void
+}) {
+  return (
+    <label className="sheet-date" data-filtered={!!filter || undefined}>
+      <CalendarDays />
+      <span key={filter}>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
+      <ChevronDown />
+      <select aria-label="筛选拍摄日期" value={filter} onChange={(e) => choose(e.target.value)}>
+        <option value="">全部日期</option>
+        {days.map((d) => (
+          <option value={d} key={d}>
+            {d}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+})
+
 export default function Contact({
   photos,
   open,
   finder,
 }: GalleryProps & { finder?: ComponentType<FinderTools> }) {
   const [origin] = useState(visit)
-  const resume = useRef(origin.old)
   const [category, filterBy] = useState<Scope>(origin.old?.category ?? '')
   const [initial] = useState(() =>
     finder && history.state?.position == null
@@ -150,8 +180,8 @@ export default function Contact({
   const [dense, density] = useState(!!history.state?.sheetDense)
   const view = useRef<HTMLDivElement>(null)
   const [viewport, measure] = useState({ width: 0, height: 0 })
-  const [scroll, shift] = useState(0)
-  const anchor = useRef(origin.old?.center ?? initial)
+  const [offset, shift] = useState(0)
+  const [anchor, pin] = useState(origin.old?.center ?? initial)
   const wanted = useRef<number | null>(null)
   const { width, height } = viewport
   const narrow = width < 670
@@ -189,11 +219,34 @@ export default function Contact({
     [list, width, ideal, gap, legend],
   )
   const { rows } = sheet
-  const prior = useRef<{ list: Photo[]; rows: typeof rows; height: number; criteria: string } | null>(null)
+  const [prior, align] = useState<{ list: Photo[]; rows: typeof rows; height: number; criteria: string }>()
   const criteria = JSON.stringify([query, filter, category])
-  const start = atHeight(rows, scroll - height * 0.78)
-  const end = atHeight(rows, scroll + height * 1.82) + 1
-  const tab = visible.findIndex((o) => o.p.id === focused)
+  // Derive the new window before mounting images. A previous pixel offset
+  // can point to hundreds of unrelated frames after a change of density.
+  const reflow = prior?.rows !== rows || prior.height !== height
+  let scroll = offset
+  if (reflow && width && height) {
+    let id = anchor
+    if (!id && prior?.criteria === criteria && prior.rows.length && offset > 0) {
+      const old = prior.rows[atHeight(prior.rows, offset + prior.height / 2)]
+      id = prior.list[old.start]?.id
+    }
+    const index = id ? list.findIndex((p) => p.id === id) : -1
+    const row = rows.find((r) => index >= r.start && index < r.end)
+    const saved = prior ? undefined : origin.old
+    if (saved && saved.width === width && saved.height === height && saved.count === list.length && row)
+      scroll = saved.top
+    else scroll = row ? Math.max(0, row.y + (row.height - height) / 2) : 0
+  }
+  // A visitor often starts typing straight away. Give the first sheet and
+  // each new set of results one viewport plus a small margin. Expand the
+  // ordinary look-ahead at the first gesture, or immediately on restoration.
+  const [browsing, browse] = useState<string>()
+  const opening = !scroll && browsing !== criteria
+  const browseAhead = opening ? () => browse(criteria) : undefined
+  const start = atHeight(rows, scroll + height * above)
+  const end = atHeight(rows, scroll + height * (opening ? 1.12 : below)) + 1
+  const tab = useMemo(() => visible.findIndex((o) => o.p.id === focused), [visible, focused])
   const entry =
     tab >= rows[start]?.start && tab < rows[end - 1]?.end ? tab : rows[atHeight(rows, scroll)]?.start
   useLayoutEffect(() => {
@@ -209,26 +262,12 @@ export default function Contact({
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
-    if (!width || !height) return
+    if (!width || !height || !reflow) return
     const el = view.current!
-    const prev = prior.current
-    let id = anchor.current
-    // Reflow around the photograph in view, including during rotation and when
-    // the virtual keyboard changes height. New criteria always start at the top.
-    if (!id && prev?.criteria === criteria && prev.rows.length && scroll > 0) {
-      const old = prev.rows[atHeight(prev.rows, scroll + prev.height / 2)]
-      id = prev.list[old.start]?.id
-    }
-    const index = id ? list.findIndex((p) => p.id === id) : -1
-    const row = rows.find((r) => index >= r.start && index < r.end)
-    const saved = resume.current
-    if (saved && saved.width === width && saved.height === height && saved.count === list.length && row)
-      el.scrollTop = saved.top
-    else el.scrollTop = row ? row.y + (row.height - height) / 2 : 0
-    resume.current = undefined
-    prior.current = { list, rows, height, criteria }
+    el.scrollTop = scroll
+    align({ list, rows, height, criteria })
     shift(el.scrollTop)
-    anchor.current = ''
+    pin('')
   }, [sheet, height])
   useLayoutEffect(() => {
     if (location.hash === origin.path && history.state?.sheetVisit !== origin.key)
@@ -271,7 +310,19 @@ export default function Contact({
       if (!frame)
         frame = requestAnimationFrame(() => {
           frame = 0
-          shift(area.scrollTop)
+          const top = area.scrollTop
+          // Keep the exact return position, but update React only as a row
+          // crosses the overscan, visible edges or centre used for reflow.
+          const saved = bookmarks.get(origin.key)
+          if (saved && !history.state?.light && location.hash === origin.path) saved.top = top
+          shift((last) => {
+            if (!last || !top) return top
+            for (const edge of [above, 0, 0.5, 1, below]) {
+              const y = height * edge
+              if (atHeight(rows, last + y) !== atHeight(rows, top + y)) return top
+            }
+            return last
+          })
         })
     }
     area.addEventListener('scroll', scroll, { passive: true })
@@ -279,10 +330,10 @@ export default function Contact({
       area.removeEventListener('scroll', scroll)
       cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [origin, rows, height])
   function toggleDensity() {
     const row = rows[atHeight(rows, scroll + height / 2)]
-    anchor.current = list[row && tab >= row.start && tab < row.end ? tab : row?.start]?.id
+    pin(list[row && tab >= row.start && tab < row.end ? tab : row?.start]?.id)
     save({ sheetDense: !dense })
     density(!dense)
   }
@@ -302,8 +353,8 @@ export default function Contact({
     next = clamp(next, 0, list.length - 1)
     const target = rows.find((r) => next >= r.start && next < r.end)!
     const el = view.current!
-    if (target.y < scroll) el.scrollTop = target.y
-    else if (target.y + target.height + legend > scroll + height)
+    if (target.y < el.scrollTop) el.scrollTop = target.y
+    else if (target.y + target.height + legend > el.scrollTop + height)
       el.scrollTop = target.y + target.height + legend - height
     wanted.current = next
     shift(el.scrollTop)
@@ -347,19 +398,7 @@ export default function Contact({
         {Tools && (
           <Tools {...{ query, search, category, filter: filterBy, matches: list, count, enter, surprise }} />
         )}
-        <label className="sheet-date" data-filtered={!!filter || undefined}>
-          <CalendarDays />
-          <span key={filter}>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
-          <ChevronDown />
-          <select aria-label="筛选拍摄日期" value={filter} onChange={(e) => choose(e.target.value)}>
-            <option value="">全部日期</option>
-            {days.map((d) => (
-              <option value={d} key={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
+        <DateFilter days={days} filter={filter} choose={choose} />
         {!finder && (
           <>
             {count}
@@ -389,7 +428,15 @@ export default function Contact({
           {dense ? <LayoutGrid /> : <Grid3X3 />}
         </button>
       </div>
-      <div className="index-viewport" ref={view} role="region" aria-label="全部作品">
+      <div
+        className="index-viewport"
+        ref={view}
+        role="region"
+        aria-label="全部作品"
+        onWheel={browseAhead}
+        onTouchMove={browseAhead}
+        onScroll={browseAhead}
+      >
         {!list.length && (
           <div className="index-empty">
             <p>没有找到相符的照片</p>
@@ -424,16 +471,25 @@ export default function Contact({
                     aria-current={focused === p.id || undefined}
                     tabIndex={i === entry ? 0 : -1}
                     title={p.title}
+                    data-caption={(finder && !/^\d{4}-\d{2}-\d{2} · \d+$/.test(p.title)) || undefined}
                     style={{ width: w }}
                     onClick={() => inspect(i)}
                     onKeyDown={(e) => move(e, i, start + n)}
                   >
-                    <img
+                    <Proof
+                      photo={p}
                       alt=""
                       draggable={false}
                       data-print-source={p.id}
                       src={p.thumb}
                       decoding="async"
+                      fetchPriority={
+                        i === entry
+                          ? 'high'
+                          : row.y + row.height < scroll || row.y > scroll + height
+                            ? 'low'
+                            : 'auto'
+                      }
                       style={{ height: row.height }}
                     />
                     {evidence ? (

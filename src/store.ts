@@ -2,8 +2,9 @@ import { useSyncExternalStore } from 'react'
 import { resetLocalFilm } from './film'
 import * as local from './local'
 import { cloud } from './cloud/environment'
-import { readExhibition } from './cloud/arrival'
+import { readExhibition, discardOpening } from './cloud/arrival'
 import { emptySettings } from './cloud/settings'
+import { inStudio } from './roomPlan'
 import type { Studio } from './cloud/studio'
 import type { Change, Person, Photo, Progress, Settings, Upload, UploadReport } from './types'
 export type { Upload } from './types'
@@ -15,6 +16,7 @@ type Library = {
   settings: Settings
   cloud: boolean
   ready: boolean
+  waitingForCopy?: boolean
   writable: boolean
   warning?: string
   settingsAvailable: boolean
@@ -57,33 +59,65 @@ export const useAdminLibrary = administration.useState
 
 // Never read a private preview or IndexedDB as a substitute for the live catalog.
 // Photo objects share references to people and albums. Compare each journal once.
-function fingerprint({ photos, people, settings }: Library) {
+function fingerprint({ photos, people }: Pick<Library, 'photos' | 'people'>) {
   return JSON.stringify([
-    settings,
     people,
     photos.map((p) => p.metadata),
     [...new Map(photos.map((p) => [p.date, p.album])).values()],
   ])
 }
 let revision = 0
+// A direct studio visit has a separate authorized data source. Start the
+// public catalogue on the first visit outside it, even on Back or Forward.
+let deferred = false
 export async function refreshPublic() {
   if (!cloud) return
+  if (inStudio()) {
+    // Defer refreshes from writes, timers and network events until the
+    // public site is actually opened. The private studio loads independently.
+    if (!deferred) {
+      deferred = true
+      // A Back navigation can render the public site on popstate, before
+      // hashchange. Invalidate both its snapshot and any older read now.
+      ++revision
+      discardOpening()
+      exhibition.set(empty)
+    }
+    return
+  }
   const request = ++revision
   try {
-    const [{ photos, people }, settings] = await readExhibition(cloud.archive)
+    const reading = await readExhibition(cloud.archive)
+    const { photos, people } = await reading.catalogue
     if (request !== revision) return
-    const ids = new Set(photos.map((p) => p.id))
-    const next = {
-      ...empty,
-      ready: true,
-      photos,
-      people,
-      settings: { ...settings, covers: settings.covers.filter((id) => ids.has(id)) },
-    }
-    // Keep active film strips and scroll effects mounted on a no-change refresh.
+    // A changed catalogue can withdraw photos, names or download rights.
+    // Apply it as soon as it arrives, even if the copy is still in flight.
+    // An unchanged one keeps every open room and strip in place.
     const previous = exhibition.get()
-    if (!previous.ready || previous.warning || fingerprint(next) !== fingerprint(previous))
-      exhibition.set(next)
+    const current = previous.ready && !previous.warning
+    const changed = !current || fingerprint({ photos, people }) !== fingerprint(previous)
+    const ids = new Set(photos.map((p) => p.id))
+    const approved = (settings: Settings) => ({
+      ...settings,
+      covers: settings.covers.filter((id) => ids.has(id)),
+    })
+    const library = changed
+      ? {
+          ...empty,
+          photos,
+          people,
+          ready: true,
+          waitingForCopy: !current || previous.waitingForCopy,
+          settings: current ? approved(previous.settings) : emptySettings,
+        }
+      : previous
+    // A cold deep link only needs the public photographs. The front cover
+    // and the letter still wait for the curator's settings.
+    if (changed) exhibition.set(library)
+    const settings = approved(await reading.settings)
+    if (request !== revision) return
+    if (library.waitingForCopy || JSON.stringify(settings) !== JSON.stringify(library.settings))
+      exhibition.set({ ...library, settings, waitingForCopy: false })
   } catch {
     if (request === revision)
       exhibition.set({ ...empty, ready: true, warning: '暂时无法读取公开摄影档案，请检查网络后重试。' })
@@ -99,6 +133,13 @@ if (!cloud) {
   void local.initialize()
 } else {
   void refreshPublic()
+  const resume = () => {
+    if (inStudio() || !deferred) return
+    deferred = false
+    void refreshPublic()
+  }
+  window.addEventListener('popstate', resume)
+  window.addEventListener('hashchange', resume)
   const reload = () => {
     if (!document.hidden) void refreshPublic()
   }
@@ -196,6 +237,7 @@ export async function signOut() {
 async function write<T>(
   operation: (adapter: typeof import('./cloud/studio'), current: Studio) => Promise<T>,
   privateBatch = false,
+  affectsPublic = !privateBatch,
 ): Promise<T> {
   if (privateBatch && studio && !administration.get().writable) await refreshAdmin()
   if (!studio || !administration.get().writable) throw Error('请先登录管理员账号并刷新照片库。')
@@ -204,14 +246,19 @@ async function write<T>(
   // conflict. A new version needs a fresh review. Batches return a partial report.
   const result = await operation(await import('./cloud/studio'), current)
   // A failed refresh must not make a confirmed upload look like a failed write.
-  if (studio === current) await refreshAdmin().catch(() => {})
-  if (!privateBatch) await refreshPublic()
+  // Both snapshots are independent after a confirmed commit. A draft
+  // edit and a private name cannot change the visitor's catalogue.
+  await Promise.all([studio === current && refreshAdmin().catch(() => {}), affectsPublic && refreshPublic()])
   return result
 }
 export async function save(change: Change): Promise<UploadReport | void> {
   if (cloud) {
     try {
-      return await write((adapter, snapshot) => adapter.writeStudio(snapshot, change), 'uploads' in change)
+      return await write(
+        (adapter, snapshot) => adapter.writeStudio(snapshot, change),
+        'uploads' in change,
+        !('uploads' in change || 'settings' in change || 'newPerson' in change),
+      )
     } catch (error) {
       // A batch stops on its first failure. Earlier photos may already be gone.
       if ('purge' in change) await refreshAdmin().catch(() => {})

@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { cue } from './cue'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, Mail, Printer, X } from 'lucide-react'
@@ -47,7 +48,14 @@ function Stationery({ stamp }: { stamp?: Photo }) {
         </span>
         <span className="air-stamp" aria-hidden>
           {stamp && !failed ? (
-            <img key={stamp.thumb} src={stamp.thumb} draggable={false} alt="" onError={() => fail(true)} />
+            <Proof
+              photo={stamp}
+              key={stamp.thumb}
+              src={stamp.thumb}
+              draggable={false}
+              alt=""
+              onError={() => fail(true)}
+            />
           ) : (
             <svg viewBox="0 0 100 90" className="air-sun">
               <circle cx="62" cy="32" r="16" fill="#ffd66a" />

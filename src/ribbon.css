@@ -80,9 +80,12 @@
     opacity: 0;
     transition: opacity 0.5s;
   }
-  .ribbon[data-phase='ready'][data-playing] .sunlight:not([data-resting]) + .ribbon-head button:after {
+  .ribbon[data-phase='ready'][data-playing]:not([data-resting]) .ribbon-head button:after {
     animation-play-state: running;
     opacity: 1;
+  }
+  body:has(dialog[open], .top.expanded, .viewer-wait) .ribbon[data-playing] .ribbon-head button:after {
+    animation-play-state: paused;
   }
   @keyframes ribbon-reel {
     to {

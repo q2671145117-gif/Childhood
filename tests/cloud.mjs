@@ -49,20 +49,33 @@ async function newPage(mobile = false) {
   })
   page.setDefaultTimeout(15000)
   page.on('pageerror', (error) => errors.push(error.name))
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== api && url.origin !== app) {
       errors.push('外部网络请求')
       return route.abort()
     }
-    if (
-      mobile &&
-      url.origin === api &&
-      !url.href.startsWith(archive) &&
-      url.pathname !== '/rest/v1/rpc/childhood_public_settings'
-    ) {
-      errors.push('访客请求非公开接口')
-      return route.abort()
+    if (mobile && url.origin === api) {
+      const request = route.request()
+      const headers = await request.allHeaders()
+      const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
+      const publicRpc =
+        ['/rest/v1/rpc/childhood_public_settings', '/rest/v1/rpc/childhood_public_film'].includes(
+          url.pathname,
+        ) &&
+        request.method() === 'POST' &&
+        headers.apikey === key &&
+        request.postData() === '{}'
+      const publicPhoto =
+        (url.href === archive || url.href.startsWith(archive + '/')) && request.method() === 'GET'
+      if (
+        (!publicRpc && !publicPhoto) ||
+        headers.cookie ||
+        (headers.authorization && headers.authorization !== 'Bearer ' + key)
+      ) {
+        errors.push('访客请求非公开接口或携带了登录凭据')
+        return route.abort()
+      }
     }
     return route.continue()
   })

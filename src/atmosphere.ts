@@ -4,7 +4,8 @@ export function next() {
   seed = (1664525 * seed + 1013904223) >>> 0
   return seed / 4294967296
 }
-const field = Float32Array.from({ length: 65536 }, next)
+const field = new Float32Array(65536)
+for (let i = 0; i < field.length; i++) field[i] = next()
 export const smooth = (u: number) => u * u * (3 - 2 * u)
 export const mix = (a: number, b: number, t: number) => a + t * (b - a)
 export const clip = (x: number) => Math.min(1, Math.max(0, x))

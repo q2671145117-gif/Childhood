@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import {
   memo,
   useCallback,
@@ -51,7 +52,7 @@ function Doodle({ kind }: { kind: number }) {
 }
 
 type Point = { x: number; y: number }
-type View = Point & { zoom: number; target?: string }
+type View = Point & { zoom: number; target?: string; span?: Point }
 const origin: View = { x: 0, y: 0, zoom: 1 }
 const minZoom = 0.5,
   maxZoom = 2
@@ -62,28 +63,35 @@ const padding = 0.24
 
 // Offset and extents are measured in cells. Thus the same position can be
 // restored after resizing without depending on device pixels or old DOM nodes.
-function axis(offset: number, count: number, span: number) {
+function axis(offset: number, count: number, span: number, previous = span) {
   const margin = Math.min(padding, span * 0.2)
-  return span >= count + 2 * margin ? (count - span) / 2 : clamp(offset, -margin, count + margin - span)
+  if (span >= count + 2 * margin) return (count - span) / 2
+  // Keep an edge against the same side of the paper. Away from the edges
+  // the visitor's point of interest is at the centre of the viewport.
+  if (previous !== span && offset !== 0) {
+    if (previous >= count) return (count - span) / 2
+    if (offset > 0) offset += (previous - span) * (offset + previous >= count ? 1 : 0.5)
+    // A zoomed phone in landscape may fit less than one row. Keep the
+    // nearest print in the opening instead of showing the gap between rows.
+    if (span < 1 && previous >= 1) offset = Math.floor(offset + span / 2) + (1 - span) / 2
+  }
+  return clamp(offset, -margin, count + margin - span)
 }
 function frame(value: number, count: number, span: number) {
   // Keep a small collection centered, and leave room for tape at the edges.
   if (span >= count) return (count - span) / 2
   return clamp(value - span / 2, Math.min(0, value - 0.56), Math.max(count - span, value + 0.56 - span))
 }
-function remember({ x, y, zoom, target }: View, wallChoice?: number) {
-  if (location.hash === '#/kids/wall' && !history.state?.light)
-    history.replaceState(
-      {
-        ...history.state,
-        wallX: x,
-        wallY: y,
-        wallZoom: zoom,
-        wallTarget: target,
-        wallChoice,
-      },
-      '',
-    )
+function remember(view: View | undefined, wallChoice?: number) {
+  if (location.hash !== '#/kids/wall' || history.state?.light) return
+  const position = view && {
+    wallX: view.x,
+    wallY: view.y,
+    wallZoom: view.zoom,
+    wallTarget: view.target,
+    wallSpan: view.span,
+  }
+  history.replaceState({ ...history.state, ...position, wallChoice }, '')
 }
 
 // Keep the image, tape and line drawing mounted while the paper moves.
@@ -122,12 +130,14 @@ const Pin = memo(function Pin({
     >
       <button className="instant" tabIndex={visible ? 0 : -1} onClick={(e) => inspect(index, e.detail)}>
         <span className="instant-paper" data-date={marked ? photo.date.replaceAll('-', '.') : undefined}>
-          <img
+          <Proof
+            photo={photo}
             draggable="false"
             data-print-source={photo.id}
             src={photo.thumb}
             alt=""
             decoding="async"
+            fetchPriority={marked ? 'high' : visible ? 'auto' : 'low'}
             onLoad={(e) => e.currentTarget.classList.add('ready')}
           />
           <span className={/^\d{4}-\d{2}-\d{2}\s*[·•]\s*\d+$/.test(photo.title) ? 'instant-log' : undefined}>
@@ -214,6 +224,7 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
     y: history.state?.wallY ?? 0,
     zoom: history.state?.wallZoom ?? 1,
     target: history.state?.wallTarget,
+    span: history.state?.wallSpan,
   }))
   const current = useRef(view)
   const { width, height } = size
@@ -224,11 +235,13 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   )
   const rise = pitch * 0.9
   function bounded(v: View): View {
+    const span = { x: width / pitch / v.zoom, y: height / rise / v.zoom }
     return {
       zoom: v.zoom,
       target: v.target,
-      x: axis(v.x, cols, width / pitch / v.zoom),
-      y: axis(v.y, rows, height / rise / v.zoom),
+      span,
+      x: axis(v.x, cols, span.x, v.span?.x),
+      y: axis(v.y, rows, span.y, v.span?.y),
     }
   }
   function update(v: View, save = false) {
@@ -260,11 +273,17 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
     },
     [width, height, pitch, rise, rows, cols, photos, center],
   )
+  // Project the last deliberate position before mounting pins. A temporary
+  // clamp in landscape must not become the starting point back in portrait.
+  const placed = !!width && !!height
+  const fitted = useMemo(() => {
+    if (!placed) return view
+    const target = view.target ? photos.findIndex((photo) => photo.id === view.target) : -1
+    return bounded(target < 0 ? view : framed(target, view.zoom))
+  }, [view, placed, photos, framed])
   useLayoutEffect(() => {
-    if (!width || !height) return
-    const v = current.current
-    const target = v.target ? photos.findIndex((photo) => photo.id === v.target) : -1
-    update(target < 0 ? v : framed(target, v.zoom))
+    flight.current?.cancel()
+    current.current = fitted
   }, [width, height, cols, rows, framed])
 
   // Move an existing world point to a new screen point, including during pinch.
@@ -403,7 +422,7 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
     }
   }, [width, height, cols, rows, framed])
 
-  const { x, y, zoom } = view
+  const { x, y, zoom } = fitted
   const dx = pitch * zoom,
     dy = rise * zoom
   const w = width / dx,
@@ -411,7 +430,9 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   const inspect = useCallback(
     (i: number, detail: number) => {
       if (!detail || !moved.current) {
-        remember(current.current, i)
+        // Inspecting a print is not a pan. Keep the saved viewport even
+        // when rotation has temporarily clamped one edge of the paper.
+        remember(undefined, i)
         open(photos, i)
       }
     },
@@ -442,8 +463,10 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   )
 
   const pins = []
+  // A print brought in from another room may be far from the origin.
+  // Resolve its cell at the measured zoom before issuing image requests.
   // At most one extra row and column surround the viewport.
-  for (let r = Math.max(0, Math.floor(y) - 1); r < Math.min(rows, Math.ceil(y + h) + 1); r++) {
+  for (let r = Math.max(0, Math.floor(y) - 1); placed && r < Math.min(rows, Math.ceil(y + h) + 1); r++) {
     const { first, length, spacing } = row(r)
     for (
       let c = Math.max(0, Math.floor(x / spacing) - 1);

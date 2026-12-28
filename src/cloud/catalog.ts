@@ -1,4 +1,5 @@
 import type { Person, Photo } from '../types'
+import { archiveRequest, serviceHint, read, type ReadingRegion } from './requests.ts'
 
 type PublicArchive = { photos: Photo[]; people: Person[] }
 type Fields = Record<string, unknown>
@@ -64,14 +65,31 @@ function publicUrl(value: unknown, base?: URL, download = false) {
   }
 }
 
-function srcSet(value: unknown, base: URL) {
-  const sources = text(value)
-    .split(',')
-    .flatMap((part) => {
-      const [url, width, extra] = part.trim().split(/\s+/)
-      const src = publicUrl(url, base)
-      return src && !extra && /^[1-9]\d*w$/.test(width) ? [src.href + ' ' + width] : []
-    })
+// A live catalogue contains several thousand repetitions of this exact
+// path pattern. A literal, already validated origin plus two restricted path
+// components cannot contain a query, fragment, credentials or a redirect.
+// Other hosts and legacy formats still go through the general URL validator.
+function mediaReader(base: URL, region?: ReadingRegion) {
+  const root = base.origin + '/functions/v1/childhood-media/media/'
+  const hint = serviceHint(region)
+  const print = /^[A-Za-z0-9_-]{1,100}\/(display|medium|thumb|focus|ambient)\.webp$/
+  return (value: unknown) => {
+    if (typeof value !== 'string') return
+    if (value.startsWith(root) && print.test(value.slice(root.length))) return value + hint
+    const href = publicUrl(value, base)?.href
+    if (hint && href?.startsWith(root) && print.test(href.slice(root.length))) return href + hint
+    return href
+  }
+}
+
+function srcSet(value: unknown, image: ReturnType<typeof mediaReader>) {
+  const sources: string[] = []
+  for (const part of text(value).split(',')) {
+    const [url, width, extra] = part.trim().split(/\s+/)
+    if (extra || !/^[1-9]\d*w$/.test(width)) continue
+    const src = image(url)
+    if (src) sources.push(src + ' ' + width)
+  }
   return sources.join(', ') || undefined
 }
 
@@ -97,7 +115,11 @@ function publicPerson(row: RecordWithId, now: number): Person {
 
 // Consume only the server's public snapshot. No draft table, signed URL or admin
 // session is used here, even when an administrator browses the exhibition.
-export function projectPublicArchive(input: unknown, archiveUrl: string): PublicArchive {
+export function projectPublicArchive(
+  input: unknown,
+  archiveUrl: string,
+  region?: ReadingRegion,
+): PublicArchive {
   const base = publicUrl(archiveUrl)
   if (
     !base ||
@@ -120,6 +142,7 @@ export function projectPublicArchive(input: unknown, archiveUrl: string): Public
   }
 
   const photos: Photo[] = []
+  const image = mediaReader(base, region)
   const seen = new Set<string>()
   for (const row of input.photos) {
     if (
@@ -127,14 +150,15 @@ export function projectPublicArchive(input: unknown, archiveUrl: string): Public
       seen.has(row.id) ||
       row.homeOnly ||
       row.exhibitionAsset ||
-      !day(row.takenAt) ||
+      typeof row.takenAt !== 'string' ||
       !positive(row.width) ||
       !positive(row.height)
     )
       continue
+    // Dates were validated once per album, including calendar validity.
     const album = albums.get(text(row.albumId))
     if (!album || album.date !== row.takenAt) continue
-    const src = publicUrl(row.src, base)
+    const src = image(row.src)
     if (!src) continue
     const teacher = row.photographerType === 'teacher'
     if (!teacher && row.photographerType !== 'child') continue
@@ -146,13 +170,14 @@ export function projectPublicArchive(input: unknown, archiveUrl: string): Public
     const photographerLabel = teacher ? text(row.photographerLabel) : photographer?.name
     const downloadSrc =
       row.downloadAllowed === true ? publicUrl(row.downloadSrc, base, true)?.href : undefined
-    const originalSrc = publicUrl(row.originalSrc, base)?.href
-    const thumb = publicUrl(row.thumbSrc, base)?.href || src.href
+    const originalSrc = image(row.originalSrc)
+    const thumb = image(row.thumbSrc) || src
+    const visibleSubjects = subjects.map((p) => p.id)
     const title = text(row.title).trim() || text(row.activity).trim() || row.takenAt
     seen.add(row.id)
     photos.push({
       id: row.id,
-      src: src.href,
+      src,
       thumb,
       date: row.takenAt,
       title,
@@ -169,7 +194,7 @@ export function projectPublicArchive(input: unknown, archiveUrl: string): Public
       subjects,
       creator,
       creatorId: creator?.id,
-      subjectIds: subjects.map((p) => p.id),
+      subjectIds: visibleSubjects,
       album,
       originalSrc,
       downloadAllowed: row.downloadAllowed === true,
@@ -177,17 +202,17 @@ export function projectPublicArchive(input: unknown, archiveUrl: string): Public
       // Preserve the catalog's descriptive fields separately from the exhibition filter.
       metadata: {
         ...row,
-        src: src.href,
+        src,
         thumbSrc: thumb,
         originalSrc,
         downloadSrc,
-        ambientSrc: publicUrl(row.ambientSrc, base)?.href,
-        focusSrc: publicUrl(row.focusSrc, base)?.href,
-        srcSet: srcSet(row.srcSet, base),
+        ambientSrc: image(row.ambientSrc),
+        focusSrc: image(row.focusSrc),
+        srcSet: srcSet(row.srcSet, image),
         photographerId,
         photographerLabel,
         creatorId: creator?.id,
-        subjectIds: subjects.map((p) => p.id),
+        subjectIds: visibleSubjects,
       },
     })
   }
@@ -198,18 +223,16 @@ export function projectCatalog(input: unknown, archiveUrl: string): Photo[] {
   return projectPublicArchive(input, archiveUrl).photos
 }
 
-export async function fetchPublicArchive(archiveUrl: string): Promise<PublicArchive> {
+export async function fetchPublicArchive(
+  archiveUrl: string,
+  region?: ReadingRegion,
+  started?: Promise<Response>,
+): Promise<PublicArchive> {
   const endpoint = publicUrl(archiveUrl)
   if (!endpoint) throw new Error('公开摄影档案地址不正确。')
-  const response = await fetch(endpoint.href, {
-    cache: 'no-store',
-    credentials: 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(30000),
-  })
+  const response = await (started ?? read(archiveRequest(endpoint.href, region)))
   if (!response.ok) throw new Error('暂时无法读取公开摄影档案，请稍后重试。')
-  return projectPublicArchive(await response.json(), endpoint.href)
+  return projectPublicArchive(await response.json(), endpoint.href, region)
 }
 
 export async function fetchCatalog(archiveUrl: string): Promise<Photo[]> {

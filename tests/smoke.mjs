@@ -37,7 +37,9 @@ async function checkOpening(page, start, mobile) {
   const next = await hold(mobile ? 'forest.webp' : 'h2.webp')
   const hero = page.locator('.hero')
   const current = hero.locator('.live')
-  const number = hero.locator('.switch span').first()
+  // A slow exposure announces the pending number in a separate live region.
+  // Only the filmstrip counter describes the photograph currently on screen.
+  const number = hero.locator('.take-up > span:first-child')
   try {
     await page.goto(start, { waitUntil: 'domcontentloaded' })
     await hero.waitFor()
@@ -67,12 +69,13 @@ async function checkOpening(page, start, mobile) {
     await page.waitForFunction(isSharp, await current.elementHandle())
     await page.getByRole('button', { name: '下一张封面' }).click()
     assert.equal(await hero.getAttribute('aria-busy'), 'true')
+    await hero.getByRole('status').filter({ hasText: '02 正在显影' }).waitFor()
     assert.equal(await number.innerText(), '01', 'keep the current caption until the next frame is ready')
     assert(await current.evaluate(isSharp))
     next()
-    await hero.locator('.switch span', { hasText: '02' }).waitFor()
+    await number.filter({ hasText: '02' }).waitFor()
     await page.getByRole('button', { name: '上一张封面' }).click()
-    await hero.locator('.switch span', { hasText: '01' }).waitFor()
+    await number.filter({ hasText: '01' }).waitFor()
   } finally {
     first()
     next()
@@ -388,7 +391,7 @@ try {
     )
     await button('下一张封面')
     await check('.hero[aria-busy="false"] .switch')
-    assert.equal(await get('.switch span').innerText(), '02')
+    assert.equal(await get('.take-up > span:first-child').innerText(), '02')
     await click('.frame-info')
     await check('.pv')
     await page.keyboard.press('ArrowRight')

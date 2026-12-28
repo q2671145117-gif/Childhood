@@ -30,6 +30,9 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
   const [focus, setFocus] = useState(-1)
 
   useLayoutEffect(() => {
+    // CSS fixes both row heights. Until the ribbon approaches the viewport,
+    // keep one accessible set, without a loop, observers or layout reads.
+    if (!near) return
     const el = track.current!
     const belt = el.firstElementChild as HTMLElement
     const group = belt.firstElementChild as HTMLElement
@@ -93,7 +96,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
       },
       { rootMargin: innerHeight + 'px 200px' },
     )
-    if (near) belt.querySelectorAll('button').forEach((button) => warm.observe(button))
+    belt.querySelectorAll('button').forEach((button) => warm.observe(button))
     const resize = new ResizeObserver(measure)
     resize.observe(el)
     resize.observe(group)
@@ -161,7 +164,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
       }}
     >
       <div className="ribbon-belt">
-        {Array.from({ length: copies }, (_, n) => (
+        {Array.from({ length: near ? copies : 1 }, (_, n) => (
           <div key={n} className="ribbon-set">
             {items.map((p, i) => (
               <button
@@ -283,7 +286,7 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
       data-phase={phase}
       data-playing={playing || undefined}
     >
-      <Sunlight />
+      {near && <Sunlight />}
       <div className="ribbon-head">
         <a href="#/dates">
           <span>时光相册</span> <em>Photographic diary</em>

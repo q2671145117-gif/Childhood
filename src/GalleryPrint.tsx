@@ -1,22 +1,47 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Proof, PrintDetail } from './Proof'
 import './galleryPrint.css'
 import { useAdjacent } from './useAdjacent'
 import { savesData } from './network'
 import type { Photo } from './types'
 
+// A fast network estimate can mask a slow first exposure. Wait on the
+// existing requests, including both reels on the light table. A failed
+// exposure must not prevent a visitor from seeing the following one.
+async function activePrints() {
+  // The other reel can move during a decode. Check its *new* request too,
+  // but never loop on the same failed/unsupported decode.
+  const observed = new WeakMap<HTMLImageElement, string>()
+  for (;;) {
+    const active = document.querySelectorAll<HTMLImageElement>('main .print-detail[fetchpriority="high"]')
+    const pending: Promise<void>[] = []
+    for (const img of active) {
+      if (img.complete && (!img.naturalWidth || img.classList.contains('ready'))) continue
+      if (!img.decode || observed.get(img) === img.currentSrc) continue
+      observed.set(img, img.currentSrc)
+      pending.push(img.decode())
+    }
+    if (!pending.length) break
+    await Promise.allSettled(pending)
+  }
+}
+
 // Cross-fade two small, blurred prints. Retain only the last fully developed
 // light if someone moves quickly through several frames in succession.
 export const ReflectedLight = memo(function ReflectedLight({ photo }: { photo: Photo }) {
-  const [previous, keep] = useState(photo.thumb)
+  const [previous, keep] = useState(photo)
   return (
     <div className="gallery-light" aria-hidden="true">
-      {previous !== photo.thumb && <img key={previous} className="afterglow" src={previous} alt="" />}
-      <img
+      {previous.thumb !== photo.thumb && (
+        <Proof photo={previous} key={previous.thumb} className="afterglow" src={previous.thumb} alt="" />
+      )}
+      <Proof
+        photo={photo}
         key={photo.thumb}
         src={photo.thumb}
         alt=""
         decoding="async"
-        onAnimationEnd={() => keep(photo.thumb)}
+        onAnimationEnd={() => keep(photo)}
       />
     </div>
   )
@@ -57,6 +82,7 @@ export const GalleryPrint = memo(function GalleryPrint({
   const [developed, show] = useState('')
   const thumbnail = useRef<HTMLImageElement>(null)
   const [late, wait] = useState('')
+  const [mist, soften] = useState('')
   const [printed, mark] = useState('')
   const [missing, lost] = useState('')
   const [failed, fail] = useState('')
@@ -69,7 +95,7 @@ export const GalleryPrint = memo(function GalleryPrint({
   const srcSet = width ? entries?.filter((entry) => entry !== sample).join(', ') : variants
   const [detail, enlarge] = useState('')
   const ready = developed === photo.src
-  const warm = useAdjacent(anticipate && !sharp && !ready, photo.id)
+  const warm = useAdjacent(anticipate && !sharp && !ready, photo.id, { waitFor: activePrints })
   const bothFailed = missing === photo.thumb && (photo.src === photo.thumb || failed === photo.src)
   const fading = ready || printed === photo.thumb
   const waiting = late === photo.thumb
@@ -96,6 +122,7 @@ export const GalleryPrint = memo(function GalleryPrint({
       print.removeEventListener('error', error)
     }
   }, [print, photo.thumb, width])
+  const ambient = photo.cloud && photo.metadata?.ambientSrc
   // Avoid another request in the normal case. When even the contact print
   // is late, a tiny out-of-focus exposure can develop in the same frame.
   useEffect(() => {
@@ -103,21 +130,30 @@ export const GalleryPrint = memo(function GalleryPrint({
       const timer = window.setTimeout(() => wait(''), 740)
       return () => window.clearTimeout(timer)
     }
-    if (!sharp || waiting || fading || bothFailed) return
+    if (!sharp || fading || bothFailed) return
+    if (waiting) {
+      // The breathing lens responds immediately. Give both photos time to
+      // arrive before paying for a third request on an ordinary mobile link.
+      if (typeof ambient !== 'string' || savesData()) return
+      const timer = window.setTimeout(() => {
+        if (!document.hidden) soften(photo.thumb)
+      }, 650)
+      return () => window.clearTimeout(timer)
+    }
     const timer = window.setTimeout(() => {
       const img = print ?? thumbnail.current
       if (!document.hidden && img && !(img.complete && img.naturalWidth)) wait(photo.thumb)
     }, 240)
     return () => window.clearTimeout(timer)
-  }, [sharp, photo.thumb, waiting, fading, bothFailed, print])
+  }, [sharp, photo.thumb, waiting, fading, bothFailed, print, ambient])
   const needsDetail = !width || detail === photo.thumb || missing === photo.thumb
-  const ambient = photo.cloud && photo.metadata?.ambientSrc
   return (
     <>
       {print ? (
         <MountedPrint image={print} photo={photo} />
       ) : (
-        <img
+        <Proof
+          photo={photo}
           ref={thumbnail}
           key={photo.thumb}
           data-print-source={photo.id}
@@ -125,7 +161,7 @@ export const GalleryPrint = memo(function GalleryPrint({
           src={photo.thumb}
           decoding="async"
           alt={photo.title}
-          fetchPriority={sharp ? 'high' : 'auto'}
+          fetchPriority={sharp ? 'high' : 'low'}
           data-missing={missing === photo.thumb || undefined}
           onError={() => lost(photo.thumb)}
           onLoad={async ({ currentTarget: img }) => {
@@ -141,14 +177,14 @@ export const GalleryPrint = memo(function GalleryPrint({
         />
       )}
       {needsDetail && (sharp || warm || ready) && photo.src !== photo.thumb && (
-        <img
+        <PrintDetail
+          photo={photo}
           key={photo.src}
-          fetchPriority={sharp ? 'auto' : 'low'}
+          fetchPriority={sharp ? 'high' : 'low'}
           className={'print-detail' + (ready ? ' ready' : '')}
           draggable={false}
           alt=""
           decoding="async"
-          src={photo.src}
           srcSet={typeof srcSet === 'string' ? srcSet : undefined}
           sizes={sizes}
           onError={() => fail(photo.src)}
@@ -173,7 +209,7 @@ export const GalleryPrint = memo(function GalleryPrint({
           data-fading={fading || undefined}
           data-lost={bothFailed || undefined}
           style={
-            typeof ambient === 'string' && !savesData()
+            (mist === photo.thumb || bothFailed) && typeof ambient === 'string' && !savesData()
               ? { backgroundImage: 'url(' + JSON.stringify(ambient) + ')' }
               : undefined
           }

@@ -19,13 +19,26 @@ const original = {
   enforce: 'pre',
   load(file) {
     const path = relative(process.cwd(), file).replaceAll('\\', '/')
-    if (paths.includes(path))
-      return execFileSync('git', ['show', previous + ':' + path], {
+    if (paths.includes(path)) {
+      const source = execFileSync('git', ['show', previous + ':' + path], {
         windowsHide: true,
         encoding: 'utf8',
         timeout: 3000,
         env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
       })
+      if (path !== 'src/cloud/arrival.ts') return source
+      // Preserve the old reader's dispatch and coalescing behaviour while
+      // adapting its single tuple to the two independent reads used today.
+      return (
+        source.replace('export function readExhibition(', 'function previousRead(') +
+        `
+        export function discardOpening() {}
+        export async function readExhibition(archive) {
+          const [catalogue,settings] = await previousRead(archive)
+          return {catalogue,settings}
+        }`
+      )
+    }
   },
 }
 const cacheDir = await mkdtemp(join(import.meta.dirname, '.cache-'))
@@ -117,7 +130,17 @@ async function prepare() {
   })
   for (const chunk of bundle.output) {
     const path = chunk.fileName === 'index.html' ? '/Childhood/' : '/Childhood/' + chunk.fileName
-    assets.set(path, chunk.type === 'chunk' ? chunk.code : chunk.source)
+    let body = chunk.type === 'chunk' ? chunk.code : chunk.source
+    if (baseline && path === '/Childhood/') {
+      // The old module starts its own two requests. Do not also issue the
+      // current inline pair, which it would never claim.
+      const early = bundle.output.find((entry) => entry.type === 'chunk' && entry.name === 'arrival')
+      body = String(body).replace(
+        /<script id="first-light">[\s\S]*?<\/script>/,
+        '<script type="module" async crossorigin src="./' + early.fileName + '"></script>',
+      )
+    }
+    assets.set(path, body)
   }
   // The sunlight CSS uses the two bundled illustrations as texture, independently of the archive.
   for (const file of [
@@ -274,6 +297,20 @@ async function visit(width, dpr, saver, trial) {
     assert.equal(metrics(0, 7).requests + metrics(12, 35).requests, 0)
     const cover = metrics(40, 40)
     assert.equal(cover.requests, cover.unique)
+    if (saver && !baseline) {
+      await page.locator('.story .memory').first().waitFor({ state: 'attached' })
+      await settle()
+      assert.equal(await page.locator('.story .memory img[src]').count(), 0)
+      assert.equal(metrics(0, 47).requests, cover.requests, 'Stationary data saver fetched other photos')
+      await page.evaluate(() => scrollBy({ top: 0.4 * innerHeight, behavior: 'instant' }))
+      await page.waitForFunction(() => {
+        const prints = [...document.querySelectorAll('.story .memory img[src]')]
+        return (
+          prints.length === 4 &&
+          prints.every((img) => img.complete && img.naturalWidth && getComputedStyle(img).opacity === '1')
+        )
+      })
+    }
     const center = (selector) =>
       page.locator(selector).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     // Keep the desk out of range. Its camera and paper props deliberately
@@ -365,6 +402,14 @@ async function visit(width, dpr, saver, trial) {
           enlarged.length >= 4 &&
             enlarged.every((s) => s.ready && s.width > 384 && s.choice === 'medium.webp'),
         )
+      }
+      if (!baseline) {
+        assert.equal(metrics(42, 42).requests, 0, 'Offscreen cover stole bandwidth from the album')
+        if (!saver) {
+          await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+          await page.locator('.frames .standby img').evaluate((img) => img.decode())
+          assert.equal(metrics(42, 42).requests, 1, 'Return to the cover should rearm anticipation')
+        }
       }
       revoked = true
       await page.evaluate(() => {

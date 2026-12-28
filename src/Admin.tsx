@@ -1,6 +1,5 @@
 import { deadline } from './network'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { parse } from 'exifr'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowUpFromLine,
@@ -428,13 +427,27 @@ function PhotoEditor({ items, ...form }: FormProps & { items: Photo[] }) {
   )
 }
 
-async function prepare(file: File): Promise<Upload> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('不支持的格式')
+// The import itself may outlive the studio. Stop waiting for it immediately on
+// exit, without attaching any selected files to the pending network request.
+function exifReader(signal: AbortSignal) {
+  const canceled = new Promise<undefined>((resolve) => {
+    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+  })
+  return Promise.race([import('exifr').catch(() => undefined), canceled])
+}
+
+async function thumbnail(file: File, signal: AbortSignal) {
   const url = URL.createObjectURL(file)
   const img = new Image()
+  const release = () => {
+    img.removeAttribute('src')
+    URL.revokeObjectURL(url)
+  }
+  signal.addEventListener('abort', release, { once: true })
   try {
     img.src = url
     await img.decode()
+    signal.throwIfAborted()
     const width = img.naturalWidth,
       height = img.naturalHeight
     const ratio = Math.min(1, 720 / Math.max(width, height))
@@ -451,38 +464,51 @@ async function prepare(file: File): Promise<Upload> {
         0.84,
       ),
     )
-    const info = await parse(file, { pick: ['DateTimeOriginal', 'CreateDate'], reviveValues: false }).catch(
-      () => undefined,
-    )
-    const match = /^(\d{4})[:-](\d{2})[:-](\d{2})/.exec(String(info?.DateTimeOriginal ?? info?.CreateDate))
-    // Keep the local camera date, including photographs taken around midnight.
-    const shot = match?.slice(1).join('-')
-    const time = shot && Date.parse(shot)
-    const date =
-      typeof time === 'number' &&
-      Number.isFinite(time) &&
-      !shot?.startsWith('0000') &&
-      new Date(time).toISOString().slice(0, 10) === shot
-        ? shot
-        : ''
-    return {
-      id: 'local-' + crypto.getRandomValues(new Uint32Array(4)).join('-'),
-      src: file,
-      thumb,
-      width,
-      height,
-      date,
-      title:
-        file.name
-          .replace(/\.[^.]+$/, '')
-          .trim()
-          .slice(0, 50) || '无题',
-      category: 'teacher',
-      caption: '',
-      child: '',
-    }
+    return { thumb, width, height }
   } finally {
-    URL.revokeObjectURL(url)
+    signal.removeEventListener('abort', release)
+    if (!signal.aborted) release()
+  }
+}
+
+async function prepare(
+  file: File,
+  signal: AbortSignal,
+  reader: ReturnType<typeof exifReader>,
+): Promise<Upload> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('不支持的格式')
+  const { thumb, width, height } = await thumbnail(file, signal)
+  const exif = await reader
+  signal.throwIfAborted()
+  const info = await exif
+    ?.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'], reviveValues: false })
+    .catch(() => undefined)
+  const match = /^(\d{4})[:-](\d{2})[:-](\d{2})/.exec(String(info?.DateTimeOriginal ?? info?.CreateDate))
+  // Keep the local camera date, including photographs taken around midnight.
+  const shot = match?.slice(1).join('-')
+  const time = shot && Date.parse(shot)
+  const date =
+    typeof time === 'number' &&
+    Number.isFinite(time) &&
+    !shot?.startsWith('0000') &&
+    new Date(time).toISOString().slice(0, 10) === shot
+      ? shot
+      : ''
+  return {
+    id: 'local-' + crypto.getRandomValues(new Uint32Array(4)).join('-'),
+    src: file,
+    thumb,
+    width,
+    height,
+    date,
+    title:
+      file.name
+        .replace(/\.[^.]+$/, '')
+        .trim()
+        .slice(0, 50) || '无题',
+    category: 'teacher',
+    caption: '',
+    child: '',
   }
 }
 
@@ -491,6 +517,7 @@ function UploadPhotos(form: FormProps) {
   const { cloud, people } = useLibrary()
   const input = useRef<HTMLInputElement>(null)
   const previews = useRef(new Set<string>())
+  const reading = useRef<AbortController>(null)
   const [files, setFiles] = useState<Pending[]>([])
   const [category, setCategory] = useState('teacher')
   const [child, setChild] = useState<string | null>('')
@@ -528,28 +555,36 @@ function UploadPhotos(form: FormProps) {
     setCreatedName('')
   }, [createdName, people, category, newName])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const urls = previews.current
     return () => {
+      reading.current?.abort()
       urls.forEach((url) => URL.revokeObjectURL(url))
+      urls.clear()
     }
   }, [])
 
   async function read(selected: File[]) {
-    if (busy) return
+    if (busy || reading.current || !selected.length) return
+    reading.current = new AbortController()
+    const { signal } = reading.current
+    const reader = exifReader(signal)
     setResult(undefined)
     const errors: string[] = []
     for (let i = 0; i < selected.length; i++) {
       setProgress('读取照片 ' + (i + 1) + ' / ' + selected.length)
       try {
-        const item = await prepare(selected[i])
+        const item = await prepare(selected[i], signal, reader)
+        if (signal.aborted) return
         const preview = URL.createObjectURL(item.thumb)
         previews.current.add(preview)
         setFiles((old) => [...old, { ...item, preview, title: cloud ? '' : item.title }])
       } catch {
+        if (signal.aborted) return
         errors.push(selected[i].name)
       }
     }
+    reading.current = null
     setProgress('')
     setFailed(errors)
   }
@@ -763,6 +798,21 @@ function statusOf(photo: Photo) {
   return photo.pending ? '修改待发布' : '已公开'
 }
 
+function searchText(p: Photo) {
+  return [
+    p.title,
+    p.caption,
+    p.child,
+    p.date,
+    p.photographerLabel,
+    p.photographer?.name,
+    p.creator?.name,
+    ...(p.subjects ?? []).map((person) => person.name),
+  ]
+    .join(' ')
+    .toLowerCase()
+}
+
 function Catalogue({
   photos,
   checked,
@@ -783,31 +833,20 @@ function Catalogue({
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
+  const ordered = useMemo(() => photos.slice().sort((a, b) => b.date.localeCompare(a.date)), [photos])
+  const term = q.trim().toLowerCase()
+  const searching = !!term
+  const text = useMemo(() => (searching ? ordered.map(searchText) : null), [ordered, searching])
   const results = useMemo(() => {
-    const term = q.trim().toLowerCase()
-    return photos
-      .filter(
-        (p) =>
-          (!category || p.category === category) &&
-          (!date || date === p.date) &&
-          (!status || statusOf(p) === status) &&
-          (!term ||
-            [
-              p.title,
-              p.caption,
-              p.child,
-              p.date,
-              p.photographerLabel,
-              p.photographer?.name,
-              p.creator?.name,
-              ...(p.subjects ?? []).map((person) => person.name),
-            ]
-              .join(' ')
-              .toLowerCase()
-              .includes(term)),
-      )
-      .sort((a, b) => b.date.localeCompare(a.date))
-  }, [photos, category, date, q, status])
+    if (!category && !date && !status && !term) return ordered
+    return ordered.filter(
+      (p, i) =>
+        (!category || p.category === category) &&
+        (!date || date === p.date) &&
+        (!status || statusOf(p) === status) &&
+        (!text || text[i].includes(term)),
+    )
+  }, [ordered, category, date, term, text, status])
   const pages = Math.ceil(results.length / pageSize)
   const current = Math.min(page, Math.max(0, pages - 1))
   const shown = results.slice(current * pageSize, (current + 1) * pageSize)
@@ -966,12 +1005,19 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
   const [select, setSelect] = useState<number | null>(null)
   const [confirm, setConfirm] = useState<'publish' | 'unpublish' | null>(null)
   const [saved, setSaved] = useState(false)
-  const canPublish = covers.every((id) => photos.some((p) => p.id === id && p.published && !p.pending))
+  const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos])
+  const canPublish = covers.every((id) => {
+    const photo = byId.get(id)
+    return photo?.published && !photo.pending
+  })
   const changed =
     intro.trim() !== settings.intro ||
     letter.trim() !== settings.letter ||
     JSON.stringify(covers) !== JSON.stringify(settings.covers)
-  const choices = photos.filter((p) => !covers.includes(p.id))
+  const choices = useMemo(() => {
+    const chosen = new Set(covers)
+    return photos.filter((p) => !chosen.has(p.id))
+  }, [photos, covers])
   function move(index: number, target: number) {
     const ordered = [...covers]
     ordered.splice(target, 0, ordered.splice(index, 1)[0])
@@ -994,7 +1040,7 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
             <p>此操作只更新新版首页和信件，不会发布照片草稿。</p>
             <div className="adm-stack">
               {covers.map((id) => {
-                const photo = photos.find((p) => p.id === id)
+                const photo = byId.get(id)
                 return photo && <AdminImage key={id} photo={photo} alt={photo.title} />
               })}
             </div>
@@ -1076,7 +1122,7 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
           </div>
           <div className="adm-covers">
             {covers.map((id, i) => {
-              const p = photos.find((photo) => photo.id === id)
+              const p = byId.get(id)
               return (
                 <div key={id}>
                   {p ? <AdminImage photo={p} alt={p.title} /> : <span>照片已不可用</span>}
@@ -1538,7 +1584,11 @@ export default function Admin() {
       setError('')
     },
   }
-  const selected = checked.length ? list.filter((p) => checked.includes(p.id)) : []
+  const selected = useMemo(() => {
+    if (!checked.length) return []
+    const ids = new Set(checked)
+    return list.filter((p) => ids.has(p.id))
+  }, [list, checked])
   const publish = selected.filter((p) => !p.published || p.pending)
   const withdraw = selected.filter((p) => p.published)
   const confirmations = {

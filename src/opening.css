@@ -158,6 +158,49 @@
 .take-up[aria-expanded='true'] svg {
   transform: rotate(-180deg);
 }
+.winding-note {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 4px #291d0e,
+    0 1px 12px #291d0eaa;
+}
+.winding-note > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font: 12px/1.25 var(--serif);
+  letter-spacing: 0.12em;
+}
+.winding-note b {
+  font: 600 16px/1 var(--roman);
+}
+.winding-note svg {
+  width: 14px;
+  color: #ffdf89;
+  filter: drop-shadow(0 0 4px #dba34188);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .winding-note > span {
+    animation: appear 0.32s ease-out;
+  }
+  .winding-note svg {
+    animation: glint-frame 1.35s ease-in-out infinite alternate;
+  }
+}
+@keyframes glint-frame {
+  from {
+    transform: scale(0.68) rotate(-28deg);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.12) rotate(22deg);
+    opacity: 1;
+  }
+}
 .meter {
   display: block;
   width: clamp(44px, 5vw, 105px);

@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useContext, useMemo, useState, useRef } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
@@ -192,7 +193,13 @@ function MonthStrip({
             aria-pressed={filter === month}
             onClick={() => select(month)}
           >
-            <img src={entries.get(month)!.thumb} data-photo={entries.get(month)!.id} alt="" loading="lazy" />
+            <Proof
+              photo={entries.get(month)!}
+              src={entries.get(month)!.thumb}
+              data-photo={entries.get(month)!.id}
+              alt=""
+              loading="lazy"
+            />
             <span>{year ? month.slice(5) + ' 月' : month.replace('-', '.')}</span>
           </button>
         ))}

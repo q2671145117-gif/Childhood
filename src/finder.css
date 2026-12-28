@@ -374,6 +374,10 @@
 .photo-finder .contact-line button[aria-label^='查看原幅 童 '] i {
   --stamp: #386861;
 }
+/* Keep custom captions with accented letters within one font face. */
+.photo-finder .contact-line button[data-caption] {
+  --roman: var(--book);
+}
 /* The automatic titles include the only distinguishing serial number
    after the date. Give the number its own line when the strip is narrow. */
 .photo-finder .contact-line button[title*='-'][title*=' · '] > span {

@@ -1,4 +1,6 @@
 import { createElement, lazy, type ComponentType } from 'react'
+import { roomPlan } from './roomPlan'
+import { prepareHomeMotion } from './useHomeMotion'
 import { canPrefetch } from './network'
 
 // Read a prepared room synchronously. A React.lazy wrapper around a second
@@ -24,7 +26,14 @@ export function anticipateViewer() {
   if (!canPrefetch()) return
   const intent = (event: Event) => {
     const el = event.target
-    if (!(el instanceof Element) || !el.closest('main button')?.querySelector('img[data-print-source]'))
+    if (!(el instanceof Element)) return
+    const button = el.closest('main button')
+    if (!button) return
+    if (
+      !button.matches('.hero .frame-info') &&
+      !(event.type === 'pointerdown' && button.matches('.hero .finder')) &&
+      !button.querySelector('img[data-print-source]')
+    )
       return
     remove()
     void Viewer.prepare().catch(() => undefined)
@@ -35,13 +44,20 @@ export function anticipateViewer() {
   return remove
 }
 
-export const Home = room(() => import('./Home').then((m) => m.Home))
+export const Home = room(() => {
+  // The full-resolution exposure and iris run independently of the scroll
+  // timeline. Only restoration needs the latter in place on the first paint.
+  const timeline = prepareHomeMotion()?.catch(() => undefined)
+  const page = import('./Home').then((m) => m.Home)
+  return history.state?.y || scrollY ? Promise.all([page, timeline]).then(([component]) => component) : page
+})
 export const Gallery = room(() => import('./Gallery').then((m) => m.Gallery))
 export const Archive = room(() => import('./Archive').then((m) => m.Archive))
 export const Growth = room(() => import('./Growth').then((m) => m.default))
 export const Future = room(() => import('./Future').then((m) => m.default))
 export const Screening = room(() => import('./Screening').then((m) => m.default))
 export const Find = room(() => import('./Find').then((m) => m.default))
+export const AdminGate = room(() => import('./AdminGate').then((m) => m.default))
 export const PassageGallery = room(() => import('./PassageGallery').then((m) => m.default))
 export const LightHall = room(() => import('./LightHall').then((m) => m.default))
 export const DryingLine = room(() => import('./DryingLine').then((m) => m.default))
@@ -56,39 +72,32 @@ export const Annual = room(() => import('./Annual').then((m) => m.default))
 
 // Load the frame, chosen presentation and public catalogue concurrently.
 // In particular, a shared link to a print should not need the home timeline.
-type Room = { prepare: () => Promise<unknown> }
-const chapter = new Map<string, Room>([
-  ['', Home],
-  ['teacher', Gallery],
-  ['kids', Gallery],
-  ['dates', Archive],
-  ['growth', Growth],
-  ['future', Future],
-  ['find', Find],
-  ['screening', Screening],
-])
-const interior = new Map<string, Room>([
-  ['teacher', LightHall],
-  ['teacher/spreads', Spreads],
-  ['teacher/passage', PassageGallery],
-  ['teacher/index', Contact],
-  ['kids', DryingLine],
-  ['kids/wall', PhotoWall],
-  ['kids/colors', ColorStudy],
-  ['kids/passage', PassageGallery],
-  ['kids/index', Contact],
-  ['dates', Orbit],
-  ['dates/year', Annual],
-])
+const rooms = {
+  Home,
+  Gallery,
+  Archive,
+  Growth,
+  Future,
+  Find,
+  AdminGate,
+  Screening,
+  LightHall,
+  Spreads,
+  PassageGallery,
+  Contact,
+  DryingLine,
+  PhotoWall,
+  ColorStudy,
+  Orbit,
+  Annual,
+  LightTable,
+  Day,
+}
+
 export async function prepare(path: string, direct = false) {
   if (!direct && !canPrefetch()) return
   const name = path.replace(/^#\/?/, '')
-  const frame = chapter.get(name.split('/')[0])
-  const display = /^dates\/\d{4}-\d\d-\d\d\/duet$/.test(name)
-    ? LightTable
-    : /^dates\/\d{4}-\d\d-\d\d$/.test(name)
-      ? Day
-      : interior.get(name)
   // The matching room rethrows the rejection inside the page boundary.
-  await Promise.all([frame?.prepare(), display?.prepare()]).catch(() => undefined)
+  const matches = roomPlan.filter(([pattern]) => pattern.test(name))
+  await Promise.all(matches.map(([, key]) => rooms[key].prepare())).catch(() => undefined)
 }

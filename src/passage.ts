@@ -97,6 +97,19 @@ export function usePage() {
   useEffect(() => {
     let intent = ''
     let clicked = 0
+    const reach = (event: PointerEvent) => {
+      if (
+        !event.isPrimary ||
+        event.button ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        event.ctrlKey
+      )
+        return
+      const link = (event.target as Element)?.closest<HTMLAnchorElement>('a[href^="#/"]')
+      if (link && !manager(link.hash)) void prepare(link.hash)
+    }
     const note = (event: MouseEvent) => {
       if (event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return
       const anchor = (event.target as Element)?.closest<HTMLAnchorElement>('a[href^="#/"]')
@@ -124,11 +137,13 @@ export function usePage() {
       void visit(href(), intent === href() && performance.now() - clicked < 500)
       intent = ''
     }
+    document.addEventListener('pointerdown', reach, { capture: true, passive: true })
     document.addEventListener('click', note, true)
     document.addEventListener('keydown', keepKeys, true)
     window.addEventListener('popstate', update)
     window.addEventListener('hashchange', update)
     return () => {
+      document.removeEventListener('pointerdown', reach, true)
       document.removeEventListener('click', note, true)
       document.removeEventListener('keydown', keepKeys, true)
       window.removeEventListener('popstate', update)

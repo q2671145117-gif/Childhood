@@ -1,0 +1,22 @@
+/* Same variable faces, served on demand for exhibition labels and numerals.
+   Extra characters continue to use the complete Fontsource ranges. */
+@font-face {
+  font-family: 'Caveat Labels';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./caveat-labels.woff2') format('woff2-variations');
+  unicode-range:
+    U+20-23, U+25-29, U+2B-3B, U+3D, U+3F-5A, U+5F, U+61-7A, U+A0, U+B0, U+B7, U+D7, U+2013-2014, U+2018-2019,
+    U+201C-201D, U+2022, U+2026, U+2212;
+}
+@font-face {
+  font-family: 'Cormorant Numerals';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./cormorant-garamond-labels.woff2') format('woff2-variations');
+  unicode-range:
+    U+20-23, U+25-29, U+2B-3B, U+3D, U+3F-5A, U+5F, U+61-7A, U+A0, U+B0, U+B7, U+D7, U+2013-2014, U+2018-2019,
+    U+201C-201D, U+2022, U+2026, U+2212;
+}

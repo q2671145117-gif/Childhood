@@ -34,8 +34,16 @@
 - `npm test` 运行单元测试、类型检查和演示构建，并在项目子路径上用 Chromium 验证桌面和手机流程、音乐起点与静音。最后用模拟接口检查云端首屏、撤回过滤和重试，不访问正式服务。优先使用 `CHROME_PATH` 或系统的 `/usr/bin/chromium`。没有系统浏览器时先运行 `npx playwright install --with-deps chromium`。
 - `npm run test:rooms` 另测 5,005 张照片、472 个日期、手势、翻页、作品跨展厅切换、慢网、选片和历史返回。隔离的测试页面使用虚构数据。
 - `npm run test:studio` 用模拟服务、项目短片和 FFmpeg 生成的测试片验证上传、发布、撤回、无障碍、视频复用与首页静音循环。可用 `FFMPEG_PATH` 指定程序。安装对应的 Playwright 浏览器后，设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox` 再运行 `node tests/plane.mjs` 可检查不同浏览器引擎。
-- `node tests/mobile/gestures.mjs` 检查手机横竖屏，`node tests/speed/home.mjs` 以合成数据统计加载情况。另用 `deno test --no-config --no-lock --node-modules-dir=none tests/edge/oss.deno.ts` 在禁用网络和真实凭据的测试中核对 OSS SDK。首次需要下载 SDK。
+- `npm run test:speed` 使用合成照片和隔离接口，检查首张封面和原幅的加载次数、长相册跳转、画布缩放、离屏动画、水彩绘制和后台缩略图释放。只测首页可运行 `node tests/speed/home.mjs`。本地时间只用于同机比较，线上还要单独检查实际网络。
+- `node tests/mobile/gestures.mjs` 检查手机横竖屏。另用 `deno test --no-config --no-lock --node-modules-dir=none tests/edge/oss.deno.ts` 在禁用网络和真实凭据的测试中核对 OSS SDK。首次需要下载 SDK。
 - `npm run stationery` 在本机从站内题字、云层、季节插画和相机标志渲染链接明信片与主屏幕图标。渲染页不读取档案。GitHub Pages 的所有哈希地址共用同一张静态分享图。
+
+### 首屏与网络
+
+- 正式构建在读取第一个 HTML 时同时请求公开档案和策展设置。两边核对完成后才取首幅照片。无权查看、已撤回和未发布的照片都不能用作预览。直接进入后台会跳过这两次公开请求。
+- 首次测速时，分别记录开场绘景首次可见、题字随照片出现（`.hero .mast`）、清晰图解码完毕（`.hero[data-phase=ready]`）和开场动画结束（`.hero[data-exposed]`）。每次新开浏览器上下文，固定屏幕尺寸、像素比和网络条件。对照时不要跳过动画。
+- 当前 Pages 仓库连接标准 Supabase 入口时，公开档案和展示图沿用原函数，由首尔区域处理，减少函数到数据库和存储的往返。更换服务区域时一并检查 `src/cloud/requests.ts` 中的 `readingRegion`。其他仓库、自建网关和本地测试沿用各自的默认路由。
+- 英文标签和数字使用原字体的字符子集。额外字符仍用完整字库。需要更新字体时，在安装依赖后按 `scripts/lettering.py` 的说明运行脚本，并同步检查 `src/fonts/labels.css` 的字符范围。
 
 ## 管理
 
