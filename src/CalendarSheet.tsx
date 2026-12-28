@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { dateCover, monthText, weekdays } from './days'
 import type { Photo } from './types'
@@ -16,7 +17,7 @@ function Glimpse({ photos, column }: { photos: Photo[]; column: number }) {
   const cover = dateCover(photos)
   return (
     <span aria-hidden className="calendar-print" style={{ left: (3 - column) * 16 }}>
-      <img src={cover.thumb} alt="" decoding="async" />
+      <Proof photo={cover} src={cover.thumb} alt="" decoding="async" />
       <time dateTime={cover.date}>{cover.date.slice(5).replace('-', ' . ')}</time>
       <small>{photos.length} 张</small>
     </span>

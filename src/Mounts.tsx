@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { GripVertical } from 'lucide-react'
 import { clamp, quiet } from './useTrack'
@@ -203,7 +204,13 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
                 }}
               >
                 <span className="slide-face" aria-hidden>
-                  <img src={p.thumb} alt="" draggable={false} style={{ aspectRatio: p.width / p.height }} />
+                  <Proof
+                    photo={p}
+                    src={p.thumb}
+                    alt=""
+                    draggable={false}
+                    style={{ aspectRatio: p.width / p.height }}
+                  />
                   <i>{ordinal(i + 1)}</i> <span>{p.date.replaceAll('-', '.')}</span>
                   {sorting && (
                     <span className="slide-grip">

@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, LayoutGrid, Maximize, Pause, Play, RotateCcw, X } from 'lucide-react'
@@ -76,7 +77,9 @@ function Frame({
       className={'reel-frame' + (visible ? ' is-current' : '') + (!photo ? ' reel-note' : '')}
       inert={!active}
     >
-      {photo && <img className="reel-light" aria-hidden alt="" src={photo.thumb} draggable={false} />}
+      {photo && (
+        <Proof photo={photo} className="reel-light" aria-hidden alt="" src={photo.thumb} draggable={false} />
+      )}
       {'photo' in page && (
         <button
           style={{ '--ratio': ratio || 1 } as CSSProperties}
@@ -139,7 +142,7 @@ function ContactSheet({
             onClick={() => choose(number)}
           >
             {'photo' in page ? (
-              <img src={page.photo.thumb} alt="" draggable={false} />
+              <Proof photo={page.photo} src={page.photo.thumb} alt="" draggable={false} />
             ) : (
               <span className="reel-hand">{title.slice(0, 240)}</span>
             )}

@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useEffect, useRef, useState } from 'react'
 import type { Photo } from './types'
 import { sceneStyle } from './scene'
@@ -67,7 +68,7 @@ export function DayRuler({ photos, position, jump }: Props) {
         <i aria-hidden />
         {sample && (
           <span className="day-sample" aria-hidden>
-            {preview === sample && <img src={sample.thumb} alt="" decoding="async" />}
+            {preview === sample && <Proof photo={sample} src={sample.thumb} alt="" decoding="async" />}
             <b>{number(index)}</b>
           </span>
         )}

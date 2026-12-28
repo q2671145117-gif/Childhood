@@ -400,6 +400,20 @@ try {
       await p.evaluate(() => scrollTo(0, Math.round(innerHeight * 0.55)))
       await p.locator('.hero[data-print]').waitFor({ state: 'attached' })
       assert(await usedEngine())
+      // A metered cover can become the first search hit. The magnifier
+      // and the print must use the same request even for no-store images.
+      await p.evaluate(() => {
+        location.hash = '#/find'
+      })
+      const result = p.locator('.contact img[data-print-source=h2]')
+      await result.evaluate((img) => img.decode())
+      const beforeFilter = images.filter((name) => name === 'h2-t.webp').length
+      await p.locator('.finder-input').fill('h2')
+      const magnifier = p.locator('.magnifier img[src$="/h2-t.webp"]')
+      await magnifier.evaluate((img) => img.decode())
+      await result.evaluate((img) => img.decode())
+      assert.equal(await magnifier.getAttribute('crossorigin'), await result.getAttribute('crossorigin'))
+      assert.equal(images.filter((name) => name === 'h2-t.webp').length, beforeFilter)
     }
     if (entry === 'home') {
       // Coalesce only notifications arriving before dispatch. A later revocation

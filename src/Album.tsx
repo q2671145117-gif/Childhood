@@ -1,3 +1,4 @@
+import { Proof, hasMeteredProof } from './Proof'
 import { cue } from './cue'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronDown, RotateCcw, Scan } from 'lucide-react'
@@ -162,7 +163,7 @@ const Leaf = memo(function Leaf({
               onClick={() => album.inspect(entry.index)}
             >
               {copy ? (
-                <img src={entry.photo.thumb} alt="" draggable={false} />
+                <Proof photo={entry.photo} src={entry.photo.thumb} alt="" draggable={false} />
               ) : (
                 <GalleryPrint photo={entry.photo} sharp sizes="(orientation:portrait) 82vw, 41vw" />
               )}
@@ -339,6 +340,7 @@ function Spread({
         if (page && 'photo' in page) {
           const thumb = new Image()
           thumb.fetchPriority = 'low'
+          if (hasMeteredProof(page.photo)) thumb.crossOrigin = 'anonymous'
           thumb.src = page.photo.thumb
         }
       }

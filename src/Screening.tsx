@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { cue } from './cue'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
@@ -137,7 +138,7 @@ function Projection({
   return (
     <div className="screen-stage">
       <div className="screen-colour" aria-hidden>
-        <img src={current.thumb} alt="" key={current.id} />
+        <Proof photo={current} src={current.thumb} alt="" key={current.id} />
       </div>
       {displayed >= 0 && !dark && <Beam id={current.id} />}
       <div className="screen-window" style={sceneStyle({ '--slide-format': current.width / current.height })}>

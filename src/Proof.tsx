@@ -10,6 +10,10 @@ export function noteProof(photo: Photo) {
   metered.add(photo)
 }
 
+export function hasMeteredProof(photo: Photo) {
+  return metered.has(photo)
+}
+
 export function noteDetail(photo: Photo, image: HTMLImageElement) {
   if (image.crossOrigin !== 'anonymous' || !image.naturalWidth) return
   fullSize.add(photo)
@@ -19,7 +23,7 @@ export function noteDetail(photo: Photo, image: HTMLImageElement) {
 type Props = ComponentProps<'img'> & { photo: Photo }
 export function Proof({ photo, ...props }: Props) {
   const [opaque, retry] = useState<Photo>()
-  const matching = photo !== opaque && !props.srcSet && metered.has(photo)
+  const matching = photo !== opaque && !props.srcSet && props.src === photo.thumb && hasMeteredProof(photo)
   return (
     <img
       {...props}

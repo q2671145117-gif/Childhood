@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import Contact, { type FinderTools } from './Contact'
@@ -40,7 +41,9 @@ function Finder({ query, search, category, filter, matches, count, enter, surpri
       <div className="finder-field" data-single={matches.length === 1 || undefined}>
         <label>
           <span className="magnifier" aria-hidden>
-            <span key={matches[0]?.id}>{matches[0] && <img src={matches[0].thumb} alt="" />}</span>
+            <span key={matches[0]?.id}>
+              {matches[0] && <Proof photo={matches[0]} src={matches[0].thumb} fetchPriority="high" alt="" />}
+            </span>
           </span>
           <input
             ref={input}

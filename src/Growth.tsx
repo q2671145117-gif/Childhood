@@ -1,3 +1,4 @@
+import { Proof } from './Proof'
 import { useMemo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { ArrowUpRight, BookOpen, ScrollText, Search } from 'lucide-react'
 import type { GalleryProps, Person, Photo } from './types'
@@ -33,7 +34,9 @@ function Book({ person, photos }: BookGroup) {
   return (
     <a className="ar-book" href={childRoute(person.id)}>
       <span className="ar-binding" aria-hidden>
-        <span className="ar-paper">{inside && <img loading="lazy" src={inside.thumb} alt="" />}</span>
+        <span className="ar-paper">
+          {inside && <Proof photo={inside} loading="lazy" src={inside.thumb} alt="" />}
+        </span>
         <span className="ar-cover">
           {cover ? (
             <img loading="lazy" {...preview(cover, '(max-width: 740px) 42vw, 24vw')} alt="" />

@@ -55,7 +55,8 @@ function Stamp({
       )}
       <div className="stamp-paper">
         <div>
-          <img
+          <Proof
+            photo={cover}
             {...(single ? preview(cover, '(orientation: portrait) 66vw,36vw') : { src: cover.thumb })}
             alt=""
             loading="lazy"
