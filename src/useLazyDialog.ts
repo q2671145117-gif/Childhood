@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ComponentType } from 'react'
-import { interrupted } from './useTrack'
+import { interrupted } from './overlay'
 
 type Visit<P, L> = {
   id: number
@@ -10,7 +10,7 @@ type Visit<P, L> = {
 // The only history entry is a per-visit token. The contents stay in the
 // current page, even when the user steps Back and Forward several times.
 export function useLazyDialog<P extends object, L extends object = object>(
-  name: 'prism' | 'compare' | 'postcard' | 'letterpress' | 'reply' | 'meadow',
+  name: 'prism' | 'compare' | 'postcard' | 'letterpress' | 'reply' | 'meadow' | 'turntable',
   load: () => Promise<{ default: Visit<P, L>['Show'] }>,
   snapshot: () => P,
   onShow?: () => void,
@@ -35,9 +35,13 @@ export function useLazyDialog<P extends object, L extends object = object>(
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
   }, [name])
-  const open = async () => {
-    if (busy || interrupted()) return
-    const current = entry.current
+  const blocked = () =>
+    name === 'turntable'
+      ? document.hidden || !!document.querySelector('dialog[open], .viewer-wait')
+      : interrupted()
+  const open = async (trigger?: { currentTarget: HTMLButtonElement }) => {
+    if (busy || blocked()) return
+    const current = trigger?.currentTarget ?? entry.current
     const path = location.hash
     wait(true)
     fail(false)
@@ -48,7 +52,7 @@ export function useLazyDialog<P extends object, L extends object = object>(
         current.closest('[inert]') ||
         path !== location.hash ||
         history.state?.light ||
-        interrupted()
+        blocked()
       )
         return
       current.focus({ preventScroll: true })

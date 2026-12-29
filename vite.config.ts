@@ -22,8 +22,10 @@ export default defineConfig(({ mode }) => {
               ...(config
                 ? [
                     {
+                      // Keep the independent early reader free of React and reuse
+                      // its connection for the tiny shared Vite preload helper.
                       name: 'arrival',
-                      test: /src[\\/](?:cloud[\\/](?:arrival|settings|catalog|environment|requests|firstCover)|seed|network|roomPlan)\.ts$/,
+                      test: /src[\\/](?:cloud[\\/](?:arrival|settings|catalog|environment|requests|firstCover)|seed|network|roomPlan|cue|mix|overlay)\.ts$|vite[\\/]preload-helper/,
                     },
                   ]
                 : []),

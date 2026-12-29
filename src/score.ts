@@ -1,8 +1,9 @@
+import { original, type Mix } from './mix'
 import type { Cue } from './cue'
 import { hz, tomorrow } from './tomorrow'
 
 const notes = [74, 76, 78, 81, 83, 86, 88, 90]
-export function makeSoundscape(context: AudioContext) {
+export function makeSoundscape(context: AudioContext, mix: Mix = original) {
   const gain = (level: number, output: AudioNode) => {
     const node = context.createGain()
     node.gain.value = level
@@ -10,9 +11,11 @@ export function makeSoundscape(context: AudioContext) {
     return node
   }
   const master = gain(0, context.destination)
-  const score = gain(1, master)
-  const leaves = gain(0, master)
-  const sea = gain(0, master)
+  const keys = gain(mix.music / 100, master)
+  const effects = gain(mix.sound / 100, master)
+  const score = gain(1, keys)
+  const leaves = gain(0, effects)
+  const sea = gain(0, effects)
   let scene = ''
   let active = false
   const air = context.createBuffer(2, context.sampleRate * 7, context.sampleRate)
@@ -62,7 +65,7 @@ export function makeSoundscape(context: AudioContext) {
     level: number,
     length: number,
     end = frequency,
-    bus: AudioNode = score,
+    bus: AudioNode = effects,
   ) {
     const osc = context.createOscillator()
     const env = gain(0, bus)
@@ -88,7 +91,7 @@ export function makeSoundscape(context: AudioContext) {
     const stereo = context.createStereoPanner()
     stereo.pan.setValueAtTime(pan, time)
     stereo.pan.linearRampToValueAtTime(to, time + length)
-    stereo.connect(master)
+    stereo.connect(effects)
     const env = gain(0, stereo)
     const { source, filter } = noise(start, env)
     filter.type = 'bandpass'
@@ -104,7 +107,7 @@ export function makeSoundscape(context: AudioContext) {
   }
   const last = new Map<Cue, number>()
   function playCue(name: Cue, amount: number) {
-    if (!active || context.state !== 'running') return
+    if (!active || !mix.sound || context.state !== 'running') return
     const t = context.currentTime + 0.004
     const gap =
       name === 'wish' ? 0.38 : name === 'departure' ? 2.2 : name === 'wind' || name === 'mist' ? 0.85 : 0.16
@@ -142,7 +145,7 @@ export function makeSoundscape(context: AudioContext) {
       const stereo = context.createStereoPanner()
       stereo.pan.setValueAtTime(pan, t)
       stereo.pan.linearRampToValueAtTime(end, t + 0.68)
-      stereo.connect(score)
+      stereo.connect(effects)
       const high = hz(notes[degree + 2])
       const low = hz(notes[degree])
       tone(t, high, 0.039, 1.55, high, stereo)
@@ -160,7 +163,7 @@ export function makeSoundscape(context: AudioContext) {
       brush(t, 0.89, 0.051, 2400, 750, 0.3, 0.31)
       brush(t + 0.011, 0.31, 0.146, 680, 1600, 0.28, 0.2)
       brush(t + 0.105, 0.63, 0.084, 1450, 560, 0.21, 0.2)
-      tone(t + 0.106, 283, 0.052, 0.102, 123, master)
+      tone(t + 0.106, 283, 0.052, 0.102, 123, effects)
     } else {
       const from = amount < 0 ? -0.31 : 0.31
       const seal = name === 'seal'
@@ -172,19 +175,85 @@ export function makeSoundscape(context: AudioContext) {
   }
 
   const music = tomorrow(context, score)
+  // Share the original stereo air buffer. The opened window gets two
+  // distances of rain and a few drops along the sill. The extra source only
+  // runs between choosing rain and the end of its crossfade.
+  let shower: { source: AudioBufferSourceNode; fader: GainNode } | undefined
+  let nextDrip = 0
+  let nextChirp = 0
   let nextCall = context.currentTime + 20
+  function place() {
+    const t = context.currentTime
+    const room = mix.ambience === 'room'
+    const coast = room ? scene === 'future' : mix.ambience === 'surf'
+    const outside = scene === '' || scene === 'kids'
+    const rain = mix.ambience === 'rain'
+    const night = mix.ambience === 'night'
+    const airLevel = coast ? 0 : rain ? 0.17 : night ? 0.09 : room ? (outside ? 0.22 : 0.11) : 0.47
+    sea.gain.setTargetAtTime(coast ? 0.62 : 0, t, 0.65)
+    leaves.gain.setTargetAtTime(airLevel, t, 0.72)
+    score.gain.setTargetAtTime(scene === 'future' ? 0.8 : scene === 'screening' ? 0.89 : 1, t, 0.58)
+    if (rain && !shower) {
+      const fader = gain(0, effects)
+      const { source, filter } = noise(3450, fader)
+      filter.type = 'bandpass'
+      filter.Q.value = 0.52
+      source.loop = true
+      source.start(t, 1.7)
+      fader.gain.setTargetAtTime(0.155, t, 0.42)
+      shower = { source, fader }
+    } else if (!rain && shower) {
+      shower.fader.gain.setTargetAtTime(0, t, 0.15)
+      shower.source.stop(t + 0.9)
+      shower = undefined
+    }
+  }
+  function adjust(next: Mix) {
+    const t = context.currentTime
+    const previous = mix
+    mix = next
+    if (mix.music !== previous.music) keys.gain.setTargetAtTime(mix.music / 100, t, 0.025)
+    if (mix.sound !== previous.sound) effects.gain.setTargetAtTime(mix.sound / 100, t, 0.025)
+    if (mix.ambience !== previous.ambience) {
+      nextDrip = t + 0.22
+      nextChirp = t + 0.45
+      nextCall = t + (mix.ambience === 'leaves' ? 0.6 : 19)
+      place()
+    }
+  }
   const schedule = () => {
     music(scene)
-    // Keep the original two-note call in the outdoor rooms, behind the keys.
-    if (context.currentTime + 0.65 < nextCall) return
-    const at = Math.max(nextCall, context.currentTime + 0.035)
-    if (scene === '' || scene === 'kids') {
+    if (!mix.sound) return
+    const now = context.currentTime
+    if (mix.ambience === 'rain' && now + 0.55 > nextDrip) {
+      const at = Math.max(nextDrip, now + 0.03)
+      const x = Math.random() * 1.42 - 0.71
+      const f = 1050 + Math.random() * 1880
+      brush(at, 0.11, 0.092, f * 1.36, f, x, x, 0.05)
+      tone(at + 0.008, f * 0.57, 0.009, 0.108, f * 0.82)
+      nextDrip = at + 0.26 + Math.random() * 0.93
+    }
+    if (mix.ambience === 'night' && now + 0.55 > nextChirp) {
+      const at = Math.max(nextChirp, now + 0.032)
+      const pitch = 2810 + Math.random() * 250
+      const count = Math.random() > 0.45 ? 4 : 3
+      const stereo = context.createStereoPanner()
+      stereo.pan.value = Math.random() * 1.3 - 0.65
+      stereo.connect(effects)
+      for (let i = 0; i < count; i++)
+        tone(at + i * 0.059, pitch, i === 0 ? 0.002 : 0.0036, 0.056, pitch * 1.063, stereo)
+      nextChirp = at + 0.88 + Math.random() * 2.08
+    }
+    if (now + 0.65 < nextCall) return
+    const at = Math.max(nextCall, now + 0.035)
+    const grove = mix.ambience === 'leaves'
+    if (grove || (mix.ambience === 'room' && (scene === '' || scene === 'kids'))) {
       const pitch = 1710 + Math.random() * 420
-      const volume = scene === 'kids' ? 0.006 : 0.0038
+      const volume = grove ? 0.012 : scene === 'kids' ? 0.006 : 0.0038
       tone(at, pitch, volume, 0.21, pitch * 1.5)
       tone(at + 0.24, pitch * 1.23, volume * 0.86, 0.32, pitch * 0.76)
     }
-    nextCall = at + 28 + Math.random() * 19
+    nextCall = at + (grove ? 6 + Math.random() * 8 : 28 + Math.random() * 19)
   }
   let first = true
   let timer: number | undefined
@@ -192,12 +261,17 @@ export function makeSoundscape(context: AudioContext) {
   return {
     scene(page: string) {
       scene = page
-      const tide = page === 'future'
-      const outside = page === 'kids' || page === ''
-      const t = context.currentTime
-      sea.gain.setTargetAtTime(tide ? 0.62 : 0, t, 0.65)
-      leaves.gain.setTargetAtTime(tide ? 0 : outside ? 0.22 : 0.11, t, 0.72)
-      score.gain.setTargetAtTime(tide ? 0.8 : page === 'screening' ? 0.89 : 1, t, 0.58)
+      place()
+    },
+    adjust,
+    meter() {
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 1024
+      analyser.maxDecibels = -28
+      analyser.minDecibels = -89
+      analyser.smoothingTimeConstant = 0.74
+      master.connect(analyser)
+      return { analyser, detach: () => master.disconnect(analyser) }
     },
     play(enabled: boolean) {
       clearInterval(timer)

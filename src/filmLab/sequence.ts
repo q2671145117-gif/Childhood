@@ -5,6 +5,7 @@
 import { BlobSource, Input, MP4, QTFF, VideoSampleSink, type VideoSample } from 'mediabunny'
 import { blendSteps, overlap, type Clip, type Source } from './clip'
 import { placement, type Camera } from './framing'
+import { makeSurface } from './surface'
 
 export async function sequence(
   source: Source,
@@ -89,7 +90,8 @@ export async function sequence(
     }
 
     let buffer: HTMLCanvasElement | undefined
-    const paint = (frame: VideoSample | null, time: number, position: number, alpha: number) => {
+    const surface = makeSurface(signal)
+    const paint = async (frame: VideoSample | null, time: number, position: number, alpha: number) => {
       if (!frame) throw Error()
       try {
         signal.throwIfAborted()
@@ -102,7 +104,10 @@ export async function sequence(
         )
           throw Error()
         const area = placement(ctx.canvas, source, crop, clip, position / 1000)
-        if (alpha === 1) return frame.draw(ctx, ...area)
+        if (alpha === 1) {
+          await surface.draw(frame, ctx, area)
+          return
+        }
         if (!alpha) return
         // Some WebKit versions replace a canvas when drawing a video
         // frame with partial alpha. Composite the two canvases instead.
@@ -113,7 +118,7 @@ export async function sequence(
         }
         const head = buffer.getContext('2d', { alpha: false })
         if (!head) throw Error()
-        frame.draw(head, ...area)
+        await surface.draw(frame, head, area)
         ctx.save()
         try {
           ctx.globalCompositeOperation = 'source-over'
@@ -134,17 +139,18 @@ export async function sequence(
     let i = 0
     try {
       for await (const frame of sink.samplesAtTimestamps(times)) {
-        paint(frame, times[i], start + offsets[i], 1)
+        await paint(frame, times[i], start + offsets[i], 1)
         if (i >= body && opening) {
           const j = i - body
           const next = await opening.next()
           if (next.done) return false
-          paint(next.value, intro[j], seam[j].head, seam[j].alpha)
+          await paint(next.value, intro[j], seam[j].head, seam[j].alpha)
         }
         await submit(offsets[i++])
       }
       return i === times.length
     } finally {
+      surface.release()
       if (buffer) buffer.width = buffer.height = 0
       await opening?.return()
     }

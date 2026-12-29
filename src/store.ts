@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { resetLocalFilm } from './film'
-import * as local from './local'
 import { cloud } from './cloud/environment'
 import { readExhibition, discardOpening } from './cloud/arrival'
 import { emptySettings } from './cloud/settings'
@@ -69,7 +68,10 @@ function unavailable() {
   exhibition.set({ ...empty, ready: true, warning: '暂时无法读取公开摄影档案，请检查网络后重试。' })
 }
 export async function refreshPublic() {
-  if (!cloud) return
+  if (!cloud) {
+    if (exhibition.get().warning) location.reload()
+    return
+  }
   if (deferCatalogue()) {
     // Defer refreshes from writes, timers and network events until the
     // public site is actually opened. The private studio loads independently.
@@ -121,13 +123,22 @@ export async function refreshPublic() {
   }
 }
 
-if (!cloud) {
+// Visitors to the connected site never need the demo database or its write code.
+async function prepareDemo() {
+  const local = await import('./local')
   local.subscribeLocal(() => {
     const snapshot = { ...empty, ...local.localState() }
     exhibition.set(snapshot)
     administration.set(snapshot)
   })
-  void local.initialize()
+  await local.initialize()
+}
+if (!cloud) {
+  void prepareDemo().catch(() => {
+    const failed = { ...empty, ready: true, warning: '本机演示库没有打开，请刷新网页重试。' }
+    exhibition.set(failed)
+    administration.set(failed)
+  })
 } else {
   void refreshPublic()
   const resume = () => {
@@ -272,7 +283,8 @@ export async function save(change: Change): Promise<UploadReport | void> {
   if ('action' in change || 'siteAction' in change || 'newPerson' in change)
     throw Error('还未启用云端照片库。')
   if ('reset' in change) await resetLocalFilm()
-  return local.saveLocal(change)
+  const { saveLocal } = await import('./local')
+  return saveLocal(change)
 }
 export async function importLocal(uploads: Upload[], settings: Settings | undefined, onProgress: Progress) {
   return write((adapter, snapshot) => adapter.saveBatch(snapshot, uploads, onProgress, { settings }), true)

@@ -156,6 +156,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (document.querySelector('.record-deck[open]')) return
       if (e.key === 'Escape' && expanded) {
         dismiss()
         toggle.current?.focus({ preventScroll: true })

@@ -1,6 +1,6 @@
 import { deadline } from './network'
 import { useEffect, useState } from 'react'
-import { openDB, type DBSchema } from 'idb'
+import type { DBSchema } from 'idb'
 import { cloud } from './cloud/environment'
 
 export type FilmOptions = { mode: 'home' | 'rooms' | 'all'; intensity: number }
@@ -27,8 +27,9 @@ interface FilmDB extends DBSchema {
 }
 
 const channel = 'childhood-in-light-63-film'
-export function localFilmDB() {
+export async function localFilmDB() {
   if (cloud) throw Error('云端模式不读取本机视频。')
+  const { openDB } = await import('idb')
   return openDB<FilmDB>(channel, 1, {
     upgrade(db) {
       db.createObjectStore('draft')

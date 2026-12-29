@@ -1,5 +1,5 @@
 import { blendSteps, canBlend, finalFrameMs, overlap, type Clip, type Profile, type Source } from './clip'
-import { abortable, deadline, savesData } from '../network'
+import { abortable, deadline } from '../network'
 import { drawFrame, type Camera } from './framing'
 import { failed, silentTrack } from './track'
 import { createReader, readLocal, releaseReader, timestamp } from './reader'
@@ -116,8 +116,9 @@ export async function renderClip(
     if (!(end + lead <= player.duration * 1000 + 0.01)) throw Error('请重新选择片段。')
     player.pause()
     player.muted = true
-    // Slow connections and unsupported files stay on the existing reader.
-    // Give the optional import a short head start, never stall an offline edit.
+    // This is an explicit export of a local clip, never a prefetch. Load
+    // only decoder code, even on a metered connection. If the small module
+    // cannot arrive promptly we can still finish with the native reader.
     async function tryFile() {
       if (
         !source ||
@@ -127,8 +128,7 @@ export async function renderClip(
         source.width * source.height > 4096 * 2160 ||
         !['video/mp4', 'video/quicktime'].includes(source.file.type) ||
         total < 1000 ||
-        typeof VideoDecoder !== 'function' ||
-        savesData()
+        typeof VideoDecoder !== 'function'
       )
         return false
 

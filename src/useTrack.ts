@@ -9,11 +9,12 @@ import {
   type WheelEvent,
 } from 'react'
 
+import { interrupted } from './overlay'
+
 export const mod = (n: number, count: number) => ((n % count) + count) % count
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 export const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-export const interrupted = () =>
-  document.hidden || !!document.querySelector('dialog[open], .top.expanded, .viewer-wait')
+export { interrupted }
 
 type Hand = { id: number; x: number; y: number; origin: number; t: number; dragged: boolean }
 type Options = {

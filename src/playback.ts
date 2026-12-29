@@ -1,4 +1,5 @@
 import { listen } from './cue'
+import { original, silent, type Mix } from './mix'
 import type { makeSoundscape } from './score'
 
 export type Playback = 'off' | 'waiting' | 'starting' | 'playing' | 'failed'
@@ -16,6 +17,7 @@ function remember(value: boolean) {
 
 export function player(update: (state: Playback) => void) {
   let page = ''
+  let mix = original
   let context: AudioContext | undefined
   let space: ReturnType<typeof makeSoundscape> | undefined
   let state: Playback = 'off'
@@ -97,7 +99,7 @@ export function player(update: (state: Playback) => void) {
       if (id !== attempt) return
       if (ctx.state !== 'running') return failed()
       clearTimeout(deadline)
-      space ??= makeSoundscape(ctx)
+      space ??= makeSoundscape(ctx, mix)
       space.scene(page)
       space.play(true)
       if (muted) remember(false)
@@ -109,7 +111,11 @@ export function player(update: (state: Playback) => void) {
 
   function interaction(event: Event) {
     if (!event.isTrusted || document.hidden || state === 'starting' || state === 'playing') return
-    if (event.target instanceof Element && event.target.closest('.cil-sound, [href="#/admin"]')) return
+    if (
+      event.target instanceof Element &&
+      event.target.closest('.cil-sound, .cil-levels, .record-deck, [href="#/admin"]')
+    )
+      return
     if (
       event instanceof KeyboardEvent &&
       (event.metaKey || event.altKey || event.ctrlKey || event.key === 'Escape')
@@ -154,7 +160,7 @@ export function player(update: (state: Playback) => void) {
   const detach = listen({
     cue: (name, level) => space?.playCue(name, level),
     opening: (phase) => {
-      if (muted || wanted || page || !window.AudioContext) return
+      if (muted || silent(mix) || wanted || page || !window.AudioContext) return
       if (phase === 'prepare') {
         // Warm only the score code alongside the title. No audio device yet.
         void import('./score').catch(() => undefined)
@@ -174,11 +180,29 @@ export function player(update: (state: Playback) => void) {
       if (page && !wanted && !space && context) close()
       space?.scene(page)
     },
+    get mix() {
+      return mix
+    },
+    adjust(next: Mix) {
+      mix = next
+      space?.adjust(next)
+      if (silent(next) && (wanted || state === 'playing' || state === 'starting')) {
+        remember(true)
+        stop()
+      }
+    },
+    meter() {
+      return space?.meter()
+    },
     toggle() {
       if (state === 'starting' || state === 'playing') {
         remember(true)
         stop()
       } else {
+        if (silent(mix)) {
+          mix = original
+          space?.adjust(mix)
+        }
         wanted = true
         void start(true)
       }

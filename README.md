@@ -29,6 +29,12 @@
 | [成长小册](https://q2671145117-gif.github.io/Childhood/#/growth) | 可按年份翻页、改读长卷或启动成长放映。拖动书下的滑块预览页码，松开翻到那一页。双页摊开时显示两张纸的页码。个人小册根据公开署名标注「拍摄」「创作」或「出镜」。放映目录可直接跳到照片、手记或信件。长手记可以展开阅读全文。还没有个人小册公开时，「时光合辑」按时间串起每个拍摄日的公开封面。 |
 | [写给未来](https://q2671145117-gif.github.io/Childhood/#/future) | 划过海面泛起涟漪，轻触纸船让它向前漂。轻触信封拆信，展开后可以阅读、打印或合上。在信末点「写回信」，挑一张四季信纸，用键盘写字、用彩铅画画。可以空白打印，或把回信保存为 2100 × 2970 的图片。 |
 
+### 随身小唱机
+
+点声波旁的下箭头，或长按声波打开小唱机。放映室熄灯后也可长按声波。键盘聚焦声波时按 ↓。点唱片播放或暂停，配乐和环境音可以分别调节。选「随展厅」让风景随展厅变化，也可以把树梢、海边、窗雨或夏夜的声音带在身边。播放时唱盘转动，小灯随实际声音跳动。
+
+关掉面板后仍能听，翻页从原处接着放。两路音量都调到零会静音，再点播放时恢复默认音量。页面隐藏时暂停，回到网页后按浏览器许可恢复。刷新只保留静音偏好，调音和选景只在本次访问生效。
+
 ### 把回信折成纸飞机
 
 1. 写下想说的话，或在纸上画一笔。文字最多九行。画画时点弯箭头撤销或重做，也能用 Ctrl / ⌘ + Z 与 Shift + Ctrl / ⌘ + Z。
@@ -57,6 +63,7 @@
 - `node tests/mobile/gestures.mjs` 检查手机横竖屏。另用 `deno test --no-config --no-lock --node-modules-dir=none tests/edge/oss.deno.ts` 在禁用网络和真实凭据的测试中核对 OSS SDK。首次需要下载 SDK。
 - `npm run test:growth` 检查小册双页、署名、长卷和放映。用 `npm run test:passage` 检查横纵手势，`npm run test:selected-viewer` 检查选片顺序、移除、放映和返回。`npm run test:orbit` 检查年轮的预览和定位。
 - `npm run test:pick-range` 使用五万张模拟记录检查连选、顺序、键盘、撤销、筛选、网络请求数和转屏。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
+- `npm run test:turntable` 验证小唱机的按需加载、手势、调音、频谱、静音、页面隐藏与返回。WebKit 和 Firefox 通过 `PLANE_BROWSER` 选择，Firefox 需要可用的音频输出。
 - `npm run test:meadow` 检查露天放映、转屏、手势与断网，可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。`npm run test:screening-motion` 检查室内熄灯和倒计时。`npm run test:ribbon -- webkit` 检查长卷暂停和恢复。
 - `npm run test:reply` 检查回信、手绘、导出、折纸、转屏和本机隐私。`npm run test:flight-film` 另用 FFmpeg 与 ffprobe 检查横竖短片的生成、取消、预览和解码。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:press` 检查套色顺序、触摸换票、打印、下载、画布故障恢复、键盘和历史记录。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。

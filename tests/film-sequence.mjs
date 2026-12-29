@@ -92,6 +92,15 @@ try {
     errors.push('non-local request')
     return r.abort()
   })
+  // An explicit export still needs an accurate timeline on a metered
+  // network. Merely selecting a file should never import the decoder.
+  let requested = 0
+  page.on('request', (r) => {
+    if (r.url().includes('/src/filmLab/sequence.ts')) requested++
+  })
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true, effectiveType: '3g' } }),
+  )
   await page.goto(base)
   await page.locator('input').setInputFiles(film)
   await page.evaluate(async () => {
@@ -118,6 +127,17 @@ try {
     const submit = VideoEncoder.prototype.encode
     const decode = VideoDecoder.prototype.decode
     let active
+    const copy = VideoFrame.prototype.copyTo
+    VideoFrame.prototype.copyTo = function (data, options) {
+      if (options?.format === 'RGBA') {
+        active.buffers.add(data.buffer)
+        if (active.mode === 'fallback' && active.written === 8) {
+          active.failed = true
+          return Promise.reject(new Error('synthetic conversion error'))
+        }
+      }
+      return copy.call(this, data, options)
+    }
     VideoDecoder.prototype.decode = function (chunk) {
       active.readers.add(this)
       if (active.mode === 'broken' && active.written >= 8 && !active.failed) {
@@ -137,7 +157,14 @@ try {
     }
     window.cut = async (mode) => {
       const control = new AbortController()
-      const session = (active = { mode, written: 0, writers: new Set(), readers: new Set(), failed: false })
+      const session = (active = {
+        mode,
+        written: 0,
+        writers: new Set(),
+        readers: new Set(),
+        buffers: new Set(),
+        failed: false,
+      })
       const position = player.currentTime
       let reason = '',
         file
@@ -182,6 +209,7 @@ try {
         failed,
         written,
         readers: readers.size,
+        buffers: session.buffers.size,
         writers: writers.size,
         restored:
           player.paused &&
@@ -194,8 +222,9 @@ try {
       }
     }
   })
-  for (const mode of ['busy', 'stop', 'hide', 'broken']) {
-    const download = ['busy', 'broken'].includes(mode)
+  assert.equal(requested, 0)
+  for (const mode of ['busy', 'stop', 'hide', 'fallback', 'broken']) {
+    const download = ['busy', 'fallback', 'broken'].includes(mode)
       ? page.waitForEvent('download', { timeout: 30000 })
       : null
     download?.catch(() => {})
@@ -204,6 +233,7 @@ try {
     console.log(engine, mode, label)
     assert(report.restored && report.released, label)
     assert(report.readers > 0, label)
+    assert.equal(requested, 1)
     if (!download) {
       assert(!report.type)
       if (mode === 'stop') assert.equal(report.reason, 'AbortError')
@@ -229,7 +259,11 @@ try {
     const ids = Array.from({ length: raw.length / 8 }, (_, i) =>
       [...raw.subarray(i * 8, (i + 1) * 8)].reduce((id, v, j) => id + (v > 128 ? 1 << j : 0), 0),
     )
-    if (mode === 'busy') {
+    if (mode === 'busy' || mode === 'fallback') {
+      if (engine === 'chromium') {
+        assert.equal(report.buffers, 1)
+        assert.equal(report.failed, mode === 'fallback')
+      }
       assert.equal(report.writers, 1)
       assert.deepEqual(
         ids,

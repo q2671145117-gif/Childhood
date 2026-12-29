@@ -1,0 +1,154 @@
+.deck-title {
+  --shade: #193e39;
+  --cloud: #d2e7dd;
+  --dawn: #ffe3a3;
+  --page: #f9f0d8;
+  --glow: #ffc05b;
+  --mist: #fff7db;
+  --far: #9ab7a9;
+  --mid: #73a191;
+  --field: #d6b86d;
+  --low: #548478;
+  --deep: #2e605a;
+  --pine: #1a403d;
+  --window: #735332;
+  position: relative;
+  aspect-ratio: 360/146;
+  padding: 6.5% 7.5% 0;
+  color: var(--shade);
+  isolation: isolate;
+  background: var(--page);
+}
+.deck-title h2 {
+  font: 500 clamp(26px, 4.4vw, 34px)/1.18 var(--serif);
+  letter-spacing: 0.12em;
+}
+.deck-title span {
+  display: block;
+  font: 500 clamp(17px, 2.6vw, 22px)/1.12 var(--hand);
+  width: fit-content;
+  rotate: -3deg;
+}
+[data-place='night'] .deck-title {
+  --page: #1a334a;
+  --cloud: #203653;
+  --dawn: #9dc1ce;
+  --shade: #ffebc6;
+  --far: #495e76;
+  --mid: #293f61;
+  --field: #355989;
+  --low: #274062;
+  --deep: #162c44;
+  --pine: #0d2235;
+  --window: #ffd675;
+  --glow: #ffde7a;
+  --mist: #adccf062;
+}
+[data-place='surf'] .deck-title {
+  --cloud: #96d9d9;
+  --far: #88c1c0;
+  --mid: #77afa7;
+  --glow: #ff9351;
+  --low: #caaf6d;
+  --field: #ead190;
+}
+[data-place='rain'] .deck-title {
+  --cloud: #a7bcbf;
+  --dawn: #f5ddba;
+  --mid: #6a8b90;
+  --far: #95aeb1;
+  --low: #516f78;
+  --pine: #243e49;
+  --deep: #375966;
+  --glow: #fbd176;
+  --window: #f0a045;
+}
+[data-place='leaves'] .deck-title {
+  --cloud: #c3e5ec;
+  --glow: #ffcc56;
+  --low: #778841;
+  --deep: #476836;
+  --pine: #294730;
+  --field: #e9dc87;
+  --mid: #92af75;
+}
+.deck-land {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck-land {
+    animation: sleeve-flip 0.48s ease-out both;
+  }
+  .sleeve-train {
+    animation: sleeve-go 21s linear -7s infinite;
+  }
+  .sleeve-cloud {
+    animation: sleeve-clouds 16s ease-in-out infinite alternate;
+  }
+  .sleeve-tide,
+  .sleeve-birds {
+    animation: sleeve-ripple 3s ease-in-out infinite alternate;
+  }
+  .sleeve-boat {
+    animation: sleeve-ripple 3.7s ease-in-out -0.8s infinite alternate;
+  }
+  .sleeve-rain {
+    animation: sleeve-shower 0.72s linear infinite;
+  }
+  .sleeve-star {
+    animation: sleeve-glow 1.8s alternate ease-in-out infinite;
+  }
+  .sleeve-horizon * {
+    animation-play-state: paused;
+  }
+  .record-deck[data-playing='true'] .sleeve-horizon * {
+    animation-play-state: running;
+  }
+}
+@keyframes sleeve-flip {
+  from {
+    opacity: 0.28;
+    translate: 0 4px;
+  }
+}
+@keyframes sleeve-go {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(390px);
+  }
+}
+@keyframes sleeve-clouds {
+  to {
+    translate: -30px 0;
+  }
+}
+@keyframes sleeve-ripple {
+  to {
+    translate: 5px -2px;
+  }
+}
+@keyframes sleeve-glow {
+  to {
+    opacity: 0.18;
+  }
+}
+@keyframes sleeve-shower {
+  from {
+    translate: 0 -11px;
+    opacity: 0.18;
+  }
+  25%,
+  76% {
+    opacity: 1;
+  }
+  to {
+    translate: -10px 19px;
+    opacity: 0.1;
+  }
+}
