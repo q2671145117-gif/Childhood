@@ -8,7 +8,13 @@ const fullMotion = () => matchMedia('(prefers-reduced-motion: no-preference)')
 // A restored position needs the engine immediately. A cold opening can
 // let the high resolution photo finish before sharing its bandwidth.
 export function prepareHomeMotion() {
-  if (fullMotion().matches) return (request ??= import('./homeMotion').then((motion) => (loaded = motion)))
+  if (!fullMotion().matches) return
+  return (request ??= import('./homeMotion')
+    .then((motion) => (loaded = motion))
+    .catch((error) => {
+      request = undefined
+      throw error
+    }))
 }
 
 export function useHomeMotion(staged: boolean) {
@@ -26,10 +32,12 @@ export function useHomeMotion(staged: boolean) {
       )
     }
     preference.addEventListener('change', enable)
+    window.addEventListener('online', enable)
     enable()
     return () => {
       active = false
       preference.removeEventListener('change', enable)
+      window.removeEventListener('online', enable)
     }
   }, [engine, staged])
   return engine

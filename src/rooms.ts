@@ -3,15 +3,43 @@ import { roomPlan } from './roomPlan'
 import { prepareHomeMotion } from './useHomeMotion'
 import { canPrefetch } from './network'
 
+// A prefetch on hover can fail long before a reader enters a room.
+// Keep failed loads distinct from render errors and forget a rejected
+// React.lazy after the fallback commits, never during suspense retries.
+export class RoomUnavailable extends Error {
+  reset: () => void
+  constructor(cause: unknown, reset: () => void) {
+    super('展厅暂时没有载入', { cause })
+    this.reset = reset
+  }
+}
+
 // Read a prepared room synchronously. A React.lazy wrapper around a second
 // import would suspend its first render even if the file was in memory.
 function room<P extends object>(load: () => Promise<ComponentType<P>>) {
   let pending: Promise<ComponentType<P>> | undefined
   let loaded: ComponentType<P> | undefined
-  const prepare = () => (pending ??= load().then((module) => (loaded = module)))
+  const prepare = () =>
+    (pending ??= load().then(
+      (module) => (loaded = module),
+      (error: unknown) => {
+        pending = undefined
+        throw error
+      },
+    ))
   // Direct loads can arrive before the module. Use React's own lazy
   // boundary in that case, sharing the same in-flight promise.
-  const Loading = lazy(() => prepare().then((Component) => ({ default: Component })))
+  const defer = () =>
+    lazy(async () => {
+      try {
+        return { default: await prepare() }
+      } catch (error) {
+        throw new RoomUnavailable(error, () => {
+          Loading = defer()
+        })
+      }
+    })
+  let Loading = defer()
   function Room(props: P) {
     return loaded ? createElement(loaded, props) : createElement(Loading, props)
   }
@@ -100,7 +128,7 @@ const rooms = {
 export async function prepare(path: string, direct = false) {
   if (!direct && !canPrefetch()) return
   const name = path.replace(/^#\/?/, '')
-  // The matching room rethrows the rejection inside the page boundary.
+  // A speculative read must never poison a later visit.
   const matches = roomPlan.filter(([pattern]) => pattern.test(name))
   await Promise.all(matches.map(([, key]) => rooms[key].prepare())).catch(() => undefined)
 }

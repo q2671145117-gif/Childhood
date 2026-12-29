@@ -17,6 +17,7 @@ const clip = { name: crypto.randomUUID() + (native ? '.mp4' : '.webm'), intensit
 // Exercise the public film API in isolation. The rest of the exhibition stays local.
 const site = await createServer({
   mode: 'test',
+  envDir: false,
   cacheDir: 'node_modules/.vite-plane-' + engine,
   server: { host: '127.0.0.1', port: 0, hmr: false },
   plugins: [
@@ -64,7 +65,7 @@ try {
         }
       : {},
   )
-  async function visit(width, { network, reduced, blocked, publication } = {}) {
+  async function visit(width, { network, reduced, blocked, publication, path: entry = '#/', staged } = {}) {
     const mobile = width === 390
     const page = await browser.newPage({
       viewport: { width, height: mobile ? 844 : 900 },
@@ -87,6 +88,13 @@ try {
         assert.equal(request.headers().apikey, 'sb_publishable_offline_fixture')
         assert.equal(request.headers().authorization, undefined)
         return route.fulfill({ json: (await publication?.()) ?? null })
+      }
+      if (staged) {
+        if (path === '/src/AmbientFilm.tsx') {
+          staged.imports++
+          await staged.projector.promise
+        }
+        if (path.startsWith('/photos/')) await staged.photo.promise
       }
       if (native) return route.continue()
       if (path === '/functions/v1/childhood-film/media/' + clip.name) {
@@ -116,7 +124,7 @@ try {
       },
       { network, blocked },
     )
-    await page.goto(url + '#/', { waitUntil: 'domcontentloaded' })
+    await page.goto(url + entry, { waitUntil: 'domcontentloaded' })
     const play = page.getByRole('button', { name: '播放纸飞机短片' })
     const video = page.locator('.film-light video')
     const playing = () =>
@@ -188,6 +196,12 @@ try {
       const v = document.querySelector('.film-light video')
       return !v.paused && v.currentTime > 0.1 && v.currentTime < 1
     })
+    // Neither the decoder nor the media request runs again behind a listening session.
+    await page.locator('.cil-levels').click()
+    await page.locator('.record-deck[open]').waitFor()
+    await page.waitForFunction(() => document.querySelector('.film-light:not([data-playing]) video')?.paused)
+    await page.keyboard.press('Escape')
+    await playing()
     await page.evaluate(() => scrollTo(0, innerHeight))
     await page.waitForFunction(() => document.querySelector('.film-light:not([data-playing]) video')?.paused)
     await page.evaluate(() => scrollTo(0, 0))
@@ -232,6 +246,33 @@ try {
     await page.close()
   }
   console.log('Reduced motion, data saver, slow network and blocked autoplay passed')
+
+  // Decode the first print before requesting the projector. A reader
+  // choosing another picture during a slow import keeps that choice.
+  const staged = { imports: 0, projector: Promise.withResolvers(), photo: Promise.withResolvers() }
+  const deferred = await visit(390, { staged })
+  await deferred.page.locator('.hero[data-phase=waiting]').waitFor()
+  assert.equal(staged.imports, 0)
+  assert(await deferred.page.locator('.film-aperture').isHidden())
+  staged.photo.resolve()
+  await deferred.page.locator('.hero[data-exposed]').waitFor()
+  assert.equal(staged.imports, 1)
+  await deferred.page.getByRole('button', { name: '下一张封面' }).tap()
+  await deferred.page.locator('.take-up span', { hasText: '02' }).waitFor()
+  staged.projector.resolve()
+  await deferred.play.waitFor()
+  assert.equal(deferred.reads.plane, 0)
+  await deferred.play.click()
+  await deferred.playing()
+  await deferred.page.close()
+
+  const quiet = await visit(1440, { path: '#/kids', staged, publication: () => ({ ...clip, mode: 'home' }) })
+  await quiet.page.locator('.fair-sky').waitFor()
+  await quiet.page.waitForLoadState('networkidle')
+  assert.equal(staged.imports, 1)
+  assert.deepEqual(quiet.reads, { plane: 0, public: 0, metadata: 1 })
+  await quiet.page.close()
+  console.log('Deferred projector, early photo preference, and deep links without a matching clip passed')
 
   const focused = await visit(1440)
   await focused.page.locator('.hero[data-phase=ready]:not([data-exposed])').waitFor()

@@ -1,3 +1,5 @@
+@import '../coverEdges.css';
+
 .admin dialog.cover-trial {
   width: min(1152px, 96vw);
   height: min(835px, 94dvh);
@@ -181,7 +183,13 @@
 }
 .trial-overlay {
   z-index: 1;
-  background: linear-gradient(#11171431, transparent 14% 72%, #0d170e50);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(8 28 45 / calc(0.72 * (0.23 + var(--sky-light, 0.2) * 0.54))),
+      transparent 26%
+    ),
+    linear-gradient(0deg, rgb(8 21 22 / calc(0.82 * (0.48 + var(--edge-light, 0.25) * 0.5))), transparent 27%);
 }
 .admin .trial-overlay > svg {
   position: absolute;
@@ -237,7 +245,7 @@
   z-index: -1;
   position: absolute;
   inset: -115% -45%;
-  background: radial-gradient(ellipse closest-side, #102633ed, #172d40c9 43%, #24323c68 72%, transparent);
+  background: radial-gradient(ellipse closest-side, #102633e0, #172d40cc 47%, #24323c61 74%, transparent);
   opacity: calc(var(--title-light, 0.26) * 0.68 + 0.08);
 }
 .admin .trial-overlay .mast svg {

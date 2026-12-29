@@ -1,7 +1,7 @@
 import { projectFilm } from './projection'
 import { useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react'
 import { Film, Pause, Play, RotateCw } from 'lucide-react'
-import { usePublicFilm } from './film'
+import type { FilmSource } from './film'
 import { deadline, canPrefetch } from './network'
 import './ambientFilm.css'
 
@@ -147,8 +147,14 @@ type Showing = {
   Player: typeof import('./Matinee').default
 }
 
-export default function AmbientFilm({ path, covered }: { path: string; covered: boolean }) {
-  const release = usePublicFilm()
+type Props = {
+  path: string
+  covered: boolean
+  release?: FilmSource | null
+  photos: boolean
+  showPhotos: (visible: boolean) => void
+}
+export default function AmbientFilm({ path, covered, release, photos, showPhotos }: Props) {
   const [{ screen, video }] = useState(projector)
   // An explicit stop sticks across rooms. Opting in on a slow connection
   // applies only to the clip the reader chose.
@@ -162,7 +168,6 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
   const [playing, setPlaying] = useState(false)
   const [stage, setStage] = useState<Showing>()
   const lastShow = useRef<Showing | undefined>(undefined)
-  const [photos, showPhotos] = useState(false)
   const home = path === '#/'
   const [{ plane, webm, mp4 }] = useState(() => {
     // Both approved encodings have 192 frames. Load the smaller one only
@@ -290,7 +295,9 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
     const visibility = () => setVisible(!document.hidden)
     const checkDialog = () =>
       setInExhibitDialog(
-        !!document.querySelector('.prism[open], .compare[open], .postcard[open], .island-press[open]'),
+        !!document.querySelector(
+          '.prism[open], .compare[open], .postcard[open], .island-press[open], .mail-studio[open], .record-deck[open]',
+        ),
       )
     checkDialog()
     window.addEventListener('exhibit-dialog', checkDialog)
@@ -348,35 +355,20 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
     function check() {
       setSeen(screen.isConnected && (!home || scrollY < innerHeight * 0.22))
     }
-    function covers() {
-      showPhotos(true)
-    }
-    function dial(event: Event) {
-      if (event.target instanceof Element && event.target.closest('.switch')) covers()
-    }
     const wait = new MutationObserver(() => {
       if (screen.isConnected) return
       setSeen(false)
       attach()
     })
     attach()
-    if (home) {
-      window.addEventListener('scroll', check, { passive: true })
-      window.addEventListener('cover-photos', covers)
-      // Restoring the photo play control changes the spacing. Keep the
-      // arrows still under the fingertip until click has chosen its target.
-      main.addEventListener('click', dial, true)
-    }
+    if (home) window.addEventListener('scroll', check, { passive: true })
     return () => {
       wait.disconnect()
       window.removeEventListener('scroll', check)
-      window.removeEventListener('cover-photos', covers)
-      main.removeEventListener('click', dial, true)
       screen.remove()
       setSeen(false)
-      showPhotos(false)
     }
-  }, [path, enabled, home, screen])
+  }, [path, enabled, home, screen, showPhotos])
   useLayoutEffect(() => {
     screen.toggleAttribute('data-plane', !film)
     screen.style.setProperty(
@@ -472,7 +464,7 @@ export default function AmbientFilm({ path, covered }: { path: string; covered: 
       video.removeEventListener('playing', start)
       video.removeEventListener('error', mediaError)
     }
-  }, [run, url, video, screen, path, buffer, home, showing])
+  }, [run, url, video, screen, path, buffer, home, showing, showPhotos])
   if (!enabled || !url || (home && !seen && !covered && !showing)) return null
   const label = failed
     ? '重新加载背景视频'

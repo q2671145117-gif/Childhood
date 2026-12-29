@@ -36,7 +36,11 @@ export default function Deck({ player, state, close }: Props) {
   useLayoutEffect(() => {
     const node = dialog.current!
     node.showModal()
-    return () => node.close()
+    window.dispatchEvent(new Event('exhibit-dialog'))
+    return () => {
+      node.close()
+      window.dispatchEvent(new Event('exhibit-dialog'))
+    }
   }, [])
   const current = places.find(([value]) => value === mix.ambience)!
   const caption =

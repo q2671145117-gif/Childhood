@@ -31,6 +31,7 @@ import {
   Screening,
   Viewer,
   AdminGate,
+  RoomUnavailable,
   prepare,
   anticipateViewer,
 } from './rooms'
@@ -213,15 +214,21 @@ function Unavailable({ message, again }: { message: string; again: () => void })
 }
 // A visitor might still have the previous edition open after a Pages
 // deployment. Offer an explicit refresh if a deferred module has expired.
-class PageBoundary extends Component<{ children: ReactNode; preview?: Photo }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
+class PageBoundary extends Component<{ children: ReactNode; preview?: Photo }> {
+  state = { failed: false, unavailable: false, retried: false }
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, unavailable: error instanceof RoomUnavailable }
   }
+  componentDidCatch(error: unknown) {
+    if (error instanceof RoomUnavailable) error.reset()
+  }
+  retry = () => this.setState({ failed: false, retried: true })
   render() {
     if (!this.state.failed) return this.props.children
     const { preview } = this.props
-    if (preview) return <ViewerWait key={preview.id} photo={preview} />
+    const retry = this.state.unavailable && !this.state.retried ? this.retry : undefined
+    if (preview) return <ViewerWait key={preview.id} photo={preview} retry={retry} />
+    if (retry) return <Unavailable message="这里暂时没能打开，请再试一次。" again={retry} />
     return <Unavailable message="这个页面暂时没有载入，请重新加载。" again={() => location.reload()} />
   }
 }

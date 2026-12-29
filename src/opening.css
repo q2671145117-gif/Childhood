@@ -11,7 +11,7 @@
 }
 .home .hero[data-composed] .mast::before {
   inset: -115% -45%;
-  background: radial-gradient(ellipse closest-side, #102633ed, #172d40c9 43%, #24323c68 72%, transparent);
+  background: radial-gradient(ellipse closest-side, #102633e0, #172d40cc 47%, #24323c61 74%, transparent);
   opacity: calc(var(--title-light, 0.26) * 0.68 + 0.08);
 }
 .home .hero[data-composed] .mast > svg,

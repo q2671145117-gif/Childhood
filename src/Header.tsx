@@ -6,7 +6,7 @@ import { useSelection } from './selection'
 import { Camera } from './Marks'
 import { routes, ways } from './chapters'
 import ChapterSketch from './ChapterSketch'
-import AmbientFilm from './AmbientFilm'
+import FilmSlot from './FilmSlot'
 import Sound from './Sound'
 import type { Photo } from './types'
 import './header.css'
@@ -411,7 +411,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
           <span aria-hidden>{selected.length}</span>
         </a>
       )}
-      {film && <AmbientFilm path={path} covered={covered || expanded} />}
+      {film && <FilmSlot path={path} covered={covered || expanded} />}
       <Sound page={page} />
       <button
         ref={toggle}

@@ -81,6 +81,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
   useEffect(() => {
     const el = hero.current
     if (!ready || !el) return
+    window.dispatchEvent(new Event('cover-developed'))
     openingMusic('prepare')
     let active = true
     const layers = [document.querySelector('.darkroom'), ...el.querySelectorAll('.frames, .live.first')]

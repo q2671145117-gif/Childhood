@@ -126,6 +126,13 @@ try {
       await p.addInitScript(() => {
         Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
       })
+    let filmOutage = entry === 'retry' || entry === 'cors'
+    if (filmOutage) {
+      const ext = entry === 'retry' ? 'css' : 'js'
+      await p.route(local + '/**/AmbientFilm-*.' + ext, (r) =>
+        filmOutage ? r.fulfill({ status: 503 }) : r.continue(),
+      )
+    }
     const denied = entry === 'cors'
     const back = entry === 'back'
     const studio = entry === 'admin'
@@ -356,6 +363,16 @@ try {
         denied ? 2 : 1,
         'only one request for the no-store cover per allowed mode',
       )
+    }
+    if (filmOutage) {
+      const retryFilm = p.getByRole('button', { name: '重试加载视频工具' })
+      await retryFilm.waitFor({ timeout: 6000 })
+      assert(await p.locator('.hero .mast').isVisible())
+      filmOutage = false
+      await retryFilm.click()
+      const projector = p.locator('.hero .film-light')
+      await projector.waitFor({ state: 'attached', timeout: 6000 })
+      assert.equal(await projector.evaluate((node) => getComputedStyle(node).position), 'absolute')
     }
     assert.equal(reads, entry === 'retry' || handoff ? 2 : 1)
     assert.equal(copies, reads)

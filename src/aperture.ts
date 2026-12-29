@@ -1,4 +1,4 @@
-import { coverCrop } from './coverLight'
+import { coverCrop, drawCrop } from './coverLight'
 
 // The iris is intentionally out of focus. Only this small projection needs a
 // moving mask; both full-resolution photographs are composited by the browser.
@@ -31,7 +31,8 @@ export function throwLight(glass: HTMLCanvasElement, image: HTMLImageElement, di
   if (pane.hasAttribute('data-field') && ambient) {
     light.drawImage(ambient, -W * 0.1, -H * 0.1, W * 1.2, H * 1.2)
   }
-  light.drawImage(
+  drawCrop(
+    light,
     image,
     crop.left,
     crop.top,

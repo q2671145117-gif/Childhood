@@ -1,3 +1,5 @@
+import { drawCrop } from './coverLight.ts'
+
 // The camera looks at light and colour only. There is no subject or identity
 // detection. All coordinates are fractions of either the source or its frame.
 type Box = { x: number; y: number; w: number; h: number }
@@ -263,8 +265,9 @@ export function spillLight(image: HTMLImageElement, plan: Framing) {
   ctx.save()
   ctx.scale(W, H)
   if (high) {
-    ctx.drawImage(image, left, top, width, height * 0.095, 0, 0, 1.2, y + 0.03)
-    ctx.drawImage(
+    drawCrop(ctx, image, left, top, width, height * 0.095, 0, 0, 1.2, y + 0.03)
+    drawCrop(
+      ctx,
       image,
       left,
       top + height * 0.92,
@@ -275,10 +278,10 @@ export function spillLight(image: HTMLImageElement, plan: Framing) {
       1.2,
       1.23 - y - dy,
     )
-    ctx.drawImage(image, left, top, width, height, 0, y, 1.2, dy)
+    drawCrop(ctx, image, left, top, width, height, 0, y, 1.2, dy)
   } else {
-    ctx.drawImage(image, left, top, width * 0.65, height, 0, 0, x + 0.04, 1.2)
-    ctx.drawImage(image, left, top, width, height, x, 0, dx + 0.1, 1.2)
+    drawCrop(ctx, image, left, top, width * 0.65, height, 0, 0, x + 0.04, 1.2)
+    drawCrop(ctx, image, left, top, width, height, x, 0, dx + 0.1, 1.2)
   }
   ctx.restore()
   pane.dataset.field = plan.field

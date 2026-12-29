@@ -6,7 +6,7 @@ import type { Photo } from './types'
 // Keep Back, Escape and a visible exit available even if the reader bundle
 // never arrives. Do not race a working viewer for its first image. If the
 // module fails, the public responsive print is still a usable single frame.
-export function ViewerWait({ photo }: { photo?: Photo }) {
+export function ViewerWait({ photo, retry }: { photo?: Photo; retry?: () => void }) {
   const frame = useRef<HTMLDialogElement>(null)
   const [lost, lose] = useState<'print' | 'both'>()
   useLayoutEffect(() => {
@@ -46,7 +46,11 @@ export function ViewerWait({ photo }: { photo?: Photo }) {
       <p role="status">{message}</p>
       <div>
         <button onClick={() => history.back()}>返回</button>
-        {photo && <button onClick={() => location.reload()}>重新加载页面</button>}
+        {retry ? (
+          <button onClick={retry}>重试打开原幅</button>
+        ) : (
+          photo && <button onClick={() => location.reload()}>重新加载页面</button>
+        )}
       </div>
     </dialog>
   )

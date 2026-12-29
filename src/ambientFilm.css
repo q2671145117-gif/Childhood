@@ -31,7 +31,6 @@
     linear-gradient(#142a414d, transparent 25%, transparent 74%, #12161750),
     radial-gradient(ellipse 38% 36% at 28% 50%, #142c3d38, transparent);
 }
-.hero .film-aperture,
 .hero:has(> .film-light[data-playing]) :is(.frame-info, .projector-key) {
   display: none;
 }
@@ -76,66 +75,8 @@
 .dimmed .film-light[data-playing] {
   opacity: 0.32;
 }
-.film-key {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  position: relative;
-  display: grid;
-  place-items: center;
-  animation: exposure 0.56s both;
-}
-.film-key svg {
-  transition:
-    rotate 0.4s,
-    scale 0.4s;
-}
-.film-key svg + svg {
-  position: absolute;
-  fill: currentColor;
-  right: 4px;
-  bottom: 6px;
-  background: var(--paper);
-  border-radius: 50%;
-  box-sizing: content-box;
-  padding: 2px;
-  color: #243435;
-}
-.film-key[aria-pressed='true'] svg + svg {
-  background: #f9cf75;
-}
-.film-key:hover svg:first-child {
-  rotate: -9deg;
-  scale: 1.12;
-}
-/* The film control becomes available after the first photo comes into
-   focus. Reserve its place so the chapter names stay still as it arrives. */
-.top.sky:not(:has(.film-key)) .lookup {
-  margin-right: 44px;
-}
-@media (min-width: 851px) and (max-width: 1100px) {
-  .top:is(.sky, :has(.film-key)) nav {
-    gap: 1.8vw;
-  }
-  .top:is(.sky, :has(.film-key)) .lookup {
-    margin-left: 24px;
-  }
-  .top:is(.sky, :has(.film-key)) .lookup:before {
-    right: calc(100% + 7px);
-  }
-}
-@media (max-width: 390px) {
-  .top.sky:not(:has(.film-key)) .lookup {
-    margin-right: 38px;
-  }
-  .top:is(.sky, :has(.film-key)) :is(.lookup, .film-key, .cil-sound, .projection-link) {
-    width: 38px;
-    margin-inline: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .film-light,
-  .film-key,
   .hero .film-aperture {
     transition: none !important;
     animation: none !important;

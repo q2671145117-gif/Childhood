@@ -18,7 +18,7 @@ const app = await createServer({
 
 // Exercise the real public reader with local demo prints, without connecting
 // the test server to a remote archive or using the browser's demo database.
-async function screening(p, root) {
+async function screening(p, root, issues) {
   const api = root + 'archive'
   const date = '2024-01-12'
   const published = { visibility: 'public', publishedAt: date + 'T00:00:00Z' }
@@ -75,7 +75,14 @@ async function screening(p, root) {
   const retry = get('.unavailable button')
   await p.goto(root + '?connected#/find/pick', { waitUntil: 'domcontentloaded' })
   for (const n of [3, 1, 2]) await pick(n)
+  // A broken route chunk deserves an in-place retry. Refreshing the page
+  // would lose a whole roll of hand-picked photos.
+  issues.add('Screening.tsx')
   await get('.pick-strip a').click()
+  await retry.waitFor()
+  assert.equal(await get('.projection-link').innerText(), '3')
+  issues.delete('Screening.tsx')
+  await retry.click()
   await get('.card-mount[data-slide="1"]').click()
   await p.getByRole('button', { name: '整理', exact: true }).click()
   await p.getByRole('button', { name: '后移', exact: true }).click()
@@ -217,6 +224,9 @@ try {
     issues.add('LightHall.tsx')
     await get('.table-teacher').click()
     await get('.unavailable').waitFor()
+    issues.delete('LightHall.tsx')
+    await get('.unavailable button').click()
+    await get('.hall-credit').waitFor()
     await p.goBack()
     await paper.first().waitFor()
     await enter('find')
@@ -266,8 +276,16 @@ try {
     await p.reload({ waitUntil: 'domcontentloaded' })
     await first.click()
     await detail('/' + id + '-t.webp')
-    await back.click()
-    await back.waitFor({ state: 'detached' })
+    issues.delete('Viewer.tsx')
+    issues.delete(id + '.webp')
+    await p.getByRole('button', { name: '重试打开原幅' }).click()
+    await get('.pv[open]').waitFor()
+    assert.equal(await p.evaluate(() => !!history.state?.light), true)
+    await p.goBack()
+    await get('.pv').waitFor({ state: 'detached' })
+    await first.waitFor()
+    issues.add('Viewer.tsx')
+    issues.add(id + '.webp')
     issues.add(id + '-t.webp')
     await p.reload({ waitUntil: 'domcontentloaded' })
     await first.click()
@@ -277,7 +295,7 @@ try {
     await first.waitFor()
     assert.equal(await get('.unavailable').count(), 0)
     issues.clear()
-    await screening(p, root)
+    await screening(p, root, issues)
     assert.deepEqual(errors, [])
     await p.close()
     console.log('Late and missing chunks, preview and screening recovery passed', engine, initial.width)
