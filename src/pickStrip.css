@@ -1,0 +1,359 @@
+.sheet-switches {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.7vw, 34px);
+}
+.index-tools .sheet-switches .pick-key {
+  font: inherit;
+  letter-spacing: 0.08em;
+  gap: 0.42em;
+  width: auto;
+  min-width: 42px;
+  margin: 0;
+  color: #644623;
+  white-space: nowrap;
+}
+.sheet-switches .pick-key svg {
+  stroke-width: inherit;
+  width: 1.39em;
+  height: 1.39em;
+  transition:
+    rotate 0.42s,
+    scale 0.42s;
+}
+.pick-key:is(:hover, :focus-visible) svg {
+  rotate: -14deg;
+  scale: 1.12;
+}
+.pick-key[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 6%;
+  width: 88%;
+  height: 3px;
+  background: #e7a735;
+  border-radius: 75% 20% 80% 10%;
+  rotate: -3deg;
+}
+.print-index[data-picking] {
+  --table-edge: clamp(68px, 8svh, 108px);
+  --table-base: calc(var(--table-edge) + env(safe-area-inset-bottom));
+}
+.print-index[data-picking] .index-ruler {
+  bottom: var(--table-base);
+}
+.print-index[data-picking] .ruler-ticks {
+  bottom: 22px;
+}
+.print-index[data-picking] .index-viewport {
+  padding-bottom: 20px;
+}
+.print-index[data-picking] .contact-line button {
+  cursor: pointer;
+}
+.print-index[data-picking] .contact-line button[aria-current]::after {
+  content: none;
+}
+.pick-rank {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: min(8%, 11px);
+  right: min(6%, 11px);
+  min-width: min(78%, 2em);
+  min-height: 2em;
+  padding-inline: 0.15em;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  border: 1.5px solid #fff;
+  color: #432907;
+  background: #100c0736;
+  box-shadow:
+    0 1px 6px #0002,
+    inset 0 0 0 1px #281b0c3d;
+  font: 600 clamp(13px, 0.98vw, 18px)/1 var(--roman);
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.dense .pick-rank {
+  font-size: 12px;
+  top: 4px;
+  right: 4px;
+}
+.pick-rank[data-long] {
+  padding-inline: 4px;
+  border-radius: 1.5em;
+}
+.pick-rank:not(:empty) {
+  background: #ffdb82;
+  border-color: #ffdb82;
+  box-shadow: 1px 2px 7px #352a1f50;
+  rotate: -5deg;
+  animation: stamp-in 0.38s cubic-bezier(0.18, 0.84, 0.27, 1.33);
+}
+.pick-rank:not(:empty)::after {
+  content: '';
+  position: absolute;
+  inset: 1px 2px 2px 1px;
+  border-radius: inherit;
+  border: 1px solid #9d642c80;
+}
+.contact-line button[aria-pressed='true'] img {
+  outline: 3px solid #ffcf6b;
+  outline-offset: -3px;
+}
+.pick-strip {
+  position: relative;
+  width: 100%;
+  height: var(--table-base);
+  padding: 0 var(--edge) env(safe-area-inset-bottom);
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: clamp(23px, 2.5vw, 54px);
+  color: #fff9e8;
+  font: 400 clamp(15px, 1.08vw, 22px)/1.4 var(--serif);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  background: radial-gradient(ellipse at 18% top, #fff6ba19, transparent 51%), #29352f;
+  box-shadow: 0 -5px 18px #4c33121a;
+  animation: pick-tray 0.38s cubic-bezier(0.2, 0.8, 0.36, 1);
+}
+.pick-strip > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.54em;
+  justify-content: center;
+  min-height: 44px;
+}
+.pick-strip > :is(button, a):hover {
+  color: #ffdc89;
+}
+.pick-strip > a {
+  color: #ffdc89;
+}
+.pick-strip > a svg {
+  transition: translate 0.35s;
+}
+.pick-strip > a:hover svg {
+  translate: 2px -2px;
+}
+.pick-strip svg {
+  width: 1.24em;
+  height: 1.24em;
+  stroke-width: 1.35;
+}
+.pick-strip .pick-count {
+  position: relative;
+}
+.pick-count b {
+  display: inline-block;
+  font: 500 1.47em/1 var(--roman);
+  letter-spacing: 0.02em;
+  font-variant-numeric: lining-nums;
+  color: #ffdf90;
+  animation: stamp-in 0.32s cubic-bezier(0.18, 0.84, 0.27, 1.33);
+}
+.pick-spark {
+  position: absolute;
+  left: calc(50% - 15px);
+  top: calc(50% - 15px);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  color: #fff1bd;
+  filter: drop-shadow(0 1px 4px #77462180);
+}
+.pick-spark svg {
+  width: 100%;
+  height: 100%;
+}
+.pick-nudge {
+  margin-right: auto;
+  font: 400 0.88em/1.45 var(--ui);
+  letter-spacing: 0.045em;
+  color: #dddcca;
+}
+.pick-strip .pick-fan {
+  gap: 0;
+  min-width: 44px;
+}
+.pick-fan span {
+  width: min(4.6vw, var(--table-edge) * 0.88);
+  aspect-ratio: 1.43;
+  padding: 3px;
+  background: #fff8e6;
+  rotate: -6deg;
+  position: relative;
+  box-shadow: 0 2px 5px #0e130980;
+  transition:
+    translate 0.42s,
+    rotate 0.42s;
+  animation: toss-print 0.49s cubic-bezier(0.13, 0.65, 0.32, 1.17);
+}
+.pick-fan span + span {
+  margin-left: -0.67em;
+  rotate: 4deg;
+}
+.pick-fan span:nth-child(3) {
+  rotate: -3deg;
+}
+.pick-fan img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pick-fan:is(:hover, :focus-visible) span {
+  translate: -3px -3px;
+  rotate: -10deg;
+}
+.pick-fan:is(:hover, :focus-visible) span:last-child {
+  translate: 4px -4px;
+  rotate: 7deg;
+}
+@keyframes stamp-in {
+  from {
+    transform: scale(0.66) rotate(17deg);
+    opacity: 0.3;
+  }
+}
+@keyframes toss-print {
+  from {
+    transform: translateY(-14px) rotate(16deg) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes pick-tray {
+  from {
+    transform: translateY(28%);
+    opacity: 0.2;
+  }
+}
+@media (max-width: 850px) {
+  .sheet-switches {
+    gap: 0.74em;
+  }
+  .pick-strip {
+    gap: 1.4em;
+  }
+  .pick-fan span {
+    width: 48px;
+  }
+}
+@media (max-width: 700px) {
+  .index-tools .sheet-switches .pick-key svg {
+    display: none;
+  }
+  .sheet-switches {
+    gap: 2px;
+  }
+  .pick-strip {
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    gap: 0.86em;
+  }
+  .pick-strip .pick-fan {
+    margin-right: auto;
+  }
+  .pick-strip:has(.pick-fan) .pick-nudge {
+    display: none;
+  }
+  .pick-strip:not(:has(.pick-fan)) .pick-nudge {
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .pick-fan span {
+    width: 40px;
+    aspect-ratio: 1.1;
+    padding: 2px;
+  }
+  .pick-fan span + span {
+    margin-left: -15px;
+  }
+  .pick-strip > :is(.compare-key, a) {
+    gap: 0.26em;
+  }
+}
+@media (max-width: 420px) {
+  .sheet-switches {
+    gap: 0;
+  }
+  .index-tools .sheet-switches .pick-key {
+    min-width: 38px;
+    letter-spacing: 0.02em;
+  }
+  .index-tools .sheet-switches > button:last-child {
+    width: 37px;
+  }
+  .photo-finder .finder-scope {
+    gap: 1.7vw;
+  }
+  .photo-finder .finder-scope button {
+    letter-spacing: 0;
+  }
+  .photo-finder .sheet-date {
+    gap: 2px;
+  }
+  .print-index .sheet-date[data-filtered] span {
+    word-spacing: -0.22em;
+  }
+  .print-index .sheet-date span {
+    letter-spacing: 0;
+  }
+  .index-search {
+    gap: 3px;
+  }
+  .print-index .index-search > svg {
+    width: 14px;
+  }
+  .pick-rank {
+    font-size: 12px;
+  }
+  .dense .pick-rank {
+    font-size: 11px;
+  }
+}
+@media (max-width: 369px) {
+  .photo-finder .finder-scope {
+    gap: 1.6vw;
+  }
+  .photo-finder .sheet-date[data-filtered] {
+    font-size: 11px;
+  }
+  .print-index .index-search > svg {
+    display: none;
+  }
+  .pick-strip {
+    font-size: 13px;
+    gap: 0.65em;
+    letter-spacing: 0.01em;
+  }
+  .pick-fan span {
+    width: 32px;
+    aspect-ratio: 0.9;
+  }
+  .pick-fan span + span {
+    margin-left: -16px;
+  }
+  .sheet-switches .pick-key {
+    margin-left: -4px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .print-index[data-picking] {
+    --table-edge: 48px;
+  }
+  .pick-fan span {
+    width: 40px;
+    aspect-ratio: 1.32;
+    padding: 2px;
+  }
+  .pick-strip {
+    font-size: 13px;
+  }
+}

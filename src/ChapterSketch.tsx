@@ -43,6 +43,25 @@ function Print({
 
 function lines(scene: string) {
   switch (scene) {
+    case 'map':
+      return (
+        <>
+          <path d="M6 11 23 4 42 10 60 3 60 33 42 40 23 34 6 41Z" fill={paper} />
+          <path d="M23 5 42 11V39L23 33Z" fill="#e9dfc7" stroke="none" />
+          <path d="M7 30Q14 19 23 22T39 26Q51 28 59 13V32L42 39 23 33 7 40Z" fill={water} stroke="none" />
+          <path d="M23 4V34M42 10V40" opacity=".36" />
+          <path
+            d="M11 30Q12 12 23 15C27 16 30 23 35 24Q42 26 48 17"
+            strokeDasharray="2 3"
+            strokeWidth="1.45"
+          />
+          <circle cx="11" cy="30" r="2" fill={sun} />
+          <g className="ink-move">
+            <path d="M48 19Q37 6 48 5 59 6 48 19Z" fill="#ce6647" />
+            <circle cx="48" cy="10.5" r="2.2" fill={paper} stroke="none" />
+          </g>
+        </>
+      )
     case 'teacher':
       return (
         <>
@@ -143,6 +162,46 @@ function lines(scene: string) {
           </g>
           <circle cx="33" cy="32" r="1.9" stroke="none" fill={sun} />
         </>
+      )
+    case 'train':
+      return (
+        <>
+          <circle cx="47" cy="12" r="6" fill={sun} stroke="none" />
+          <path d="M2 25Q18 6 37 23Q48 14 65 23V34H2Z" fill={water} stroke="none" />
+          <path d="M1 35H65M17 39H51" opacity=".62" />
+          <g className="ink-move">
+            <path fill={paper} d="M5 19H42Q54 19 60 30V31H5Z" />
+            <path fill={ink} d="M5 28H58L60 31H5Z M44 21H50L55 25H44Z" stroke="none" />
+            <path
+              d="M14 21V25M21 21V25M28 21V25M35 21V25"
+              stroke={ink}
+              strokeWidth="4"
+              strokeLinecap="butt"
+            />
+            <path d="M10 33h5m21 0h5" strokeWidth="2" />
+          </g>
+        </>
+      )
+    case 'growth':
+      return (
+        <g transform="rotate(6 32 22)">
+          <path fill={paper} d="M14 7Q14 4 18 4H50V38H17Q14 38 14 35Z" />
+          <path fill={ink} d="M14 5Q14 2 18 2H50V35H17Q14 35 14 38Z" />
+          <path d="M18 3V34" stroke={water} />
+          <Print x={23} y={7} w={22} h={17} warm />
+          <path stroke={water} d="M29 28H39" />
+          <path fill={sun} d="M23 36H28V43L25.5 41L23 43Z" stroke="none" />
+        </g>
+      )
+    case 'future':
+      return (
+        <g transform="rotate(-6 33 22)">
+          <path d="M6 5H60V39H6Z" fill={paper} />
+          <path d="M6 5L33 25L60 5" fill="#fff0cc" />
+          <path d="M6 39L28 22M60 39L38 22" />
+          <circle cx="33" cy="24" r="5.6" fill="#b56443" stroke="none" />
+          <path stroke={paper} d="M30 24Q30 27 33 26T36 23T33 22T30 24M33 17V21M28 18L30 21M38 18L36 21" />
+        </g>
       )
     case 'calendar':
       return (

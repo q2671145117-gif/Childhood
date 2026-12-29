@@ -3,11 +3,16 @@
   isolation: isolate;
   min-height: 100dvh;
 }
-.top:not(.expanded, .below):has(+ main .future) {
+.top:not(.expanded, .below):has(+ main .future),
+.top.below:not(.expanded):has(+ main .future.closing) {
   background: transparent;
   color: #fffdf6;
   --sun: #ffd165;
   text-shadow: 0 1px 7px #683d35;
+}
+.top.below:not(.expanded):has(+ main .future.closing) {
+  backdrop-filter: none;
+  transition-delay: 0.19s;
 }
 .future {
   --mail-width: clamp(420px, min(42vw, 71svh), 780px);
@@ -22,6 +27,7 @@
   pointer-events: none;
 }
 .mail-flight {
+  --sway: 1;
   width: var(--mail-width);
   position: absolute;
   top: 53%;
@@ -35,10 +41,14 @@
   font: inherit;
   translate: -50% -50%;
   perspective: calc(3 * var(--mail-width));
-  animation: carried-in 1.45s cubic-bezier(0.2, 0.64, 0.21, 1) backwards;
+  transition-property: opacity, translate, filter;
+  transition-duration: 1.45s;
+  transition-timing-function: cubic-bezier(0.2, 0.64, 0.21, 1);
 }
-@keyframes carried-in {
-  from {
+/* Only a freshly delivered envelope drifts in. A restored letter and a
+   return from print preview must already be aligned with its pocket. */
+@starting-style {
+  .future.sealed .mail-center {
     opacity: 0;
     translate: -49% -44%;
     filter: blur(7px);
@@ -70,12 +80,12 @@
 }
 @keyframes post-wind {
   0% {
-    translate: 0 -1%;
-    rotate: -0.25deg;
+    translate: 0 calc(-1% * var(--sway));
+    rotate: calc(-0.25deg * var(--sway));
   }
   100% {
-    translate: 0 1.6%;
-    rotate: 1.7deg;
+    translate: 0 calc(1.6% * var(--sway));
+    rotate: calc(1.7deg * var(--sway));
   }
 }
 .sealed .envelope:hover .mail-hover {
@@ -286,7 +296,7 @@
   position: absolute;
   top: 55%;
   left: 50%;
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
   width: 14%;
   aspect-ratio: 1;
   border-radius: 50% 46% 52% 46%;
@@ -308,32 +318,75 @@
   inset: 4% 4% 4%;
   display: block;
   z-index: 3;
-  padding: 8% 10%;
   background: var(--stationery-grain), #fffcef;
   box-shadow: 0 0 1.2cqw #72431a52;
 }
-.slip em {
-  font: 400 6.8cqw/1 var(--hand);
+.slip,
+.letter {
+  container-type: inline-size;
+}
+.fold-mark {
+  position: absolute;
+  inset: 0;
+  text-align: left;
+  padding: 8.7% 10.87%;
+  pointer-events: none;
+}
+.fold-mark em {
+  display: block;
+  font: 400 7.39cqw/1 var(--hand);
   color: #a05b30;
 }
-.slip i {
+.fold-mark i {
   display: block;
   width: 85%;
   height: 0.3cqw;
   margin-top: 3.8cqw;
   background: #806a4e44;
 }
-.slip i:last-child {
+.fold-mark i:last-child {
   width: 42%;
 }
 .mail-reader {
-  perspective: 1350px;
   width: min(87vw, clamp(580px, 51vw, 930px));
   margin: auto;
   padding-block: clamp(112px, 13svh, 180px) clamp(48px, 11svh, 127px);
 }
-.future.sealed .mail-reader {
+.future.open .mail-space {
+  visibility: hidden;
+}
+.future.sealed .mail-reader,
+.future.open .fold-mark {
   display: none;
+}
+.future.open .mail-shade {
+  opacity: 1;
+}
+.future:is(.opening, .closing) .mail-space {
+  position: fixed;
+}
+.future:is(.opening, .closing) .letter {
+  visibility: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+#root:has(.future.closing) > footer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s;
+}
+.letter-body {
+  position: relative;
+}
+.letter .fold-mark {
+  z-index: 1;
+  top: auto;
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
+  background: var(--stationery-grain), linear-gradient(#fffcef, #fffbed 75%, #f6ebd3);
+  box-shadow:
+    0 -8px 26px #603f1826,
+    0 -1px 1px #fefaf1;
 }
 .letter {
   position: relative;
@@ -344,7 +397,7 @@
     0 1px 1px #c19b6e,
     1px 24px 80px #160f2147;
 }
-.letter::before {
+.letter-body::before {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -523,8 +576,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .envelope .mail-hover,
-  .mail-center {
+  .envelope .mail-hover {
     animation: none;
   }
   .sealed .envelope:hover .mail-hover {
@@ -533,7 +585,8 @@
 }
 @media print {
   #root:has(.future.reading) > :is(header, footer),
-  .reading :is(.mail-flight, .mail-shade, .evening, .letter-tools, .letter-end button, .letter-plane) {
+  .reading
+    :is(.mail-space, .fold-mark, .mail-shade, .evening, .letter-tools, .letter-end button, .letter-plane) {
     display: none !important;
   }
   .future.reading,
@@ -544,16 +597,41 @@
     margin: 0;
     min-height: 0;
     overflow: visible;
-    perspective: none;
+    height: auto !important;
   }
-  .reading .letter {
+  .reading .letter,
+  .reading .letter-body {
     background: none;
     box-shadow: none;
+    position: static !important;
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
     transform: none !important;
     opacity: 1 !important;
+    visibility: visible !important;
   }
-  .reading .letter::before {
+  .reading .letter-body::before {
     display: none;
+  }
+  .reading .letter-greeting {
+    break-after: avoid;
+  }
+  .reading .letter-ink p {
+    orphans: 2;
+    widows: 3;
+  }
+  /* A long letter can end at the foot of a page. Stamp the first page
+     next to the greeting so the postmark never needs a page of its own. */
+  .reading .letter-end {
+    position: absolute;
+    top: 1.2cm;
+    right: 1cm;
+    width: min(4cm, 22%);
+    margin: 0;
+  }
+  .reading .letter-end .postmark {
+    width: 100%;
   }
   .reading .letter-ink {
     font-size: 13pt;
@@ -570,4 +648,52 @@
 }
 .envelope {
   pointer-events: auto;
+}
+@media screen {
+  .letter-end .postmark {
+    margin-right: auto;
+  }
+  .letter-end .write-back {
+    color: #8a3f27;
+    border-color: #aa5233;
+  }
+  .letter-end button {
+    gap: 0.48em;
+    white-space: nowrap;
+  }
+  .letter-end button:is(:focus-visible, :hover) {
+    color: #87411d;
+    border-color: #a45626;
+  }
+  @media (max-width: 540px) {
+    .letter-end {
+      gap: clamp(8px, 4vw, 22px);
+    }
+    .letter-end button {
+      font-size: 14px;
+      gap: 0.35em;
+      letter-spacing: 0.06em;
+    }
+    .letter-end .postmark {
+      width: min(24%, 88px);
+      min-width: 0;
+      flex-shrink: 1;
+    }
+  }
+  @media (max-width: 365px) {
+    .letter-end {
+      gap: 10px;
+    }
+    .letter-end button {
+      letter-spacing: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .letter-end button svg {
+    transition: transform 0.28s;
+  }
+  .letter-end button:is(:hover, :focus-visible) svg {
+    transform: translateY(-3px) rotate(-11deg);
+  }
 }

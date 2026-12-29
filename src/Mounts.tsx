@@ -211,7 +211,11 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
                     draggable={false}
                     style={{ aspectRatio: p.width / p.height }}
                   />
-                  <i>{ordinal(i + 1)}</i> <span>{p.date.replaceAll('-', '.')}</span>
+                  <i>{ordinal(i + 1)}</i>{' '}
+                  <span className="mount-date">
+                    <span>{p.date.slice(0, 4)}.</span>
+                    {p.date.slice(5).replace('-', '.')}
+                  </span>
                   {sorting && (
                     <span className="slide-grip">
                       <GripVertical size={15} />

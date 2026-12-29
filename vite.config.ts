@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { connection } from './src/cloud/config.ts'
 import { archiveRequest, readingRegion, settingsRequest } from './src/cloud/requests.ts'
-import { adminRoom, roomPlan } from './src/roomPlan.ts'
+import { adminRoom, roomPlan, separateEntry } from './src/roomPlan.ts'
 
 export default defineConfig(({ mode }) => {
   const connected = mode === 'test' ? null : connection(loadEnv(mode, '.', 'VITE_'))
@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
               { name: 'runtime', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
               {
                 name: 'pencil',
-                test: /node_modules[\\/]lucide-react[\\/]|src[\\/]Proof\.tsx$/,
+                test: /node_modules[\\/]lucide-react[\\/]|src[\\/](?:Proof\.tsx|useApproach\.ts|useAdjacent\.ts)$/,
                 minShareCount: 2,
               },
               {
@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => {
             const reads =
               config && arrival
                 ? `
-                if (!new RegExp(${json(adminRoom.source)}).test(path)) {
+                if (!new RegExp(${json(separateEntry.source)}).test(path)) {
                   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
                     document.currentScript.reads = ${json([
                       archiveRequest(config.archive, config.region),
@@ -108,7 +108,7 @@ export default defineConfig(({ mode }) => {
                 : ''
             // On a fresh connected home visit, reserve the first round trip
             // for navigation and the two public reads. The app imports Home
-            // and its scroll timeline together as soon as the runtime lands.
+            // when the runtime lands, then the timeline after the first photo decodes.
             // Deep links, restored scroll positions and demos start immediately.
             const warm = reads ? 'if (path || history.state?.y)' : ''
             const script = `<script id="first-light">{

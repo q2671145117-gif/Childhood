@@ -369,8 +369,7 @@ export default function Spreads({ photos, open }: GalleryProps) {
                   min="1"
                   max={count}
                   value={(seeking ?? page) + 1}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
+                  onPointerDown={() => {
                     play(false)
                     seek(page)
                   }}
@@ -380,8 +379,11 @@ export default function Spreads({ photos, open }: GalleryProps) {
                     else seek(target)
                   }}
                   onPointerCancel={() => seek(null)}
+                  onLostPointerCapture={() => seek(null)}
+                  onBlur={() => seek(null)}
                   onPointerUp={(e) => {
                     // Commit once on release. Don't load every group along the way.
+                    if (seeking === null) return
                     const target = +e.currentTarget.value - 1
                     seek(null)
                     visit(target, Math.sign(target - page))

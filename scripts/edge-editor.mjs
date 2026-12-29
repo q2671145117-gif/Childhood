@@ -9,10 +9,12 @@ function build(service) {
   const root = new URL('../supabase/functions/' + service + '/', import.meta.url)
   const read = (name) => readFileSync(new URL(name, root), 'utf8').replaceAll('\r\n', '\n').trim()
   const imports = []
-  const bodies = ['handler.ts', 'oss.ts', 'index.ts'].map((name) => {
+  const files = ['handler.ts', 'oss.ts', 'index.ts']
+  if (service === 'childhood-film') files.unshift('format.ts')
+  const bodies = files.map((name) => {
     const body = read(name).replace(/^import .* from '([^']+)'$/gm, (line, specifier) => {
       if (specifier.startsWith('npm:') || specifier.startsWith('node:')) imports.push(line)
-      else if (!['./handler.ts', './oss.ts'].includes(specifier))
+      else if (!files.includes(specifier.slice(2)) || !specifier.startsWith('./'))
         throw Error('Unexpected import ' + specifier)
       return ''
     })

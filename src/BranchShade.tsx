@@ -49,8 +49,19 @@ function draw() {
   result.width = 420
   result.height = 390
   const out = result.getContext('2d')!
-  out.filter = 'blur(4px)'
-  out.drawImage(art, 0, 0, 420, 390)
+  if (typeof out.filter === 'string') {
+    out.filter = 'blur(4px)'
+    out.drawImage(art, 0, 0, result.width, result.height)
+  } else {
+    // WebKit without canvas filters can still cast a soft shadow. Place
+    // the ink outside the canvas so only its blurred silhouette remains.
+    out.save()
+    out.shadowColor = '#000'
+    out.shadowBlur = 8
+    out.shadowOffsetX = result.width
+    out.drawImage(art, -result.width, 0, result.width, result.height)
+    out.restore()
+  }
   out.globalCompositeOperation = 'destination-in'
   const fade = out.createRadialGradient(0, 165, 134, 0, 165, 392)
   fade.addColorStop(0, '#000')

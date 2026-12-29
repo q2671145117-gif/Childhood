@@ -136,6 +136,7 @@
   min-height: 44px;
 }
 .day-scope {
+  white-space: nowrap;
   gap: clamp(20px, 2.7vw, 50px);
 }
 .day-scope > button {
@@ -174,6 +175,23 @@
 .day-play:hover svg {
   background: #eec6863a;
   transform: scale(1.09);
+}
+.day-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36em;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.day-pick .tiny-star {
+  width: 22px;
+  color: #955e24;
+  transition: transform 0.32s cubic-bezier(0.23, 1.54, 0.34, 1);
+}
+.day-pick:is(:hover, :focus-visible) .tiny-star {
+  fill: #ffdf83;
+  transform: rotate(-11deg) scale(1.08);
 }
 .day-density svg {
   width: 20px;
@@ -367,6 +385,42 @@
     display: none;
   }
 }
+@media (max-width: 1020px) {
+  .day-tools:has(.day-ruler) .day-play span {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .day-scope ~ .day-play span {
+    display: none;
+  }
+  .day-play,
+  .day-pick,
+  .day-density {
+    min-width: 36px;
+    justify-content: center;
+  }
+}
+@media (max-width: 430px) {
+  .day-tools:has(.day-scope) {
+    column-gap: 1.2vw;
+  }
+  .day-scope {
+    gap: 3.2vw;
+  }
+}
+@media (max-width: 374px) {
+  .day-scope ~ .day-pick span {
+    display: none;
+  }
+  .day-tools:has(.day-scope) {
+    column-gap: 0.65vw;
+    letter-spacing: 0;
+  }
+  .day-scope {
+    gap: 2.8vw;
+  }
+}
 @media (max-width: 365px) {
   .day-play span {
     display: none;
@@ -399,10 +453,15 @@
     font-size: 16px;
   }
   .day-tools {
-    position: relative;
-    top: 0;
+    top: var(--compact-header);
     min-height: 40px;
     font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 279px) {
+  .day-tools {
+    position: relative;
+    top: 0;
   }
 }
 .day-duet {
@@ -669,17 +728,51 @@
     justify-self: end;
   }
 }
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 740px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) and (max-width: 740px) {
   .day-tools:has(.day-ruler) {
     flex-wrap: nowrap;
+    gap: 1vw;
   }
   .day-ruler {
-    width: 36%;
+    width: auto;
+    min-width: 90px;
+    flex: 1;
     order: 0;
     gap: 6px;
     font-size: 14px;
   }
   .day-ruler + .day-play span {
     display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 630px) {
+  .day-tools:has(.day-ruler) .day-scope {
+    gap: 2vw;
+  }
+  .day-tools:has(.day-ruler) .day-pick span {
+    display: none;
+  }
+  .day-ruler > span i {
+    padding: 0 0.3em;
+  }
+}
+.day-total {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.day-total b {
+  display: inline-block;
+  font-weight: 500;
+  color: #87521d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day-total b {
+    animation: day-count-in 0.4s cubic-bezier(0.18, 0.8, 0.22, 1);
+  }
+}
+@keyframes day-count-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.32em);
   }
 }

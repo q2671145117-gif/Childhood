@@ -278,6 +278,67 @@ body:has(dialog[open], .top.expanded, .viewer-wait) .dapple .branch-shade {
 .hall[data-low] .picture-lamp {
   display: none;
 }
+/* A few motes within the small pool of the current picture light.
+   Behind the mat, so the photograph itself is never tinted or veiled. */
+@media (prefers-reduced-motion: no-preference) {
+  .dimmed .picture-lamp > i {
+    position: absolute;
+    inset: 100% -80% auto;
+    height: calc(var(--fixture-gap) + 12px);
+    overflow: hidden;
+    mask-image: radial-gradient(ellipse 50% 54% at center, black 52%, transparent);
+  }
+  .dimmed .picture-lamp > i::before,
+  .dimmed .picture-lamp > i::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 1.5px;
+    height: 1.5px;
+    border-radius: 50%;
+    background: #ffecaa99;
+    box-shadow:
+      -3.4em 0.16em 0.7px #fff0be8c,
+      -2.9em -0.43em 0 -0.25px #ffebbc,
+      -6.8em 0.44em 0.8px 0.2px #ffdc9470,
+      -9.4em 0.17em 0.2px #ffecaa99,
+      2.6em -0.72em 0.4px #fff6d2d4,
+      4em 0.42em 0.35px #ffedb284,
+      5em -0.08em 0.45px 0.33px #ffe89c66,
+      8.2em 0.37em 0.6px #ffe89c9c;
+    animation: lamp-motes 6.7s ease-in-out infinite;
+  }
+  .dimmed .picture-lamp > i::after {
+    scale: 0.81;
+    rotate: 180deg;
+    animation-duration: 9.2s;
+    animation-delay: -4s;
+  }
+  .hall[data-sleep] .picture-lamp > i::before,
+  .hall[data-sleep] .picture-lamp > i::after,
+  body:has(dialog[open], .top.expanded, .viewer-wait) .picture-lamp > i::before,
+  body:has(dialog[open], .top.expanded, .viewer-wait) .picture-lamp > i::after {
+    animation-play-state: paused;
+  }
+}
+@keyframes lamp-motes {
+  0% {
+    opacity: 0;
+    transform: translate(-1em, 0.7em) rotate(4deg);
+  }
+  37% {
+    opacity: 0.88;
+    transform: translate(0.1em, 0.16em) rotate(-2deg);
+  }
+  71% {
+    opacity: 0.49;
+    transform: translate(-0.25em, -0.33em) rotate(1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0.74em, -0.6em) rotate(-4deg);
+  }
+}
 .oak-frame {
   position: relative;
   display: block;

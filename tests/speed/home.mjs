@@ -200,7 +200,7 @@ async function prepare() {
   )
 }
 
-async function visit(width, dpr, saver, trial) {
+async function visit(width, dpr, saver, trial, effectiveType = '4g') {
   revoked = false
   const mobile = width === 390
   const context = await browser.newContext({
@@ -262,10 +262,9 @@ async function visit(width, dpr, saver, trial) {
         { urlPattern: '', latency: 0, downloadThroughput: 375000, uploadThroughput: -1 },
       ],
     })
-    await page.addInitScript((saveData) => {
-      Object.defineProperty(navigator, 'connection', {
-        value: { effectiveType: '4g', downlink: 3, rtt: 0, saveData },
-      })
+    const connection = { effectiveType, downlink: 3, rtt: 0, saveData: saver }
+    await page.addInitScript((connection) => {
+      Object.defineProperty(navigator, 'connection', { value: connection })
       const t = (window.timings = {})
       new MutationObserver(() => {
         if (document.querySelector('.hero .mast')) t.title ??= Math.round(performance.now())
@@ -276,7 +275,7 @@ async function visit(width, dpr, saver, trial) {
         attributes: true,
         attributeFilter: ['data-phase'],
       })
-    }, saver)
+    }, connection)
     const count = (path) => requests.filter((p) => p === path).length
     const metrics = (lo, hi) => {
       const files = requests.filter(
@@ -297,11 +296,12 @@ async function visit(width, dpr, saver, trial) {
     assert.equal(metrics(0, 7).requests + metrics(12, 35).requests, 0)
     const cover = metrics(40, 40)
     assert.equal(cover.requests, cover.unique)
-    if (saver && !baseline) {
+    if ((saver || effectiveType === '3g') && !baseline) {
       await page.locator('.story .memory').first().waitFor({ state: 'attached' })
       await settle()
       assert.equal(await page.locator('.story .memory img[src]').count(), 0)
-      assert.equal(metrics(0, 47).requests, cover.requests, 'Stationary data saver fetched other photos')
+      assert.equal(metrics(0, 47).requests, cover.requests, 'Stationary cover fetched other photos')
+      assert.equal(count('/Childhood/photos/k9-t.webp') + count('/Childhood/photos/k12-t.webp'), 0)
       await page.evaluate(() => scrollBy({ top: 0.4 * innerHeight, behavior: 'instant' }))
       await page.waitForFunction(() => {
         const prints = [...document.querySelectorAll('.story .memory img[src]')]
@@ -310,6 +310,11 @@ async function visit(width, dpr, saver, trial) {
           prints.every((img) => img.complete && img.naturalWidth && getComputedStyle(img).opacity === '1')
         )
       })
+      if (effectiveType === '3g') {
+        assert.equal(unexpected, 0)
+        console.log(JSON.stringify({ width, dpr, saver, effectiveType, cover, developedOnScroll: 4 }))
+        return
+      }
     }
     const center = (selector) =>
       page.locator(selector).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -429,6 +434,8 @@ async function visit(width, dpr, saver, trial) {
 
 try {
   await prepare()
+  // Isolate the connection type with motion on, data saver off and otherwise identical throughput.
+  if (!baseline) await visit(390, 3, false, 1, '3g')
   for (const [width, dpr, save] of [
     [390, 1, false],
     [390, 2, true],

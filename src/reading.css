@@ -1,0 +1,720 @@
+/* The same maple desk continues under the closed books and the open album.
+   Only the small, already softened shadows travel across the grain. */
+main:has(> .ar.ar-shelf .book-light)::before {
+  content: none;
+}
+.top:not(.below, .expanded):has(+ main .ar-shelf) {
+  background: transparent;
+}
+.ar.ar-shelf {
+  --ar-accent: #85582c;
+  --ar-muted: #635c4d;
+  --gutter: clamp(38px, 4.5vw, 90px);
+  --distance: min(116vw, 1940px);
+  --ease-book: cubic-bezier(0.2, 0.78, 0.16, 1);
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  padding-top: clamp(114px, 14svh, 184px);
+  overflow: clip;
+}
+.ar-shelf .album-table {
+  opacity: 0.67;
+  background-color: #fbf5e8;
+}
+.ar-shelf .book-light {
+  z-index: 0;
+}
+.ar-shelf :is(.ar-bar, .ar-books) {
+  position: relative;
+  max-width: 1580px;
+  margin-inline: auto;
+}
+.ar-shelf .ar-bar {
+  z-index: 2;
+}
+.ar-shelf .ar-books {
+  grid-template-columns: repeat(auto-fit, calc((100% - 3 * var(--gutter)) / 4));
+  justify-content: center;
+  gap: clamp(45px, 5vw, 92px) var(--gutter);
+  margin-top: clamp(74px, 10.5svh, 148px);
+}
+.ar-shelf .ar-search {
+  min-height: 44px;
+  position: relative;
+  border-bottom-color: #96714b75;
+}
+.ar-shelf .ar-search input::placeholder {
+  color: var(--ar-muted);
+  opacity: 1;
+}
+.ar-shelf .ar-search::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: #916832;
+  border-radius: 30% 60%;
+  transition: transform 0.42s var(--ease-book);
+}
+.ar-search:focus-within::after {
+  transform: scaleX(1);
+}
+.shelf-index a {
+  letter-spacing: 0.1em;
+  gap: 15px;
+}
+.shelf-volume {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  aspect-ratio: 0.76;
+  color: #ffe6ae;
+  background:
+    linear-gradient(90deg, #1b281c8a, #ffffbe47 7%, #081e1357 13%, transparent 17%), var(--stationery-grain),
+    #52725b;
+  box-shadow:
+    0 1px #faf1d0,
+    1px 2px #b59968,
+    1px 3px #4a5e46,
+    2px 5px 6px #402d143b;
+  border-radius: 2px 3px 3px 1px;
+  rotate: -9deg;
+  transition: transform 0.55s var(--ease-book);
+}
+.shelf-volume::before {
+  content: '';
+  position: absolute;
+  inset: 9% 10% 9% 19%;
+  border: 1px solid #f9d79c9e;
+}
+.ar-shelf .shelf-volume .ar-sprout {
+  width: 58%;
+  margin-left: 9%;
+  color: inherit;
+  stroke-width: 2.5;
+}
+.shelf-volume::after {
+  content: '';
+  position: absolute;
+  width: 15%;
+  height: 20%;
+  left: 29%;
+  top: 102%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+  background: linear-gradient(#81541f, #f5b647 60%);
+}
+.ar-book {
+  --placement: -2.3deg;
+  --delay: 0s;
+  --depth: clamp(5px, 0.65vw, 12px);
+  --cloth:
+    repeating-linear-gradient(96deg, #fffdde17, transparent 1px, #190f0724 2px),
+    repeating-linear-gradient(2deg, #ffeddc24, transparent 1px, #31230721 2px), var(--book-thread);
+  min-width: 0;
+  perspective: none;
+}
+.ar-book:nth-child(4n + 2) {
+  --placement: 1.4deg;
+  --delay: 0.07s;
+}
+.ar-book:nth-child(4n + 3) {
+  --placement: -1.2deg;
+  --delay: 0.14s;
+}
+.ar-book:nth-child(4n + 4) {
+  --placement: 2.3deg;
+  --delay: 0.21s;
+}
+.ar-book:focus-visible {
+  outline: 2px solid #865927;
+  outline-offset: 8px;
+}
+.ar-shelf .ar-book .ar-binding {
+  transform: rotate(var(--placement));
+  transform-style: flat;
+  border-radius: 4px 5px 5px 4px;
+  pointer-events: none;
+  transition: transform 0.86s var(--ease-book);
+}
+/* Page ends, the paper at the foot of the book, then the back board. */
+.ar-binding::before {
+  content: '';
+  position: absolute;
+  inset: 1% calc(var(--depth) * -0.54) calc(-1 * var(--depth)) 0.55%;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #35200070, transparent 6% 96%, #9e774a22),
+    repeating-linear-gradient(90deg, #eadfc0, #bdb195 1px, #fff6e9 2px) right top / var(--depth) 98% no-repeat,
+    repeating-linear-gradient(0deg, #b7a88a, #fff6de 1px, #e3d4b6 2px, #fbefd6 3px) left bottom / 100%
+      var(--depth) no-repeat,
+    #f8efd7;
+  box-shadow:
+    inset 1px -1px 2px #54351a85,
+    0 2px var(--book-thread),
+    0 3px 1px #4f351aa8,
+    1px 4px 4px #38280d5c,
+    7px 18px 24px -8px #59341c63;
+}
+.ar-shelf .ar-paper {
+  inset: 2px 0 0 1%;
+  z-index: 1;
+  overflow: hidden;
+  padding: 7% 6% 11%;
+  box-shadow: 0 2px 4px #44260555;
+  background: repeating-linear-gradient(0deg, #866b3f30, transparent 1px 8%), #fff9ea;
+}
+.shelf-date {
+  position: absolute;
+  top: 10%;
+  right: 8%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #745229;
+  writing-mode: vertical-rl;
+  font: 500 clamp(13px, 1.1vw, 19px)/1.3 var(--roman);
+  font-variant-numeric: lining-nums;
+}
+.ar-shelf .shelf-date .ar-sprout {
+  width: 1.7em;
+}
+.ar-paper img {
+  box-shadow:
+    0 0 0 2px #fffdf6,
+    1px 2px 4px #6648214a;
+}
+.ar-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: linear-gradient(90deg, #3423098c, #54351e55 71%, transparent);
+  transition: transform 0.74s var(--ease-book);
+}
+.ar-shelf .ar-book .ar-cover {
+  z-index: 1;
+  transform: none;
+  border-radius: inherit;
+  background: var(--book-thread);
+  box-shadow:
+    0 1px var(--book-thread),
+    0 2px 2px #26150170;
+  animation: none;
+  transition: transform 0.75s var(--ease-book);
+}
+.ar-shelf .ar-cover img {
+  width: 92%;
+  margin-left: auto;
+}
+.ar-shelf .ar-book .ar-cover:has(.shelf-inscription) {
+  background: linear-gradient(#34210d3d, #2811004f), var(--cloth);
+}
+.ar-shelf .ar-cover::after {
+  background: linear-gradient(110deg, #fffae715, transparent 57%, #582c0612);
+  box-shadow:
+    inset 1px 1px 1px #fff7db7d,
+    inset -1px -2px 2px #301a0447;
+}
+.shelf-inscription {
+  display: grid;
+  place-content: center;
+  position: absolute;
+  inset: 6% 7% 6% 15%;
+  border: 1px solid #ffe4afbd;
+  outline: 1px solid #ffe4af80;
+  outline-offset: 3px;
+  color: #ffedc0;
+  text-shadow: 0 1px #39270680;
+  font: 400 clamp(19px, 2vw, 44px)/1.5 var(--serif);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+.ar-shelf .shelf-inscription .ar-sprout {
+  width: 2.4em;
+  margin-bottom: 0.6em;
+  color: inherit;
+}
+.shelf-spine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8.4%;
+  background:
+    linear-gradient(
+      90deg,
+      #41220785,
+      #fff8d549 20%,
+      transparent 44%,
+      #391e0b2b 69%,
+      #4321118c 77%,
+      #fff8cc4d 86%,
+      #381c0a27 98%
+    ),
+    var(--cloth);
+  box-shadow:
+    1px 0 #341a1075,
+    3px 0 4px #3c220e26;
+}
+.shelf-spine::before {
+  content: '';
+  position: absolute;
+  inset: 8% 17% 8% 1px;
+  border-block: 1px solid #ffdfa8c9;
+  box-shadow:
+    0 3px 0 -1px #49301642,
+    0 5px 0 -2px #ffe8ba9e,
+    0 -4px 0 -2px #ffe8ba9e;
+}
+.shelf-spine::after {
+  content: '';
+  position: absolute;
+  inset: 0 8% 0 auto;
+  width: 1px;
+  background: repeating-linear-gradient(#f1daa693 0 3px, transparent 3px 6px);
+}
+.ar-binding::after {
+  content: '';
+  position: absolute;
+  right: 15%;
+  top: 99%;
+  width: 7%;
+  height: 11%;
+  background:
+    linear-gradient(#45200ac9, transparent 56%),
+    repeating-linear-gradient(3deg, transparent 0 1px, #ffeed33b 1.6px, #37220922 2px),
+    linear-gradient(90deg, #38170244, #fff4 15%, transparent 75%, #321c0c42), var(--book-thread);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  transform-origin: top;
+  transform: rotate(-3deg);
+  transition: transform 0.82s cubic-bezier(0.22, 0.8, 0.3, 1.35);
+}
+.ar-shelf .ar-book > .ar-book-title {
+  margin-top: clamp(28px, 3.1vw, 58px);
+  font-size: clamp(21px, 1.7vw, 32px);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+.ar-shelf .ar-years {
+  margin-top: 7px;
+  font-size: clamp(12px, 0.9vw, 16px);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.18em;
+}
+.ar-shelf .ar-years span {
+  white-space: nowrap;
+  word-spacing: normal;
+}
+.ar-shelf .shelf-flowers {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: -18%;
+  width: min(57%, 15svh);
+  rotate: 29deg;
+  translate: 0 -34%;
+}
+.shelf-flowers > svg {
+  width: 100%;
+  filter: drop-shadow(2px 5px 2px #583b1766);
+  transform-origin: center 65%;
+  transition: transform 0.83s var(--ease-book);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ar-shelf .ar-book:nth-child(-n + 4) .ar-cover {
+    animation: shelf-close 0.98s var(--delay) var(--ease-book) backwards;
+  }
+  .ar-shelf .ar-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-112%);
+    background: linear-gradient(107deg, transparent 22%, #fff4d63b 46%, #fffbe284 53%, transparent 69%);
+    transition: transform 0.85s var(--ease-book);
+  }
+  .ar-shelf .ar-book:is([data-reached='touch'], :active) :is(.ar-binding, .ar-cover) {
+    transition-duration: 0.24s;
+  }
+  .ar-shelf .ar-book:is([data-reached], :active, :focus-visible) .ar-binding {
+    transform: translateY(-3%) rotate(-0.5deg);
+    z-index: 2;
+  }
+  .ar-shelf .ar-book:is([data-reached], :active, :focus-visible) .ar-cover {
+    transform: perspective(var(--distance)) rotateY(calc(-43deg - 19deg * var(--reach, 0.65)));
+    box-shadow: 1px 2px 3px #3328193d;
+  }
+  .ar-shelf .ar-book:is([data-reached], :active, :focus-visible) .ar-binding::after {
+    transform: translateY(15%) rotate(-9deg);
+  }
+  .ar-book:is([data-reached], :active, :focus-visible) .ar-paper::after {
+    transform: scaleX(0.83);
+  }
+  .ar-book:is([data-reached], :active, :focus-visible) .ar-cover::before {
+    transform: translateX(114%);
+  }
+  .ar-book:is([data-reached], :active, :focus-visible) .shelf-flowers > svg {
+    transform: translateY(-7%) rotate(4deg);
+  }
+  .shelf-index a:is(:hover, :active, :focus-visible) .shelf-volume {
+    transform: translateY(-4px) rotate(10deg);
+  }
+  :root[data-exposure='short'] .ar-book[data-opening] .ar-cover {
+    view-transition-name: shelf-cover;
+  }
+  /* Give the cover a destination on the first page. This transparent
+     layer keeps the print and all of its controls live underneath. */
+  :root[data-exposure='short'] .album-room .flat-leaf.even::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    view-transition-name: shelf-cover;
+  }
+  :root[data-exposure='short']:has(.album-room)::view-transition-group(shelf-cover) {
+    animation-duration: 0.44s;
+    animation-timing-function: cubic-bezier(0.18, 0.33, 0.14, 1);
+  }
+  :root[data-exposure='short']:has(.album-room)::view-transition-new(root) {
+    mask-image: radial-gradient(circle closest-side, #000 79%, transparent);
+    mask-position: center;
+    mask-repeat: no-repeat;
+    animation:
+      exposing 0.4s cubic-bezier(0.23, 0.15, 0.22, 0.91) both,
+      exposure 60ms ease-out both;
+  }
+  :root[data-exposure='short']::view-transition-new(shelf-cover) {
+    animation: none;
+  }
+  :root[data-exposure='short']:has(.album-room)::view-transition-old(shelf-cover) {
+    height: 100%;
+    object-fit: cover;
+    overflow: clip;
+    border-radius: 4px;
+    transform-origin: left center;
+    animation: shelf-open 0.49s cubic-bezier(0.36, 0.12, 0.45, 0.94) both;
+    backface-visibility: hidden;
+    mix-blend-mode: normal;
+  }
+}
+@keyframes shelf-close {
+  from {
+    rotate: y -31deg;
+  }
+}
+@keyframes shelf-open {
+  58% {
+    opacity: 1;
+  }
+  to {
+    transform: perspective(2400px) rotateY(-89deg);
+    opacity: 0;
+  }
+}
+@media (max-width: 920px) {
+  .ar.ar-shelf {
+    --gutter: 8vw;
+    --distance: 244vw;
+  }
+  .ar-shelf .ar-books {
+    grid-template-columns: repeat(auto-fit, calc((100% - var(--gutter)) / 2));
+    margin-top: clamp(54px, 10vw, 110px);
+  }
+}
+@media (max-width: 740px) {
+  .ar.ar-shelf {
+    padding-top: 92px;
+  }
+  .ar-shelf .ar-bar {
+    gap: 10px;
+  }
+  .ar-shelf .shelf-index a {
+    gap: 10px;
+  }
+  .shelf-volume {
+    width: 25px;
+  }
+  .ar-shelf .ar-books {
+    row-gap: clamp(48px, 12vw, 80px);
+  }
+  .ar-shelf .ar-book > .ar-book-title {
+    font-size: 19px;
+    margin-top: 24px;
+  }
+  .ar-shelf .ar-years {
+    font-size: 11px;
+  }
+}
+@media (max-width: 500px) {
+  .ar.ar-shelf {
+    --gutter: 9vw;
+    padding-top: 88px;
+  }
+  .ar-shelf .ar-bar {
+    gap: 5px;
+  }
+  .ar-shelf .ar-books {
+    margin-top: 48px;
+    row-gap: 32px;
+  }
+  .ar-shelf .ar-binding {
+    width: clamp(35vw, calc((100svh - 444px) * 0.375), 100%);
+    margin-inline: auto;
+  }
+  .ar-shelf .ar-years {
+    margin-top: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .ar.ar-shelf {
+    --gutter: 4.2vw;
+    --distance: 125vw;
+    padding-top: calc(var(--compact-header, 54px) + clamp(0px, 100svh - 340px, 10px));
+    padding-inline: max(5vw, env(safe-area-inset-left)) max(5vw, env(safe-area-inset-right));
+  }
+  .ar-shelf .ar-books {
+    grid-template-columns: repeat(auto-fit, calc((100% - 3 * var(--gutter)) / 4));
+    margin-top: clamp(14px, 100svh - 340px, 24px);
+  }
+  .ar-shelf .ar-kicker {
+    display: none;
+  }
+  .ar-shelf h1 {
+    font-size: 24px;
+  }
+  .ar-shelf .shelf-index {
+    width: auto;
+  }
+  .ar-shelf .ar-binding {
+    max-width: min(100%, 36svh, max(76px, calc((100svh - 182px) * 0.75)));
+    margin-inline: auto;
+  }
+  .ar-shelf .ar-book > .ar-book-title {
+    margin-top: 18px;
+    font-size: 17px;
+  }
+  .ar-shelf .ar-years {
+    font-size: 11px;
+    letter-spacing: 0;
+    word-spacing: normal;
+    margin-top: 4px;
+  }
+  .ar-shelf .shelf-flowers {
+    display: none;
+  }
+  .shelf-volume {
+    width: 23px;
+  }
+}
+
+/* The open book */
+main[data-crossed] .album-holder {
+  animation: none;
+}
+.album-room .album-table::before,
+.ar-shelf .album-table::before {
+  opacity: 0.085;
+}
+:is(.ar-shelf, .album-room) .album-table::after {
+  background:
+    linear-gradient(#fbf9f0ba, transparent 26%),
+    linear-gradient(
+      122deg,
+      #e2c9901f,
+      #fff6cd88 22%,
+      transparent 23.9% 26%,
+      #fffde99c 28% 46%,
+      transparent 49% 66%,
+      #fff5c873 69% 80%,
+      transparent 83%
+    ),
+    radial-gradient(ellipse 52% 86% at 53% 63%, #fff8e899, transparent);
+}
+:is(.ar-shelf, .album-room) .book-light .branch-shade {
+  width: min(58vw, 92svh);
+  left: -8vw;
+  top: 6%;
+  opacity: 0.16;
+}
+:is(.ar-shelf, .album-room) .book-light::after {
+  mask-image: radial-gradient(ellipse closest-side, black 55%, transparent);
+}
+:is(.ar-shelf, .album-room) .book-light .branch-shade + .branch-shade {
+  top: auto;
+  left: auto;
+  right: -9%;
+  bottom: -10%;
+  width: min(38vw, 68svh);
+  scale: -1 1;
+  opacity: 0.08;
+  animation-delay: -6s;
+}
+.album-room .book-cloth {
+  box-shadow:
+    inset 0 1px 2px #fff5ceaa,
+    0 2px color-mix(in srgb, var(--linen) 65%, #241306),
+    1px 4px color-mix(in srgb, var(--linen) 34%, #241306),
+    2px 5px 4px #31241166,
+    5px 12px 16px #4331164d,
+    8px 31px 43px -12px #69533959;
+}
+.album-room .page-block {
+  background:
+    linear-gradient(
+      90deg,
+      #754f208c,
+      transparent 4% 44%,
+      #6c411c38 49%,
+      #43200d69 50%,
+      #85573129 53%,
+      transparent 56% 95%,
+      #ac753452
+    ),
+    repeating-linear-gradient(0deg, #bdaf91, #f8edcf 1px, #e9dfcc 2px);
+}
+.album-room .pressed {
+  width: 80%;
+}
+.album-room .book-sprig {
+  width: min(24%, 84px);
+  bottom: 100%;
+  translate: 0 46%;
+  filter: none;
+}
+.book-sprig > .herbarium {
+  filter: drop-shadow(1px 2px 1.6px #6d5a3c4a);
+}
+.album-room .pressed > i {
+  background: var(--stationery-grain), #e9be747a;
+  box-shadow:
+    inset 0 -1px 1px #94612530,
+    inset 0 1px 1px #fffcf461;
+}
+.album-room .album-pencil::after {
+  height: 14%;
+  background:
+    linear-gradient(90deg, #37190476, transparent 18%, #fff8be91 31%, transparent 57%, #3d190c8f),
+    linear-gradient(
+      #875525 4%,
+      #dab052 5% 10%,
+      #634429 11% 14%,
+      #efc069 15% 32%,
+      #80512b 34% 38%,
+      #e7bf76 40% 44%,
+      #915939 46%,
+      #a87056 98%,
+      #724323
+    );
+}
+@media (max-width: 740px) {
+  :is(.ar-shelf, .album-room) .book-light .branch-shade {
+    left: -9vw;
+    width: 96vw;
+    opacity: 0.11;
+  }
+}
+
+.reading-butterfly {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+  width: 25%;
+  left: 14%;
+  top: -6%;
+  transform-origin: 72% 90%;
+  rotate: -9deg;
+}
+.reading-butterfly > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(2px 5px 2px #43240966);
+}
+.reading-butterfly use {
+  transform-origin: 69% 75%;
+  transition:
+    rotate 0.52s,
+    scale 0.48s;
+}
+.reading-butterfly .far-wing {
+  transform: rotate(19deg) scale(0.8, 0.94);
+}
+.shelf-flowers .reading-butterfly,
+.book-sprig .reading-butterfly {
+  width: 35%;
+  left: 7%;
+  top: -12%;
+}
+@media (orientation: portrait) and (max-height: 740px), (max-width: 365px) {
+  .album-room .book-sprig {
+    display: block;
+    inset: 5% auto auto 100%;
+    width: min(24%, 65px, (100vw - 100%) * 0.78);
+    translate: -56% 0;
+    transform: rotate(64deg);
+  }
+  .book-sprig .reading-butterfly {
+    rotate: -66deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reading-butterfly {
+    animation: alight 1.75s 0.05s both;
+  }
+  .reading-butterfly .near-wing {
+    animation: near-wing 0.32s ease-in-out 6;
+  }
+  .reading-butterfly .far-wing {
+    animation: far-wing 0.32s ease-in-out 6;
+  }
+  :is(.ar-book:is([data-reached], :focus-visible, :active), .pressed:hover, .binding.leafing)
+    .reading-butterfly {
+    & > svg {
+      animation: flutter 1.26s ease-in-out;
+    }
+    .near-wing {
+      scale: 1.04 0.72;
+      rotate: -8deg;
+    }
+    .far-wing {
+      rotate: 13deg;
+    }
+  }
+}
+@keyframes alight {
+  0% {
+    opacity: 0;
+    transform: translate(-150%, 130%) rotate(-24deg) scale(1.14);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-94%, 11%) rotate(-17deg) scale(1.11);
+  }
+  45% {
+    transform: translate(-49%, -8%) rotate(11deg);
+  }
+  69% {
+    transform: translate(-6%, -21%) rotate(-5deg);
+  }
+}
+@keyframes flutter {
+  24% {
+    transform: translate(4%, -37%) rotate(-7deg);
+  }
+  60% {
+    transform: translate(22%, -26%) rotate(14deg);
+  }
+}
+@keyframes near-wing {
+  48% {
+    transform: rotate(-9deg) skewX(12deg) scale(1.13, 0.31);
+  }
+}
+@keyframes far-wing {
+  48% {
+    transform: rotate(36deg) scale(0.88, 1.04);
+  }
+}

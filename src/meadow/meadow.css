@@ -1,0 +1,499 @@
+/* A summer night. Keep the sky behind the original exposure: no second image
+   of the photograph and no interpolation of its pixels into the painting. */
+.meadow-land {
+  position: absolute;
+  bottom: calc(-1 * var(--shelf));
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(#031428, #0c3556 50%, #4c777e 68%, #183027 75%, #06150f);
+  isolation: isolate;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s;
+}
+[data-meadow] .meadow-land {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.86s cubic-bezier(0.29, 0.69, 0.24, 1);
+}
+@starting-style {
+  [data-meadow] .meadow-land {
+    opacity: 0;
+  }
+}
+.meadow-view,
+.meadow-view img,
+.meadow-land::after,
+.meadow-wish {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.meadow-view {
+  opacity: 0;
+  transition: opacity 0.64s;
+}
+.meadow-view[data-developed] {
+  opacity: 1;
+}
+.meadow-view::after {
+  content: '';
+  position: absolute;
+  left: 5.63%;
+  top: 82%;
+  translate: -50% -50%;
+  width: 18%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #ffb94787, #ef862733 46%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0.84;
+}
+.meadow-land::after {
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(#030c19ad, transparent 19%, transparent 83%, #091412d9);
+}
+.meadow-wish {
+  z-index: 1;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.screening .meadow-wish:focus-visible {
+  outline-offset: -6px;
+}
+.meadow-lights {
+  position: absolute;
+  top: max(0.1%, env(safe-area-inset-top));
+  left: -1.5%;
+  width: 103%;
+  height: 8.6%;
+  z-index: 1;
+}
+.meadow-lights svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: #1e1d15;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 1px 0.4px #ffe9b06b);
+}
+.meadow-lights i,
+.meadow-sparks i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+.meadow-lights i {
+  width: clamp(5px, 0.57vw, 13px);
+  font-size: clamp(5px, 0.57vw, 13px);
+  height: 1.9em;
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  rotate: var(--tilt);
+}
+.meadow-lights i::before {
+  content: '';
+  position: absolute;
+  width: 0.68em;
+  height: 36%;
+  border-radius: 25%;
+  left: 16%;
+  top: -0.06em;
+  background: linear-gradient(90deg, #30241a, #664528 47%, #272321);
+}
+.meadow-lights b,
+.meadow-lights b::before {
+  display: block;
+  position: absolute;
+  top: 28%;
+  width: 100%;
+  height: 63%;
+  border-radius: 44% 44% 56% 56%;
+  background: radial-gradient(ellipse at 43% 33%, #fffef4 19%, #ffefba 50%, #ffac41 77%);
+  box-shadow:
+    0 0 0.44em #fff4cd,
+    0 0 1em 0.24em #ffc55bcc,
+    0 0 2.95em 1.6em #ffa53050;
+}
+.meadow-lights b::before {
+  content: '';
+  inset: 0;
+  height: auto;
+  opacity: 0.44;
+  box-shadow: 0 0 1.8em 0.8em #ffdc8360;
+}
+.meadow-sparks,
+.meadow-comets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.meadow-sparks i {
+  width: var(--glint);
+  height: var(--glint);
+  border-radius: 50%;
+  background: #fffacd;
+  box-shadow:
+    0 0 4px 1px #ffde84f5,
+    0 0 12px 4px #ffd73585,
+    0 0 20px 9px #eec24546;
+  opacity: 0.68;
+}
+.meadow-sparks i:nth-child(4n) {
+  opacity: 0.35;
+  filter: blur(0.68px);
+}
+.meadow-comets i {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff9e6;
+  box-shadow:
+    0 0 6px #fff,
+    0 0 18px 3px #96edff;
+  rotate: 22deg;
+  --dir: 1;
+  --range: clamp(135px, 27vw, 430px);
+  animation: meadow-wish 1.63s both;
+}
+.meadow-comets i[data-west] {
+  rotate: -22deg;
+  --dir: -1;
+}
+.meadow-comets b {
+  position: absolute;
+  right: 50%;
+  top: 25%;
+  height: 50%;
+  width: calc(var(--range) * 0.81);
+  background: linear-gradient(90deg, transparent, #b6f1ff61 66%, #fff9de);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+.meadow-comets i[data-west] b {
+  left: 50%;
+  right: auto;
+  scale: -1 1;
+}
+@keyframes meadow-wish {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  24%,
+  48% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meadow-view::after {
+    animation: meadow-wick 3.51s ease-in-out -1.1s infinite alternate;
+  }
+  .meadow-lights i {
+    animation: meadow-air 4.6s ease-in-out var(--phase) infinite alternate;
+  }
+  .meadow-lights b {
+    animation: meadow-on 0.91s ease-out var(--lead) both;
+  }
+  .meadow-lights b::before {
+    animation: meadow-wick 3s ease-in-out var(--phase) infinite alternate;
+  }
+  .meadow-sparks i {
+    animation: meadow-flight var(--period) linear var(--phase) infinite;
+  }
+  .meadow-comets i {
+    animation: meadow-cross 1.65s cubic-bezier(0.24, 0.54, 0.52, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screening .meadow-comets i {
+    animation-duration: 1.2s !important;
+  }
+  .meadow-comets b {
+    display: none;
+  }
+}
+@keyframes meadow-cross {
+  0% {
+    transform: translateX(calc(-0.84 * var(--range) * var(--dir))) scale(0.35);
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  64% {
+    opacity: 0.92;
+    transform: translateX(calc(0.11 * var(--range) * var(--dir))) scale(1);
+  }
+  100% {
+    transform: translateX(calc(0.35 * var(--range) * var(--dir))) scale(0.18);
+    opacity: 0;
+  }
+}
+@keyframes meadow-wick {
+  0%,
+  47% {
+    opacity: 0.42;
+  }
+  27%,
+  100% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.88;
+  }
+  64% {
+    opacity: 0.63;
+  }
+  82% {
+    opacity: 0.76;
+  }
+}
+@keyframes meadow-on {
+  0% {
+    opacity: 0.02;
+  }
+  38% {
+    opacity: 1;
+  }
+  49% {
+    opacity: 0.71;
+  }
+  100% {
+    opacity: 0.93;
+  }
+}
+@keyframes meadow-air {
+  from {
+    transform: rotate(-6deg);
+  }
+  56% {
+    transform: rotate(4deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+@keyframes meadow-flight {
+  0%,
+  100% {
+    transform: scale(0.68);
+    opacity: 0;
+  }
+  11% {
+    opacity: 0.87;
+  }
+  25% {
+    transform: translate(calc(var(--drift) * 0.54), calc(var(--rise) * 0.62));
+    opacity: 0.27;
+  }
+  38% {
+    opacity: 1;
+  }
+  48% {
+    transform: translate(var(--drift), calc(var(--rise) * 1.2)) scale(1.17);
+    opacity: 0.86;
+  }
+  56% {
+    opacity: 0.22;
+  }
+  65% {
+    transform: translate(calc(var(--drift) * 0.47), var(--rise)) scale(0.73);
+    opacity: 0.07;
+  }
+  78% {
+    opacity: 0.93;
+  }
+  85% {
+    transform: translate(calc(var(--drift) * -0.2), calc(var(--rise) * 0.55));
+    opacity: 0.71;
+  }
+  92% {
+    opacity: 0.14;
+  }
+}
+/* The top of the stage depends on the height of the existing toolbar.
+   Anchor the screen and the string of lights in viewport coordinates. */
+.screening[data-meadow] .screen-window {
+  --sky: max(14.7dvh, env(safe-area-inset-top) + 11dvh);
+  --grass: 21dvh;
+  --edge: min(11vw, 220px);
+  --legend-height: clamp(40px, 7.1dvh, 75px);
+  --frame: clamp(5px, min(1.1vw, 1.45dvh), 20px);
+  --bamboo: linear-gradient(#8d5f36, #f0d393 18%, #c69453 41%, #784225 80%, #321f16);
+  inset: calc(100% + var(--shelf) - 100dvh + var(--sky)) max(var(--edge), env(safe-area-inset-right))
+    calc(var(--grass) - var(--shelf)) max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
+}
+.screening[data-meadow] .screen-print {
+  container-type: size;
+}
+.screening[data-meadow] .projected-slide[data-visible='true'] {
+  cursor: zoom-in;
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+  outline: 1px solid #3a2b1a;
+  outline-offset: 0;
+  background: #f3ece0;
+  box-shadow:
+    0 0 0 var(--frame) #f4eee0,
+    0 6px 35px 6px #08111e9e,
+    0 0 50px 9px #fee0a734;
+}
+.screening[data-meadow] .projected-slide[data-visible='true']::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 1%;
+  right: 1%;
+  height: 100dvh;
+  border-inline: clamp(1px, 0.15vw, 3px) solid #332215;
+  box-shadow:
+    1px 0 0 #ffe095a3,
+    -1px 0 0 #ffe0959e;
+  pointer-events: none;
+  z-index: -1;
+}
+.screening[data-meadow] .projected-slide[data-visible='true']::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1.68 * var(--frame)) calc(-2.07 * var(--frame));
+  --rod: calc(var(--frame) * 0.72);
+  --knot: repeating-linear-gradient(
+    90deg,
+    #533d2c80 0 1px,
+    #ecdbab55 1px 2px,
+    transparent 2px 11%,
+    #5538179e 11% 11.2%,
+    transparent 11.2% 29%
+  );
+  background:
+    var(--knot) top / 100% var(--rod),
+    var(--bamboo) top / 100% var(--rod),
+    var(--knot) bottom / 100% var(--rod),
+    var(--bamboo) bottom / 100% var(--rod);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0px 2px 2px #1515147a);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.screening[data-meadow] .slide-note {
+  color: #fffaf1;
+  position: relative;
+  margin-top: calc(var(--frame) * 1.23);
+  margin-bottom: calc(var(--frame) * -1.23);
+  text-shadow:
+    0 1px 4px #020e12,
+    0 0 8px #06111c,
+    0 0 14px #000;
+}
+.screening[data-meadow] .slide-note::before {
+  content: '';
+  position: absolute;
+  inset: -8% 0 -9%;
+  background: radial-gradient(ellipse closest-side at center, #071725ab 20%, #0614166b 61%, transparent);
+  z-index: -1;
+}
+.screening[data-meadow] .lamp-controls {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 40px;
+  box-shadow:
+    0 6px 32px #040e17a8,
+    inset 0 0 0 1px #ffeac140;
+  padding: 0.18em 1.22em 0.18em 0.74em;
+  background: #081716de;
+  bottom: calc(max(3.5dvh, env(safe-area-inset-bottom)) - var(--shelf));
+}
+.screening[data-meadow] .meadow-key {
+  color: var(--brass);
+  min-width: 66px;
+}
+.screening[data-meadow] .lamp-fault {
+  pointer-events: auto;
+}
+@media (max-aspect-ratio: 21/16) {
+  .screening[data-meadow] .screen-window {
+    --edge: 6.4vw;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .screening[data-meadow] .screen-window {
+    --sky: max(13dvh, env(safe-area-inset-top) + 11dvh);
+    --grass: 31dvh;
+    --edge: 6vw;
+    --frame: clamp(4px, 1.44vw, 10px);
+  }
+  .meadow-lights {
+    height: 7.2%;
+  }
+  .meadow-lights i:nth-child(even) {
+    display: none;
+  }
+  .screening[data-meadow] .lamp-controls {
+    bottom: calc(max(4.25dvh, env(safe-area-inset-bottom)) - var(--shelf));
+  }
+}
+@media (max-aspect-ratio: 4/3) {
+  .meadow-view::after {
+    left: 9.45%;
+    top: 80%;
+    width: 25%;
+  }
+}
+@media (max-aspect-ratio: 2/3) {
+  .meadow-view::after {
+    left: 10.75%;
+    top: 77%;
+    width: 30%;
+  }
+}
+@media (max-width: 370px) {
+  .screening[data-meadow] .lamp-controls {
+    padding: 0 8px 0 0;
+    gap: 0;
+  }
+  .screening[data-meadow] .lamp-options {
+    gap: 1.5vw;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .meadow-lights {
+    height: 6.8%;
+  }
+  .meadow-lights i {
+    font-size: 4px;
+  }
+  .meadow-lights i:nth-child(even) {
+    display: none;
+  }
+  .screening[data-meadow] .screen-window {
+    --sky: max(13dvh, env(safe-area-inset-top) + 10.8dvh);
+    --grass: max(20dvh, 58px);
+    --edge: 14vw;
+    --frame: min(5px, 1.3dvh);
+  }
+  .screening[data-meadow] .lamp-controls {
+    padding: 0 16px 0 6px;
+    bottom: calc(max(2dvh, env(safe-area-inset-bottom)) - var(--shelf));
+  }
+}
+.screening:is([data-still], .previous-room *, body:has(dialog[open], .top.expanded, .viewer-wait) *)
+  .meadow-land {
+  --night-air: paused;
+}
+.meadow-land *,
+.meadow-land *::before,
+.meadow-land *::after {
+  animation-play-state: var(--night-air, running) !important;
+}

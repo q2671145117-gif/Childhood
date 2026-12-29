@@ -30,6 +30,7 @@
   letter-spacing: 0.14em;
 }
 .photo-finder .index-tools .finder-field {
+  --lens: clamp(34px, 2.6vw, 50px);
   display: flex;
   align-items: center;
   grid-column: 2 / -1;
@@ -84,6 +85,9 @@
   color: var(--ink);
   caret-color: #9b5b1c;
 }
+.finder-input:placeholder-shown {
+  text-overflow: ellipsis;
+}
 .finder-input::placeholder {
   opacity: 1;
   color: #777466;
@@ -102,7 +106,7 @@
   height: 1.34em;
 }
 .magnifier {
-  width: clamp(34px, 2.6vw, 50px);
+  width: var(--lens);
   position: relative;
   aspect-ratio: 1;
   flex: none;
@@ -111,6 +115,26 @@
   transition:
     rotate 0.7s,
     translate 0.7s;
+}
+.finder-field .finder-locate {
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  z-index: 1;
+  width: max(44px, var(--lens) + 12px);
+  margin: 0;
+  color: #ab5026;
+}
+.finder-field .finder-locate svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 16px;
+  height: 19px;
+  rotate: 8deg;
+}
+.finder-field:has(.finder-locate:hover) .magnifier {
+  rotate: -26deg;
+  translate: 1px -3px;
 }
 .finder-field:focus-within .magnifier {
   rotate: -30deg;
@@ -149,10 +173,15 @@
   border: 1px solid #805229;
   box-shadow: -2px 3px 5px #33210b35;
 }
+/* WebKit replaces a decoded image with the empty string if it shares
+   the generated glass layers' content declaration. */
+.magnifier > span:before,
+.magnifier > span:after {
+  content: '';
+}
 .magnifier > span:before,
 .magnifier > span:after,
 .magnifier img {
-  content: '';
   position: absolute;
   inset: 6%;
   border-radius: 50%;
@@ -193,6 +222,21 @@
 .finder-scope button[aria-pressed='true'] {
   color: var(--ink);
 }
+.finder-brief {
+  display: none;
+}
+@media (max-width: 378px) {
+  .photo-finder .finder-scope button {
+    font-size: 13px;
+    min-width: 29px;
+  }
+  .photo-finder .finder-scope button span:first-child {
+    display: none;
+  }
+  .finder-brief {
+    display: inline;
+  }
+}
 .finder-scope::after {
   content: '';
   position: absolute;
@@ -218,6 +262,8 @@
   letter-spacing: 0;
   width: 1.7em;
   height: 1.7em;
+  min-width: 1.45lh;
+  min-height: 1.45lh;
   display: grid;
   place-items: center;
   flex: none;
@@ -267,16 +313,25 @@
     white-space: nowrap;
   }
   .photo-finder .index-tools .finder-field {
-    grid-column: 1 / -1;
     gap: 0.65em;
     padding-block: 5px;
     max-width: none;
   }
   .photo-finder .index-tools {
+    display: flex;
+    flex-wrap: wrap;
     padding-top: 7px;
     font-size: 13px;
   }
-  .finder-scope button {
+  /* Keep each category intact. If the date and actions no longer fit
+     beside the categories, move them together to the next line. */
+  .photo-finder .sheet-options {
+    display: flex;
+    column-gap: inherit;
+    margin-left: auto;
+  }
+  .photo-finder .finder-scope button {
+    min-width: max-content;
     letter-spacing: 0.03em;
   }
   .photo-finder .index-viewport {
@@ -286,8 +341,8 @@
     font-size: 18px;
     letter-spacing: 0.06em;
   }
-  .magnifier {
-    width: 31px;
+  .photo-finder .index-tools .finder-field {
+    --lens: 31px;
   }
 }
 @media (max-width: 400px) {
@@ -340,6 +395,7 @@
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .photo-finder {
+    min-height: 265px;
     padding-top: var(--compact-header);
     --edge: max(var(--margin), env(safe-area-inset-left), env(safe-area-inset-right));
   }
@@ -352,8 +408,8 @@
     padding: 0;
     border: 0;
   }
-  .magnifier {
-    width: 28px;
+  .photo-finder .index-tools .finder-field {
+    --lens: 28px;
   }
   .finder-input {
     font-size: 16px;
@@ -371,7 +427,7 @@
 .photo-finder .contact:not(.dense) .contact-line button {
   container: finder-proof / inline-size;
 }
-.photo-finder .contact-line button[aria-label^='查看原幅 童 '] i {
+.photo-finder .contact-line button[data-kid] i {
   --stamp: #386861;
 }
 /* Keep custom captions with accented letters within one font face. */
@@ -517,6 +573,24 @@
   min-height: 44px;
   background: linear-gradient(90deg, transparent, #b68442, transparent) center bottom 7px / 72% 1px no-repeat;
 }
+.photo-finder .index-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1vw;
+}
+.photo-finder .index-actions:has(.finder-widen) button {
+  padding-inline: 7px;
+}
+.photo-finder .index-actions:has(.finder-widen) button:first-child {
+  color: #6d675d;
+  background: none;
+}
+.photo-finder .index-actions .finder-widen {
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #7e461a;
+}
 @media (max-height: 540px) {
   .photo-finder .index-empty {
     padding-top: 5svh;
@@ -547,6 +621,27 @@
   .finder-field .magnifier > span:has(img)::after {
     animation: finder-glint 0.86s cubic-bezier(0.18, 0.72, 0.23, 1) both;
   }
+  /* Return the little print to the lens as the viewer closes. The sheet
+     stays put until the visitor follows the bookmark. */
+  main:not(:has(+ .pv, + .viewer-wait)) .finder-field[data-drawn] .magnifier {
+    animation: finder-turn 0.61s cubic-bezier(0.19, 0.74, 0.22, 1.16);
+  }
+  main:not(:has(+ .pv, + .viewer-wait)) .finder-field[data-drawn] .magnifier::after {
+    content: '';
+    position: absolute;
+    inset: 9%;
+    border-radius: 50%;
+    opacity: 0;
+    background: repeating-conic-gradient(#e1b875, #8b6a46 3deg, #403323 35deg, #332619 45deg);
+    mask: radial-gradient(transparent 16%, black 17%) center / 100% 100% no-repeat;
+    animation: finder-iris 0.42s cubic-bezier(0.36, 0.05, 0.25, 1);
+  }
+  main:not(:has(+ .pv, + .viewer-wait)) .finder-field[data-drawn] .finder-locate svg {
+    animation: finder-tab 0.45s 0.19s cubic-bezier(0.22, 0.79, 0.26, 1.32) backwards;
+  }
+  main:not(:has(+ .pv, + .viewer-wait)) .finder-field[data-drawn] .finder-shuffle svg > g {
+    animation: finder-draw 0.62s cubic-bezier(0.19, 0.8, 0.3, 1) backwards;
+  }
   .finder-shuffle svg > path,
   .finder-shuffle svg > g {
     transform-origin: 50% 70%;
@@ -572,11 +667,41 @@
     translate: 0 2px;
   }
   .finder-clear:is(:hover, :focus-visible) svg,
-  .photo-finder .index-empty button:is(:hover, :focus-visible) svg {
+  .photo-finder .index-empty button:first-child:is(:hover, :focus-visible) svg {
     rotate: 90deg;
+  }
+  .photo-finder .finder-widen:is(:hover, :focus-visible) svg {
+    translate: 4px 0;
   }
   .photo-finder .index-empty p::after {
     animation: finder-spark 0.85s 0.08s cubic-bezier(0.15, 0.71, 0.3, 1.21) backwards;
+  }
+}
+@keyframes finder-turn {
+  from {
+    transform: rotate(-32deg) scale(0.82);
+  }
+}
+@keyframes finder-iris {
+  from {
+    opacity: 1;
+  }
+  to {
+    mask-size: 470% 470%;
+    rotate: 68deg;
+  }
+}
+@keyframes finder-tab {
+  from {
+    opacity: 0;
+    rotate: -15deg;
+    translate: 6px -12px;
+  }
+}
+@keyframes finder-draw {
+  34% {
+    translate: 4px -7px;
+    rotate: 17deg;
   }
 }
 @keyframes finder-glint {

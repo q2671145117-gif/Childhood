@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Proof, PrintDetail } from './Proof'
@@ -8,6 +8,7 @@ import { useApproach } from './useApproach'
 import { canPrefetch } from './network'
 import { layoutOfPair, turnPrints } from './turnPrints'
 import { cue } from './cue'
+import { Presentation, galleryPosition } from './scene'
 import './diptychs.css'
 
 // A default upload label is already printed as the date below the pair.
@@ -15,9 +16,23 @@ function caption(photo: Photo) {
   return /^(?:\d{4}-\d{2}-\d{2})(?:\s*[·•]\s*\d+)?$/.test(photo.title.trim()) ? '' : photo.title
 }
 
-function ExhibitionLink({ kids = false }: { kids?: boolean }) {
+function ExhibitionLink({ photo, photos }: { photo: Photo; photos: Photo[] }) {
+  const present = useContext(Presentation)
+  const kids = photo.category === 'kids'
+  const path = kids ? '#/kids' : '#/teacher'
   return (
-    <a className="duet-link" href={kids ? '#/kids' : '#/teacher'}>
+    <a
+      className="duet-link"
+      href={path}
+      onClick={(e) => {
+        if (e.button || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+        const position = galleryPosition(photos, photo)
+        if (position >= 0) {
+          e.preventDefault()
+          present(path, { position }, true)
+        }
+      }}
+    >
       {kids ? '小小摄影师' : '我的镜头'} <ArrowUpRight aria-hidden="true" />
     </a>
   )
@@ -67,38 +82,49 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
     const frame = stage.current
     if (!el || !frame) return
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    let range = 0,
+      pin = 0
     const update = () => {
+      if (preference.matches) return
       const rect = el.getBoundingClientRect()
-      if (preference.matches) {
-        frame.style.removeProperty('--arrival')
-        frame.style.removeProperty('--drift')
-        return
-      }
       if (rect.top > innerHeight || rect.bottom < 0) return
       // The prints settle onto the same paper as the introduction. Use a
       // separate entrance from the date changes so it also works with one pair.
       const reveal = clamp((innerHeight - rect.top) / (innerHeight * 0.76))
       frame.style.setProperty('--arrival', String((1 - reveal) ** 2))
-      if (!scrollSteps) return
-      const range = el.offsetHeight - frame.offsetHeight
       if (range <= 0) return
-      const fraction = clamp((parseFloat(getComputedStyle(frame).top) - rect.top) / range)
+      const fraction = clamp((pin - rect.top) / range)
       const position = fraction * (length - 1 + 2 * firstStep) - firstStep
       const active = Math.min(length - 1, Math.max(0, Math.round(position)))
       setIndex(active)
       // Keep the horizon continuous through the cut between two pictures.
       frame.style.setProperty('--drift', String(0.5 * Math.sin(position * Math.PI)))
     }
-    const observer = new ResizeObserver(update)
+    // Measure the sticky span on resize. A scroll only needs the paper's
+    // location, so no layout reads follow the animation writes.
+    const measure = () => {
+      if (preference.matches) {
+        frame.style.removeProperty('--arrival')
+        frame.style.removeProperty('--drift')
+        return
+      }
+      range = scrollSteps ? el.offsetHeight - frame.offsetHeight : 0
+      if (range > 0) pin = parseFloat(getComputedStyle(frame).top)
+      else frame.style.removeProperty('--drift')
+      update()
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(el)
     observer.observe(frame)
     window.addEventListener('scroll', update, { passive: true })
-    preference.addEventListener('change', update)
-    update()
+    window.addEventListener('resize', measure)
+    preference.addEventListener('change', measure)
+    measure()
     return () => {
       observer.disconnect()
       window.removeEventListener('scroll', update)
-      preference.removeEventListener('change', update)
+      window.removeEventListener('resize', measure)
+      preference.removeEventListener('change', measure)
     }
   }, [length, scrollSteps])
   function select(next: number) {
@@ -238,7 +264,7 @@ export function Diptychs({ pairs, open, photos }: GalleryProps & { pairs: Pair[]
           )}
         </div>
         <figcaption className={full ? 'duet-legend' : 'duet-credit'}>
-          <ExhibitionLink kids={child} />
+          <ExhibitionLink photo={p} photos={photos} />
           {full ? (
             <strong key={p.id}>
               {title || (!byline && <em>{english}</em>)}

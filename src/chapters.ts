@@ -10,6 +10,7 @@ import {
   Orbit,
   CalendarDays,
   BookOpen,
+  TramFront,
 } from 'lucide-react'
 export const childrenModes = [
   { path: '#/kids', icon: Wind, label: '晒照片', description: '晾在风里的照片' },
@@ -30,6 +31,12 @@ export const dateModes = [
   { path: '#/dates', label: '年轮', icon: Orbit, description: '转动刻度，回到这一天' },
   { path: '#/dates/calendar', label: '日历', icon: CalendarDays, description: '按年月查找拍摄日' },
   { path: '#/dates/year', label: '年鉴', icon: BookOpen, description: '摊开一整年的照片' },
+  {
+    path: '#/dates/train',
+    label: '列车',
+    icon: TramFront,
+    description: '坐上时光列车，每一站都是一个拍摄日',
+  },
 ]
 export const routes = [
   ['', '首页'],
@@ -41,6 +48,7 @@ export const routes = [
 ]
 
 export function ways(room: string) {
+  if (!room) return [{ path: '#/map', label: '童年漫游图', description: '点亮海边的六个去处' }]
   if (room === 'teacher') return teacherModes
   if (room === 'kids') return childrenModes
   if (room === 'dates') return dateModes

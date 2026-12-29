@@ -27,6 +27,8 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
   const restUntil = useRef(0)
   const moved = useRef(false)
   const advance = useRef<(delta: number) => void>(() => {})
+  const speed = useRef(0)
+  const syncMotion = useRef<() => void>(() => {})
   const [focus, setFocus] = useState(-1)
 
   useLayoutEffect(() => {
@@ -37,10 +39,6 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
     const belt = el.firstElementChild as HTMLElement
     const group = belt.firstElementChild as HTMLElement
     let span = 0
-    let width = 0
-    let handle = 0
-    let last = 0
-    let running = 0
     // One transform for the entire row. Include the trailing gutter in each
     // measured repeat, retaining fractional pixels all the way around the seam.
     function render(delta: number) {
@@ -50,7 +48,8 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
     }
     advance.current = render
     function measure() {
-      width = el.clientWidth
+      const width = el.clientWidth
+      speed.current = Math.min(46, Math.max(22, width * 0.023)) * (row ? -0.91 : 1)
       const bounds = group.getBoundingClientRect()
       span = bounds.width
       // The mobile row is often far shorter than 34vh. Tell srcset the actual
@@ -58,27 +57,6 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
       setHeight(bounds.height)
       if (span) setCopies(1 + Math.ceil(width / span))
       render(0)
-    }
-    function tick(now: number) {
-      const seconds = last ? Math.min(0.064, (now - last) / 1000) : 0
-      last = now
-      if (
-        dragging.current ||
-        now < restUntil.current ||
-        document.querySelector('dialog[open],.top.expanded')
-      ) {
-        running = 0
-      } else {
-        // Slow only the row under the pointer. The opposite reel keeps its
-        // pace, and the strip glides back up to speed as the reader leaves.
-        running = examining.current
-          ? Math.max(0, running - seconds / 0.21)
-          : Math.min(1, running + seconds / 1.1)
-        const ease = running * (2 - running)
-        const speed = Math.min(46, Math.max(22, width * 0.023))
-        if (ease) render(seconds * speed * ease * (row ? -0.91 : 1))
-      }
-      handle = requestAnimationFrame(tick)
     }
     // The same exposure can cross the viewport twice in one wrap. Prepare
     // only its twins near the viewport so the browser doesn't defer a twin
@@ -100,20 +78,66 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
     const resize = new ResizeObserver(measure)
     resize.observe(el)
     resize.observe(group)
-    const visibility = new IntersectionObserver(([entry]) => {
-      cancelAnimationFrame(handle)
-      last = 0
-      if (entry.isIntersecting) handle = requestAnimationFrame(tick)
-    })
-    if (playing && focus === -1) visibility.observe(el)
     measure()
     return () => {
       warm.disconnect()
       resize.disconnect()
-      visibility.disconnect()
-      cancelAnimationFrame(handle)
     }
-  }, [copies, selection, row, positions, playing, focus, near])
+  }, [copies, selection, row, positions, near])
+
+  // Pausing the reel shouldn't remeasure the prints or restart image warming.
+  useLayoutEffect(() => {
+    if (!playing || focus !== -1) return
+    let visible = false
+    let handle: number | undefined
+    let wake: number | undefined
+    let last = 0
+    let running = 0
+    function tick(now: number) {
+      const seconds = last ? Math.min(0.064, (now - last) / 1000) : 0
+      last = now
+      // Coast to a stop only on the row under the mouse.
+      running = examining.current
+        ? Math.max(0, running - seconds / 0.21)
+        : Math.min(1, running + seconds / 1.1)
+      if (examining.current && !running) {
+        handle = undefined
+        last = 0
+        return
+      }
+      if (running) advance.current(seconds * speed.current * running * (2 - running))
+      handle = requestAnimationFrame(tick)
+    }
+    function sync() {
+      clearTimeout(wake)
+      const remaining = restUntil.current - performance.now()
+      if (!visible || dragging.current || remaining > 0) {
+        if (handle !== undefined) cancelAnimationFrame(handle)
+        handle = undefined
+        last = running = 0
+        if (visible && !dragging.current) wake = window.setTimeout(sync, remaining)
+      } else if (handle === undefined && !examining.current) {
+        handle = requestAnimationFrame(tick)
+      }
+    }
+    syncMotion.current = sync
+    const visibility = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1]
+        visible = entry.isIntersecting && entry.intersectionRatio > 0
+        sync()
+      },
+      { threshold: 0.0001 },
+    )
+    visibility.observe(track.current!)
+    return () => {
+      visibility.disconnect()
+      visibility.takeRecords()
+      syncMotion.current = () => {}
+      clearTimeout(wake)
+      if (handle !== undefined) cancelAnimationFrame(handle)
+    }
+  }, [playing, focus])
 
   return (
     <div
@@ -124,6 +148,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
         moved.current = false
         setFocus(-1)
         dragging.current = { id: e.pointerId, x: e.clientX, initial: e.clientX }
+        syncMotion.current()
         ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
       }}
       onPointerMove={(e) => {
@@ -139,12 +164,14 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
       }}
       onPointerLeave={() => {
         examining.current = false
+        syncMotion.current()
       }}
       onLostPointerCapture={(e) => {
         if (e.pointerId !== dragging.current?.id) return
         dragging.current = null
         e.currentTarget.removeAttribute('data-dragging')
         if (moved.current && e.pointerType !== 'mouse') restUntil.current = performance.now() + 1100
+        syncMotion.current()
       }}
       onBlur={() => setFocus(-1)}
       onFocus={(e) => {
@@ -215,6 +242,30 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
   )
   const hasRows = photos.length >= 4
   const near = useApproach(windowRef, hasRows, 1)
+  const ready = near && hasRows && playing && phase === 'ready'
+  const [uncovered, setUncovered] = useState(false)
+  useLayoutEffect(() => {
+    if (!ready) return
+    // Both rows share one check when a menu or dialog changes. Include
+    // portals under body and dialogs that stay mounted between openings.
+    const update = () => {
+      setUncovered(
+        !document.hidden && !document.querySelector('dialog[open], .top.expanded, .top [data-open]'),
+      )
+    }
+    const observer = new MutationObserver(update)
+    observer.observe(document.body, { childList: true })
+    observer.observe(document.getElementById('root')!, { childList: true })
+    observer.observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
+    const header = document.querySelector('.top')
+    if (header) observer.observe(header, { subtree: true, attributeFilter: ['class', 'data-open'] })
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [ready])
   useLayoutEffect(() => {
     const viewport = windowRef.current
     if (!near || !viewport || phase !== 'waiting') return
@@ -323,7 +374,7 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
             row={row}
             start={Math.ceil(photos.length / 2)}
             near={near}
-            playing={near && playing && phase === 'ready'}
+            playing={ready && uncovered}
             positions={positions.current}
           />
         ))}

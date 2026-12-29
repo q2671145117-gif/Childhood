@@ -17,10 +17,13 @@ import {
 } from 'lucide-react'
 import { tray, useSelection } from './selection'
 import { Star } from './Star'
+import { daySelection } from './sheetVisits'
 import type { Photo } from './types'
 import { canPrefetch } from './network'
 import { Film } from './ViewerFilm'
+import { Viewfinder } from './Viewfinder'
 import { useProjection, PlayButton, type FrameReadiness } from './Projector'
+import { useFullView } from './useFullView'
 import { liftPrint } from './printLift'
 import './viewer.css'
 
@@ -28,11 +31,14 @@ type Props = {
   autoplay?: boolean
   pickedAt?: number
   returning: () => boolean
+  restoreSlide?: boolean
+  fromTray?: boolean
   list: Photo[]
   index: number
   onClose: () => void
-  onScreening?: () => void
-  onDay?: (date: string) => void
+  onScreening?: (fromPick?: string) => void
+  onPassage?: (photo: Photo) => void
+  onDay?: (photo: Photo) => void
   onIndex: (index: number) => void
 }
 type Point = { x: number; y: number }
@@ -46,6 +52,7 @@ type Gesture = {
 }
 
 const original = { x: 0, y: 0, k: 1 }
+const finderScale = 1.2
 const gap = 18
 const limit = (n: number, range: number) => Math.max(-range, Math.min(range, n))
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -240,8 +247,11 @@ export default function Viewer({
   onClose,
   onScreening,
   onDay,
+  onPassage,
   autoplay,
   pickedAt,
+  restoreSlide,
+  fromTray,
   returning,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -257,8 +267,7 @@ export default function Viewer({
   const view = useRef<Transform>(original)
   const paint = useRef(0)
   const bounds = useRef({ width: 0, height: 0 })
-  const [screen, setScreen] = useState(false)
-  const fullscreen = useRef(false)
+  const { screen, toggleScreen } = useFullView()
   const fading = useRef(false)
   const dissolve = useRef<Animation | null>(null)
   const [zoom, setZoom] = useState(original)
@@ -266,8 +275,15 @@ export default function Viewer({
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
   const [dial, setDial] = useState(false)
-  const [previous, retain] = useState<Photo>()
+  const [transition, retain] = useState<{ print: Photo; roll: Photo[] }>()
+  // After a removal the old exposure can already be a neighbour of the
+  // new print. Only keep an extra fading layer on the original roll.
+  const previous = transition?.roll === list ? transition.print : undefined
   const photo = list[index]
+  const projected = useRef(photo.id)
+  useLayoutEffect(() => {
+    projected.current = photo.id
+  }, [photo.id])
   const selected = useSelection()
   const lit = selected.includes(photo.id)
   const selectable = tray.available(photo.id)
@@ -283,7 +299,10 @@ export default function Viewer({
     const result = tray.toggle(photo.id)
     if (!result) return
     hold(false)
-    report({ ...result, id: photo.id })
+    // A selected-only roll advances as soon as a star is removed. Keep
+    // the confirmation on that next print, but not on a later manual step.
+    const id = fromTray && !result.add ? tray.read()[Math.min(index, result.count - 1)] : photo.id
+    if (id) report({ ...result, id })
     wake()
   }
   const byline = photo.cloud ? photo.photographerLabel : photo.category === 'kids' ? photo.child : ''
@@ -307,6 +326,9 @@ export default function Viewer({
     autoplay,
   )
   const { playing, stop } = projection
+  useLayoutEffect(() => {
+    if (fromTray && playing && !many) stop()
+  }, [fromTray, playing, many, stop])
   const show = awake || details || dial || !!projection.notice
   const prefetch = projection.ready && canPrefetch()
   function togglePlayback() {
@@ -334,17 +356,6 @@ export default function Viewer({
     if (dial) counter.current?.focus({ preventScroll: true })
     wake()
   }
-  async function toggleScreen() {
-    try {
-      if (fullscreen.current && document.fullscreenElement) await document.exitFullscreen()
-      else if (!document.fullscreenElement) {
-        fullscreen.current = true
-        await document.documentElement.requestFullscreen()
-      }
-    } catch {
-      fullscreen.current = false
-    }
-  }
 
   const wake = useCallback(() => {
     setAwake(true)
@@ -364,6 +375,7 @@ export default function Viewer({
     const { width: w, height: h } = bounds.current
     const contain = Math.min(w / photo.width, h / photo.height)
     const k = Math.max(1, Math.min(8, scale))
+    if (view.current.k < finderScale && k >= finderScale) wake()
     const axis = (a: 'x' | 'y', span: number, size: number) =>
       limit(end[a] - ((start[a] - base[a]) * k) / base.k, Math.max(0, (size * contain * k - span) / 2))
     const next = k === 1 ? original : { k, x: axis('x', w, photo.width), y: axis('y', h, photo.height) }
@@ -401,7 +413,9 @@ export default function Viewer({
       const stride = track.current!.clientWidth + gap
       const side = n === wrap(index + dir) ? dir : n === wrap(index - dir) ? -dir : 0
       pending.current = { x: side * stride + drag, y: 0 }
-      retain(!side && view.current.k === 1 && !reducedMotion() ? list[index] : undefined)
+      retain(
+        !side && view.current.k === 1 && !reducedMotion() ? { print: list[index], roll: list } : undefined,
+      )
       setZoom(original)
       onIndex(n)
     },
@@ -419,22 +433,22 @@ export default function Viewer({
     modal.showModal()
     modal.focus({ preventScroll: true })
     const putBack = liftPrint(modal, photo.id, autoplay ? undefined : pickedAt)
-    const onScreen = () => {
-      const active = !!document.fullscreenElement
-      setScreen(active)
-      if (!active) fullscreen.current = false
-    }
-    document.addEventListener('fullscreenchange', onScreen)
     return () => {
       clearTap()
       window.clearTimeout(idle.current)
-      putBack?.(returning())
+      const back = returning()
+      putBack?.(back)
+      // Don't request intermediate projections behind the enlarged print.
+      // Reordering or removing a star changes the tray index, so use the
+      // last visible identifier, and leave a removed slide out of the reel.
+      if (back && restoreSlide && location.hash === '#/screening')
+        tray.select(tray.read().indexOf(projected.current))
       page.style.overflow = overflow
-      document.removeEventListener('fullscreenchange', onScreen)
-      if (fullscreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
       dissolve.current?.cancel()
       spring.current?.cancel()
       modal.close()
+      if (back && fromTray && !restoreSlide)
+        window.dispatchEvent(new CustomEvent('pick-return', { detail: projected.current }))
     }
   }, [])
 
@@ -533,7 +547,10 @@ export default function Viewer({
   // A distant frame is outside the three-print window. Keep the previous
   // React layer (no copied pixels or second request) until a new image decodes.
   useLayoutEffect(() => {
-    if (!previous) return
+    if (!previous) {
+      if (transition) retain(undefined)
+      return
+    }
     const past = track.current!.querySelector<HTMLElement>('[data-slot="past"]')!
     const incoming = track.current!.querySelectorAll<HTMLImageElement>('[data-slot="0"] > div img')
     const quiet = matchMedia('(prefers-reduced-motion: reduce)')
@@ -565,7 +582,7 @@ export default function Viewer({
       quiet.removeEventListener('change', finish)
       document.removeEventListener('visibilitychange', finish)
     }
-  }, [previous, photo.id])
+  }, [transition, previous, photo.id])
 
   function point(e: { clientX: number; clientY: number }) {
     return { x: e.clientX - bounds.current.width / 2, y: e.clientY - bounds.current.height / 2 }
@@ -580,8 +597,9 @@ export default function Viewer({
       wake()
     }
     window.clearTimeout(tap.current?.timer)
-    e.currentTarget.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, point(e))
+    const stage = track.current!.parentElement!
+    for (const id of pointers.keys()) stage.setPointerCapture(id)
     const [a, b] = pointers.values()
     if (b) {
       move(0, 0)
@@ -595,6 +613,25 @@ export default function Viewer({
       distance: b ? Math.max(1, distance(a, b)) : 0,
       time: e.timeStamp,
     }
+  }
+  // A zoomed photo fills the space below the arrows. Let a single finger
+  // click normally. Only a second contact hands both touches to the stage.
+  function releaseArrow(e: PointerEvent) {
+    if (!gesture.current) fingers.current.delete(e.pointerId)
+  }
+  const arrowTouch = {
+    style: { touchAction: zoom.k > 1 ? 'none' : undefined },
+    onPointerDown(e: PointerEvent) {
+      if (e.pointerType !== 'touch' || view.current.k <= 1 || e.button !== 0) return
+      if (fingers.current.size) down(e)
+      else fingers.current.set(e.pointerId, point(e))
+    },
+    onPointerMove(e: PointerEvent) {
+      if (!gesture.current && fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, point(e))
+    },
+    onPointerUp: releaseArrow,
+    onPointerCancel: releaseArrow,
+    onLostPointerCapture: releaseArrow,
   }
   function drag(e: PointerEvent) {
     const g = gesture.current
@@ -803,6 +840,8 @@ export default function Viewer({
                   <span>
                     已选 {message.count} 张<small>刷新后清空</small>
                   </span>
+                ) : fromTray ? (
+                  '已移出，剩 ' + message.count + ' 张'
                 ) : (
                   '已从放映室移出'
                 )}
@@ -812,7 +851,13 @@ export default function Viewer({
                     aria-label="进入放映室"
                     onFocus={() => hold(true)}
                     onBlur={() => hold(false)}
-                    onClick={onScreening}
+                    onClick={() =>
+                      onScreening(
+                        location.hash === day
+                          ? daySelection(photo, history.state?.dayCategory, !!history.state?.dayCompact)
+                          : undefined,
+                      )
+                    }
                   >
                     去放映 <ArrowUpRight aria-hidden />
                   </button>
@@ -833,7 +878,7 @@ export default function Viewer({
                 ref={counter}
                 type="button"
                 className="pv-counter"
-                aria-label={`按序号跳转，第 ${index + 1} 张，共 ${list.length} 张`}
+                aria-label={`按序号跳转，${number(index + 1)} / ${number(list.length)}`}
                 aria-expanded={dial}
                 aria-controls={dial ? 'pv-dial' : undefined}
                 title="按序号跳转（G）"
@@ -932,6 +977,19 @@ export default function Viewer({
             {photo.caption}
           </p>
         )}
+        {zoom.k >= finderScale && !details && !dial && !message && !projection.notice && (
+          <Viewfinder
+            photo={photo}
+            stage={bounds.current}
+            track={track}
+            zoom={zoom}
+            wake={() => {
+              clearTap()
+              wake()
+            }}
+            move={(at) => magnify(view.current.k, original, at, original)}
+          />
+        )}
         {dial && (
           <FrameNumber
             list={list}
@@ -947,6 +1005,7 @@ export default function Viewer({
         {many && (
           <>
             <button
+              {...arrowTouch}
               className="pv-prev"
               aria-label="上一张"
               title="上一张（←）"
@@ -956,6 +1015,7 @@ export default function Viewer({
               <ChevronLeft />
             </button>
             <button
+              {...arrowTouch}
               className="pv-next"
               aria-label="下一张"
               title="下一张（→）"
@@ -970,10 +1030,25 @@ export default function Viewer({
       </div>
       {details && (
         <aside ref={information} className="pv-info" key={photo.id} aria-label="作品详情">
-          <p className="pv-source">
-            {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
-            {byline && '　/　' + byline}
-          </p>
+          <div className="pv-credit">
+            <p className="pv-source">
+              {photo.category === 'teacher' ? '我的镜头' : '小小摄影师'}
+              {byline && '　/　' + byline}
+            </p>
+            {onPassage && selectable && (
+              <a
+                className="pv-follow"
+                href={'#/' + photo.category + '/passage'}
+                onClick={(e) => {
+                  if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+                  e.preventDefault()
+                  onPassage(photo)
+                }}
+              >
+                从这里穿行 <ArrowUpRight aria-hidden />
+              </a>
+            )}
+          </div>
           <h2>{photo.title}</h2>
           <div className="pv-date">
             <time dateTime={photo.date}>{photo.date.replaceAll('-', ' . ')}</time>
@@ -983,8 +1058,21 @@ export default function Viewer({
                 onClick={(e) => {
                   if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
                   e.preventDefault()
-                  if (location.hash === day) onClose()
-                  else onDay(photo.date)
+                  if (location.hash !== day) return onDay(photo)
+                  // The original day sheet is still mounted. Wait for its scroll lock to
+                  // be released before locating the print, in the current filter.
+                  const id = photo.id
+                  window.addEventListener(
+                    'popstate',
+                    () =>
+                      requestAnimationFrame(() => {
+                        if (location.hash === day && !history.state?.light) {
+                          window.dispatchEvent(new CustomEvent('day-locate', { detail: id }))
+                        }
+                      }),
+                    { once: true },
+                  )
+                  onClose()
                 }}
               >
                 {location.hash === day ? '回到这一天' : '看这一天'} <ArrowUpRight aria-hidden />

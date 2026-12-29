@@ -13,7 +13,7 @@ const fixture = `
 const sample = seed.find(p => p.id === 'h1')
 seed.splice(0,seed.length,...Array.from({length:${count}},(_,n)=>{
   const base = location.origin + '/prints/' + n + '/'
-  const src = base+'display.webp', thumb = base+'thumb.webp'
+  const src = base+'display.webp', thumb = base+'thumb.webp' + (location.search === '?map' ? '?map' : '')
   return {...sample,id:'frame-'+n,title:'样片 '+n,category:'kids',child:'',
     date:location.search === '?day' ? '2025-12-31' : new Date(Date.UTC(2025,11,31)-Math.floor(n/5)*86400000).toISOString().slice(0,10),
     src, thumb, cloud:true, published:true, originalSrc:base+'original.webp',
@@ -39,6 +39,156 @@ const app = await createServer({
     },
   ],
 })
+
+// Cross the whole paper with a finger or the mouse, using the same no-store
+// print URLs as the gallery. Only the final virtual window may be requested.
+async function checkWallMap(page, mobile, requests) {
+  const wall = page.locator('main .wall')
+  const map = page.locator('main .wall-map')
+  const sample = page.locator('main .wall-sample')
+  const location = () =>
+    wall.evaluate((el) => ({
+      transform: el.querySelector('.wall-plane').style.transform,
+      x: history.state.wallX,
+      y: history.state.wallY,
+      zoom: history.state.wallZoom,
+    }))
+  const ready = () =>
+    wall.locator('img').evaluateAll(async (images) => {
+      await Promise.all(images.map((img) => img.decode()))
+      return images.map((img) => Number(img.dataset.printSource.slice(6)))
+    })
+  const session = mobile && (await page.context().newCDPSession(page))
+  const touch = (type, point) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] })
+  const down = async (point) => {
+    if (mobile) return touch('touchStart', point)
+    await page.mouse.move(point.x, point.y)
+    await page.mouse.down()
+  }
+  const move = (p) => (mobile ? touch('touchMove', p) : page.mouse.move(p.x, p.y))
+  const release = () => (mobile ? touch('touchEnd') : page.mouse.up())
+  const box = await map.boundingBox()
+  const point = (t) => ({ x: box.x + t * box.width, y: box.y + t * box.height })
+  await map.press('Home')
+  await wall.locator('[data-print-source="frame-0"]').waitFor()
+  await ready()
+  const start = await location()
+  requests.length = 0
+  await down(point(0.05))
+  for (let i = 1; i <= 24; i++) await move(point(0.05 + (i * 0.9) / 24))
+  await page.waitForFunction(() => {
+    const map = document.querySelector('.wall-map').getBoundingClientRect()
+    const frame = document.querySelector('.wall-map .wall-sight').getBoundingClientRect()
+    return frame.right > map.right - 6 && frame.bottom > map.bottom - 6
+  })
+  assert.equal(await sample.locator('img').count(), 0)
+  assert(parseInt(await sample.locator('b').innerText()) > count * 0.9)
+  assert.match(await sample.locator('time').innerText(), /2025 \. 05/)
+  assert.deepEqual(await location(), start)
+  assert.deepEqual(requests, [])
+  await release()
+  await sample.waitFor({ state: 'detached' })
+  const prints = await ready()
+  const end = await location()
+  assert(end.x > 35 && end.y > 26)
+  assert(prints.length <= 30 && prints.every((i) => i > count * 0.8))
+  assert.deepEqual(requests.map((r) => r.index).sort(), prints.sort())
+  assert(requests.every((r) => r.kind === 'thumb'))
+  const landed = await wall.locator('.pin:has(.wall-pencil) img').getAttribute('data-print-source')
+  assert((await map.getAttribute('aria-description')).startsWith('第' + (Number(landed.slice(6)) + 1) + '张'))
+  console.log('Wall map requests during 24 steps: 0, on release:', requests.length)
+  requests.length = 0
+  await down(point(0.8))
+  await move(point(0.2))
+  if (mobile) await touch('touchCancel')
+  else {
+    await page.keyboard.press('Escape')
+    await move(point(0.42))
+    await release()
+  }
+  await sample.waitFor({ state: 'detached' })
+  await down(point(0.5))
+  await page.locator('.wall-jump select').focus()
+  await release()
+  await page.evaluate(() =>
+    document.addEventListener('gotpointercapture', (e) => e.target.releasePointerCapture(e.pointerId), {
+      once: true,
+    }),
+  )
+  await down(point(0.6))
+  await move(point(0.4))
+  await move(point(0.25))
+  await release()
+  assert.deepEqual(await location(), end)
+  assert.deepEqual(requests, [])
+  // Simulate a final move lost to event coalescing. Release at a different
+  // location from the last preview and check that it is the only jump.
+  await down(point(0.66))
+  await page.evaluate(() =>
+    window.addEventListener('pointermove', (e) => e.stopImmediatePropagation(), {
+      capture: true,
+      once: true,
+    }),
+  )
+  await move(point(0.21))
+  await release()
+  const fast = await location()
+  assert(fast.x > 5 && fast.x < 9 && fast.y < 7)
+  await ready()
+  assert(requests.every((r) => r.index < count / 2))
+  // Keyboard input interrupts a pending jump without later reverting zoom.
+  await down(point(0.75))
+  await page.keyboard.press('Equal')
+  const zoomed = await location()
+  assert.equal(zoomed.zoom, 1.2)
+  await release()
+  assert.deepEqual(await location(), zoomed)
+  await down(point(0.8))
+  await release()
+  const tapped = await location()
+  assert(tapped.zoom === zoomed.zoom && tapped.x > 28)
+  await map.press('Enter')
+  const middle = await location()
+  assert(middle.x > 18 && middle.x < 20 && middle.y > 13 && middle.y < 15)
+  const motion = () =>
+    wall
+      .locator('.instant-paper')
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationPlayState)
+  if (mobile) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.getByRole('button', { name: '打开菜单' }).click()
+    await page.locator('.top.expanded').waitFor()
+    assert.equal(await motion(), 'paused')
+    await page.keyboard.press('Escape')
+    await page.locator('.top.expanded').waitFor({ state: 'detached' })
+  }
+  await wall.locator('.pin:has(.wall-pencil) button').click()
+  await page.locator('dialog.pv [data-slot="0"] .pv-loaded').waitFor()
+  assert.equal(await motion(), 'paused')
+  await page.goBack()
+  await page.locator('dialog.pv').waitFor({ state: 'detached' })
+  assert.equal(await motion(), 'running')
+  assert.deepEqual(await location(), middle)
+  if (mobile) await page.emulateMedia({ reducedMotion: 'reduce' })
+  await map.press('ArrowRight')
+  const pan = await location()
+  assert(pan.x > middle.x)
+  // Panning the paper itself must still follow the pointer before release.
+  const paper = await wall.boundingBox()
+  const center = { x: paper.x + paper.width / 2, y: paper.y + paper.height / 2 }
+  await down(center)
+  await move({ ...center, x: center.x - 80 })
+  await page.waitForFunction(
+    (t) => document.querySelector('.wall-plane').style.transform !== t,
+    pan.transform,
+  )
+  await release()
+  assert((await location()).x > pan.x)
+  await ready()
+}
+
 let browser
 try {
   await app.listen()
@@ -239,6 +389,11 @@ try {
         requests.every((r) => r.index > 300),
         'Reload fetched the start of the day',
       )
+      // Decoded prints from the previous wall can be reused within a
+      // document, even with no-store. Start with a fresh set of URLs.
+      await page.goto(url + '?map#/kids/wall', { waitUntil: 'domcontentloaded' })
+      await get('main .wall .pin').first().waitFor()
+      await checkWallMap(page, mobile, requests)
       assert.deepEqual(errors, [])
       console.log('Gallery image requests passed at ' + width + 'px')
     } finally {

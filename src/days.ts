@@ -49,7 +49,7 @@ export function diaryIndex(
   const day = state?.diaryDay && dates.includes(state.diaryDay) ? state.diaryDay : undefined
   const period = day?.slice(0, 7) || state?.diaryPeriod || ''
   const filter = period && dates.some((d) => d.startsWith(period)) ? period : ''
-  if (path === '#/dates')
+  if (path === '#/dates' || path === '#/dates/train')
     return { diaryDay: day ?? (filter ? dates.find((d) => d.startsWith(filter)) : undefined) }
   if (path === '#/dates/year') return { dateMarker: day, annualPage: filter, annualLimit: 30 }
   return {

@@ -29,6 +29,7 @@
   object-fit: contain;
 }
 .admin .film-caption {
+  pointer-events: none;
   position: absolute;
   inset: auto 0 0;
   display: flex;
@@ -45,11 +46,30 @@
 }
 .admin .film-drop {
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   color: #f8f5eb;
   background:
     radial-gradient(ellipse at 100% 0, #d9b47642, transparent 68%), linear-gradient(130deg, #2b332e, #484d41);
 }
-.admin .film-drop:hover:not(:disabled) {
+.admin .film-drop button {
+  flex-direction: column;
+  color: inherit;
+}
+.admin .film-drop button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.admin .film-drop button:focus-visible {
+  outline: none;
+}
+.admin .film-drop button:focus-visible::after {
+  outline: 2px solid #ffdf98;
+  outline-offset: -3px;
+}
+.admin .film-drop button:hover:not(:disabled) {
   color: #ffdf98;
 }
 .admin .film-drop::before {
@@ -157,10 +177,13 @@
   border: 0;
   cursor: pointer;
 }
+.admin .film-verified,
 .admin .film-notice:not(:empty) {
-  margin-top: 14px;
   font-size: 13px;
   color: #40634a;
+}
+.admin .film-notice:not(:empty) {
+  margin-top: 14px;
 }
 .admin .film-studio footer .adm-inline,
 .admin .film-studio footer .film-done {
@@ -278,5 +301,1198 @@
       background-color 0.2s,
       box-shadow 0.2s,
       color 0.2s;
+  }
+}
+
+/* One decoder follows every crop. Keep the active picture centred in a
+   fixed gate so the scrubber stays under the finger when views change. */
+.admin .film-workspace > * {
+  min-width: 0;
+}
+.admin .film-views {
+  display: flex;
+  gap: clamp(10px, 3.5vw, 22px);
+  margin-bottom: 6px;
+}
+.admin .film-views button {
+  position: relative;
+  min-height: 36px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.admin .film-views button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.admin .film-views button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: #c49351;
+}
+.admin .film-views small {
+  font: 11px var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.admin .film-monitor .film-frame {
+  background: linear-gradient(90deg, #161b18 4%, transparent 50%, #161b18 96%), #2a302b;
+}
+.admin .film-window {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50%;
+  height: 100%;
+  aspect-ratio: 16/9;
+  background: #182129;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.admin [data-view='portrait'] .film-window {
+  aspect-ratio: 9/16;
+  box-shadow: 0 0 0 1px #f4ecd129;
+}
+.admin [data-view='full'] .film-window {
+  width: 100%;
+  aspect-ratio: auto;
+  background: transparent;
+}
+.admin .film-window[data-paper] {
+  background: #eae7d9;
+}
+.admin .film-monitor:not([data-view='full']) video {
+  object-fit: cover;
+}
+.admin button.film-transport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline-offset: -4px;
+}
+.admin .film-transport:disabled {
+  opacity: 1;
+}
+.admin .film-transport:focus-visible {
+  outline-color: #ffeeb2;
+}
+.admin .film-transport:hover + .film-caption {
+  color: #ffe1a0;
+}
+.admin .film-title {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#142a414d, transparent 25%, transparent 74%, #12161750),
+    radial-gradient(ellipse 38% 36% at 28% 50%, #142c3d38, transparent);
+}
+.admin .film-title .mast {
+  position: absolute;
+  left: 10%;
+  top: 48%;
+  translate: 0 -50%;
+  width: 34%;
+  filter: drop-shadow(0 1px 3px #11253775);
+  text-align: center;
+  font-size: 3.12cqi;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.admin [data-view='portrait'] .mast {
+  left: 14%;
+  top: 25%;
+  font-size: 7cqi;
+  width: 72%;
+}
+.admin .film-title .mast,
+.admin .film-title .mast * {
+  animation: none;
+}
+.admin .film-title .mast svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke-width: inherit;
+  overflow: visible;
+}
+.admin .film-title .mast > svg {
+  rotate: -3deg;
+}
+.admin .film-title .mast span {
+  display: inline-block;
+  position: relative;
+  margin-top: 0.35em;
+  font: 450 1em/1 var(--hand);
+  rotate: -4deg;
+}
+.admin .film-title .mast span svg {
+  position: absolute;
+  width: 69%;
+  top: 105%;
+  right: 0;
+}
+.admin .film-scrub {
+  position: relative;
+  height: 38px;
+  margin: 2px -7px 0;
+  display: flex;
+  align-items: center;
+}
+.admin .film-lab-track {
+  width: calc(100% - 14px);
+  margin: auto;
+  position: relative;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, #9b9789 0 1px, transparent 1px 5px);
+}
+.admin .film-scrub i {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  width: 8px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.admin .film-scrub input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.admin .film-scrub:has(> input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.admin .film-monitor:has(.film-scrub) + .film-meta {
+  margin-top: 0;
+}
+.admin .film-meta a,
+.admin .film-cut button {
+  color: var(--accent);
+}
+.admin .film-cut {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.admin .film-cut b,
+.admin .film-cut label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.admin .film-cut b {
+  color: var(--accent);
+}
+.admin .film-cut output,
+.admin .film-cut button {
+  margin-left: auto;
+}
+.admin .film-cut fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.admin .film-cut fieldset > div {
+  display: flex;
+  gap: 5px;
+}
+.admin .film-cut fieldset > div + div {
+  margin-top: 10px;
+}
+.admin .film-cut input[type='number'] {
+  width: 106px;
+  padding: 6px 9px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.admin .film-cut button,
+.admin .film-cut-info,
+.admin .film-progress {
+  font-size: 13px;
+}
+.admin .film-cut-info {
+  color: var(--muted);
+  padding-block: 9px;
+  border-block: 1px solid var(--line);
+  line-height: 1.9;
+}
+
+.admin .film-progress {
+  flex: 1;
+  min-width: 0;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.admin .film-progress progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.admin .film-studio footer .film-cancel {
+  margin-right: auto;
+}
+.admin .film-original-note {
+  font-size: 12px;
+  color: var(--accent);
+}
+/* Keep the original's privacy notice next to Save, even when a short
+   phone screen scrolls the rest of the editor out of sight. */
+@media (max-width: 529px) {
+  .admin .film-studio footer:has(.film-original-note) {
+    row-gap: 4px;
+  }
+  .admin .film-original-note {
+    flex: 0 0 100%;
+    order: -1;
+    text-align: center;
+  }
+}
+.admin .film-studio .film-trim {
+  background: #fff3d7;
+  border-color: #e6d2ad;
+  color: #804b1b;
+}
+.admin .film-studio footer > button {
+  min-height: 42px;
+}
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  .admin .film-views button,
+  .admin .film-meta a,
+  .admin .film-scrub {
+    min-height: 42px;
+  }
+  .admin .film-cut {
+    gap: 9px;
+  }
+  .admin .film-cut-info {
+    padding-block: 5px;
+  }
+  .admin .film-studio footer:has(.film-cancel) {
+    column-gap: 8px;
+  }
+  .admin .film-studio footer:has(.film-cancel) .adm-primary {
+    margin-left: 0;
+  }
+}
+@media (max-width: 365px), (max-height: 500px) and (orientation: landscape) {
+  .admin .film-views {
+    gap: 10px;
+    margin-bottom: 2px;
+    justify-content: space-between;
+  }
+  .admin .film-views button,
+  .admin .film-meta,
+  .admin .film-meta :is(a, button) {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .admin .film-meta {
+    flex-wrap: wrap;
+  }
+  .admin .film-cut input[type='number'] {
+    width: 90px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-title,
+  .admin .film-cut,
+  .admin .film-views [aria-pressed='true']::after {
+    animation: exposure 0.28s ease-out backwards;
+  }
+}
+/* Outside grips stay distinct even when the selected interval is just
+   one tick wide. The centre remains a native scrubber with its own focus. */
+.admin .film-timeline {
+  --grip: #a96122;
+  --brass: #ffcf73;
+  height: 54px;
+  margin: 11px 11px 3px;
+  user-select: none;
+}
+.admin .film-timeline .film-lab-track {
+  overflow: hidden;
+  height: 100%;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, #6e695c 0 1px, transparent 1px 6px) center / 100% 9px no-repeat,
+    #393a32;
+}
+.admin .film-cells {
+  position: absolute;
+  inset: 5px 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.admin .film-cells canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin .film-cells::before,
+.admin .film-cells::after {
+  content: '';
+  position: absolute;
+  inset: -4px 1px auto;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #dfd9c7 0 4px, transparent 4px 9px);
+  opacity: 0.82;
+}
+.admin .film-cells::after {
+  top: auto;
+  bottom: -4px;
+}
+.admin .film-lab-track span {
+  position: absolute;
+  inset-block: 0;
+  border-block: 2px solid var(--brass);
+  box-shadow: 0 0 0 100vw #111a1db3;
+}
+.admin .film-timeline i {
+  width: 2px;
+  height: 100%;
+  background: #fffdf2;
+  box-shadow: 0 0 3px #1d1611;
+}
+.admin .film-timeline i::after {
+  position: absolute;
+  content: '';
+  height: 9px;
+  width: 12px;
+  top: 0;
+  left: -5px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.admin .film-handles {
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+}
+.admin .film-handle {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 32px;
+  display: flex;
+  align-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.admin .film-handle[aria-disabled='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.admin .film-start {
+  translate: -100% 0;
+}
+.admin .film-handle::before,
+.admin .film-handle::after {
+  position: absolute;
+  content: '';
+  left: 0;
+}
+.admin .film-handle::before {
+  inset-block: 0;
+  width: 18px;
+  background: var(--grip);
+  border-radius: 0 5px 5px 0;
+  box-shadow: inset 2px 0 var(--brass);
+}
+.admin .film-start::before {
+  left: auto;
+  right: 0;
+  border-radius: 5px 0 0 5px;
+  box-shadow: inset -2px 0 var(--brass);
+}
+.admin .film-handle::after {
+  left: 8px;
+  width: 3px;
+  height: 16px;
+  border-inline: 1px solid #fff6d9;
+}
+.admin .film-start::after {
+  left: auto;
+  right: 8px;
+}
+.admin .film-handle:focus-visible {
+  outline: 0;
+}
+.admin .film-handle:focus-visible::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.admin .film-handle:is(:hover, :focus-visible, :active)::before {
+  background: #7d4414;
+}
+.admin .film-handle:active::before {
+  scale: 1.05 1.1;
+}
+.admin .film-interval {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.admin .film-studio footer .film-seam {
+  display: none;
+}
+@media (min-width: 721px) and (min-height: 501px) {
+  .admin .film-timeline {
+    margin-bottom: 8px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .admin .film-meta .film-seam {
+    display: none;
+  }
+  .admin .film-studio footer .film-seam {
+    display: inline-flex;
+    margin-inline: auto;
+    color: var(--accent);
+  }
+}
+@media (max-width: 365px), (max-height: 500px) and (orientation: landscape) {
+  .admin .film-timeline {
+    height: 44px;
+    margin-block: 7px 0;
+  }
+  .admin .film-interval {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-cells [data-ready] {
+    animation: exposure 0.28s ease-out backwards;
+  }
+  .admin .film-handle::before {
+    transition:
+      background-color 0.16s ease,
+      scale 0.16s ease;
+  }
+}
+@media (forced-colors: active) {
+  .admin .film-handle::before {
+    background: ButtonFace;
+    border: 2px solid ButtonText;
+  }
+  .admin .film-handle::after {
+    border-color: ButtonText;
+  }
+  .admin .film-scrub input[type='range'] {
+    opacity: 1;
+  }
+  .admin .film-lab-track {
+    visibility: hidden;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .admin .film-monitor:has(.film-scrub) .film-frame {
+    max-height: max(76px, calc(94dvh - 220px));
+  }
+  .admin .film-cut {
+    gap: 6px;
+  }
+  .admin .film-cut fieldset > div + div {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 420px) and (max-height: 680px) {
+  .admin .film-views {
+    margin-top: -6px;
+  }
+  .admin .film-workspace .adm-note {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .admin .film-cut {
+    gap: 7px;
+  }
+  /* Keep both marks beside the timeline on the shortest portrait screens. */
+  .admin .film-cut b,
+  .admin .film-cut fieldset {
+    order: -1;
+  }
+  .admin .film-monitor:has(.film-timeline) .film-frame {
+    max-height: clamp(88px, 94dvh - 434px, 21dvh);
+  }
+  .admin .film-cut fieldset > div + div {
+    margin-top: 5px;
+  }
+  .admin .film-cut .film-blend {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-window {
+    transition: aspect-ratio 0.36s cubic-bezier(0.22, 0.76, 0.22, 1);
+  }
+  .admin .film-title .mast {
+    transition:
+      top 0.36s,
+      left 0.36s,
+      width 0.36s,
+      font-size 0.36s;
+  }
+}
+.admin .film-verified:has(button) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin .film-verified button {
+  min-height: 42px;
+  color: var(--accent);
+}
+.admin .film-pack {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 9px;
+  padding: 3px;
+  background: #eceae2;
+  isolation: isolate;
+}
+.admin .film-pack::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px 50% 3px 3px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 5px #352c1c1c;
+}
+.admin .film-pack:has(:last-child[aria-pressed='true'])::before {
+  translate: 100% 0;
+}
+.admin .film-pack button {
+  width: 100%;
+  min-height: 42px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  color: var(--muted);
+}
+.admin .film-pack small {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.admin .film-pack [aria-pressed='true'] {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-pack::before {
+    transition: translate 0.26s cubic-bezier(0.18, 0.72, 0.25, 1);
+  }
+}
+@media (forced-colors: active) {
+  .admin .film-pack [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+.admin .film-verified span {
+  margin-right: auto;
+}
+.admin .film-verified:has(button) {
+  gap: 0 13px;
+  flex-wrap: wrap;
+}
+@media (max-width: 680px) and (min-height: 681px) and (max-height: 915px) and (orientation: portrait) {
+  .admin .film-workspace:has(.film-pack) .film-frame {
+    max-height: clamp(118px, 94dvh - 627px, 229px);
+  }
+  .admin .film-studio .adm-body:has(.film-pack) {
+    padding-block: 12px;
+  }
+}
+.admin .film-blend {
+  margin-top: 4px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.admin .film-blend input[type='checkbox'] {
+  appearance: none;
+  position: relative;
+  width: 32px;
+  height: 19px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #878276;
+  border-radius: 20px;
+  background: #f2efe6;
+  cursor: pointer;
+}
+.admin .film-blend input[type='checkbox']::before {
+  position: absolute;
+  content: '';
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.admin .film-blend input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.admin .film-blend input[type='checkbox']:checked::before {
+  translate: 13px;
+  background: white;
+}
+.admin .film-blend:has(input:disabled),
+.admin .film-blend small {
+  color: var(--muted);
+}
+.admin .film-blend small {
+  margin-left: auto;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-blend input[type='checkbox']::before {
+    transition: translate 0.2s;
+  }
+}
+@media (forced-colors: active) {
+  .admin .film-blend input[type='checkbox'] {
+    appearance: auto;
+  }
+  .admin .film-blend input[type='checkbox']::before {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .admin .film-workspace:has(.film-cut) {
+    row-gap: 6px;
+  }
+  .admin .film-cut {
+    gap: 5px;
+  }
+}
+
+/* Desktop and phone share an exposure. Keep the timeline and its handles
+   at the same coordinates in all four views. */
+.admin .film-monitor {
+  container-type: inline-size;
+}
+.admin .film-screens {
+  position: absolute;
+  inset: 0;
+}
+.admin [data-view='twin'] .film-frame {
+  background:
+    radial-gradient(ellipse 66% 88% at 37% 46%, #67634c42, transparent),
+    linear-gradient(136deg, #34423c, #1a201c 76%);
+}
+.admin [data-view='twin'] .film-screens {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.4%;
+  inset: 0 0 max(12%, 25px);
+}
+.admin [data-view='twin'] .film-window {
+  position: relative;
+  inset: auto;
+  flex: none;
+  translate: none;
+  height: 77%;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 2px #0d100f,
+    0 0 0 3px #efdea97a,
+    0 6px 14px #0c0f0b6b;
+}
+.admin [data-view='twin'] .film-pocket {
+  aspect-ratio: 9/16;
+  border-radius: 11% / 6.2%;
+}
+.admin .film-reflection {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin .film-pocket .mast {
+  left: 14%;
+  top: 25%;
+  font-size: 7cqi;
+  width: 72%;
+}
+.admin [data-view='twin'] .film-caption {
+  padding-block: 6px 9px;
+}
+@container (max-width: 365px) {
+  .admin .film-views {
+    justify-content: space-between;
+    gap: 6px;
+  }
+}
+@container (max-width: 322px) {
+  .admin .film-views small {
+    display: none;
+  }
+  .admin .film-views button {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin [data-view='twin'] .film-window {
+    animation: monitor-in 0.43s cubic-bezier(0.2, 0.73, 0.25, 1) backwards;
+  }
+  .admin [data-view='twin'] .film-pocket {
+    animation-delay: 0.06s;
+  }
+  .admin .film-reflection {
+    transition: opacity 0.16s ease-out;
+  }
+}
+@keyframes monitor-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(4%) scale(0.94);
+  }
+}
+
+.admin .film-views .film-size {
+  margin-left: auto;
+  min-width: 42px;
+  justify-content: center;
+}
+@container (max-width: 425px) {
+  .admin .film-views {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .admin .film-views .film-size {
+    margin-left: 0;
+  }
+  .admin .film-size span {
+    display: none;
+  }
+}
+@container (max-width: 360px) {
+  .admin .film-views small {
+    display: none;
+  }
+}
+@container (max-width: 248px) {
+  .admin .film-views button:not(.film-size) svg {
+    display: none;
+  }
+  .admin .film-views button {
+    min-width: 32px;
+  }
+}
+
+/* Expand the working monitor in place, including in iOS browsers with no
+   element fullscreen API. No player, private data or timeline is moved. */
+.admin dialog.film-studio[data-large] {
+  --paper: #121b1b;
+  --ink: #fff8ec;
+  --accent: #ffce83;
+  --muted: #dfd9cb;
+  padding: env(safe-area-inset-top) max(3vw, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom))
+    max(3vw, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 76% 81% at 52% 50%, #293731, transparent),
+    linear-gradient(131deg, #131d1d, #091311);
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  color: var(--ink);
+  color-scheme: dark;
+}
+.admin .film-studio[data-large] > :is(header, footer),
+.admin .film-studio[data-large] .film-workspace > :not(:first-child),
+.admin .film-studio[data-large] .film-workspace > :first-child > :not(.film-monitor),
+.admin .film-studio[data-large] .film-notice {
+  display: none;
+}
+.admin .film-studio[data-large] .adm-body,
+.admin .film-studio[data-large] .film-workspace,
+.admin .film-studio[data-large] .film-workspace > div:first-child {
+  padding: 0;
+  margin: 0;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+.admin .film-studio[data-large] .film-monitor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: 100%;
+  width: 100%;
+  margin: auto;
+}
+.admin .film-studio[data-large] .film-views {
+  flex: none;
+  margin: 0;
+  min-height: clamp(45px, 8dvh, 86px);
+  align-items: center;
+}
+.admin .film-studio[data-large] .film-views button {
+  min-height: 42px;
+  font-size: clamp(13px, 1.09vw, 19px);
+}
+.admin .film-studio[data-large] .film-views button:focus-visible {
+  outline-offset: -2px;
+  outline-color: #ffcd83;
+}
+.admin .film-studio[data-large] .film-frame {
+  container-type: size;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  background: #080f0e70;
+}
+.admin .film-studio[data-large] .film-screens {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.admin .film-studio[data-large] .film-window {
+  position: relative;
+  inset: auto;
+  translate: none;
+  flex: none;
+  height: auto;
+  transition: none;
+}
+.admin .film-studio[data-large] [data-view='full'] .film-window {
+  height: 100%;
+}
+.admin .film-studio[data-large] [data-view='landscape'] .film-window {
+  width: min(100cqw, 177.7778cqh);
+}
+.admin .film-studio[data-large] [data-view='portrait'] .film-window {
+  width: min(100cqw, 56.25cqh);
+}
+.admin .film-studio[data-large] [data-view='twin'] .film-screens {
+  bottom: clamp(32px, 6%, 50px);
+}
+.admin .film-studio[data-large] [data-view='twin'] .film-window {
+  height: min(81cqh, 38cqw, 100cqh - 56px);
+}
+@container (max-aspect-ratio:1/1) {
+  .admin .film-studio[data-large] [data-view='twin'] .film-screens {
+    flex-direction: column;
+    gap: 3.8cqh;
+  }
+  .admin .film-studio[data-large] [data-view='twin'] .film-window {
+    height: min(34cqh, 49cqw);
+  }
+  .admin .film-studio[data-large] [data-view='twin'] .film-pocket {
+    height: min(48cqh, 120cqw);
+  }
+}
+.admin .film-studio[data-large] .film-scrub {
+  flex: none;
+  margin: 3px 0 0;
+  min-height: 42px;
+}
+.admin .film-studio[data-large] .film-scrub:not(.film-timeline) .film-lab-track {
+  background: repeating-linear-gradient(90deg, #e9dcb679 0 1px, transparent 1px 5px);
+}
+.admin .film-studio[data-large] .film-caption {
+  font-size: clamp(13px, 1.08vw, 18px);
+}
+.admin .film-studio[data-large] :is(.adm-note, .film-views .film-size) {
+  color: #ffdfac;
+}
+.admin .film-studio[data-large] .adm-note {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-studio[data-large] .film-screens {
+    animation: monitor-in 0.42s cubic-bezier(0.2, 0.73, 0.25, 1) both;
+  }
+}
+/* Local projections for the two most different room surfaces. Keep a single
+   video in the monitor while changing its mask, lighting and paper mounts. */
+.admin .film-where {
+  position: absolute;
+  right: 44px;
+  bottom: 1px;
+  display: flex;
+  gap: 0.36em;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 7px 2px;
+  color: #fff7df;
+  font: 400 13px/1.4 var(--ui);
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.admin .film-where:focus-within {
+  outline: 2px solid #ffdf9d;
+  outline-offset: -2px;
+}
+.admin .film-where b {
+  font-weight: 500;
+}
+.admin .film-where span {
+  color: #fedc9f;
+  font-size: 0.91em;
+}
+.admin .film-where select {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+}
+.admin [data-view='twin'] .film-where {
+  bottom: -2px;
+  min-height: 37px;
+}
+.admin .film-caption:has(+ .film-where) {
+  background: linear-gradient(transparent, #090f0dea);
+  text-shadow: 0 1px 2px #1b1409;
+}
+.admin [data-view='twin'] .film-caption:has(+ .film-where) {
+  background: linear-gradient(transparent, #0b100fbf);
+}
+.admin .film-studio[data-large] .film-where {
+  font-size: clamp(14px, 1.12vw, 19px);
+  bottom: 3px;
+}
+@container (width < 308px) {
+  .admin .film-where {
+    right: 30px;
+  }
+  .admin .film-where span {
+    display: none;
+  }
+  .admin .film-caption:has(+ .film-where) {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+.admin [data-scene='line'] .film-window {
+  background:
+    radial-gradient(ellipse at 5% 4%, #fffdf1c9, transparent 52%),
+    linear-gradient(166deg, #afd6ee, #a5d5ef 34%, #b5deef 58%, #fff2cd);
+}
+.admin [data-scene='line'] .film-window :is(.film-gate, .film-reflection) {
+  mask-image: linear-gradient(transparent, black 28%, black 72%, transparent);
+}
+.admin [data-scene='wall'] .film-window {
+  background: #f2efe5;
+}
+.admin .film-panorama {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.admin .film-panorama > svg {
+  position: absolute;
+  top: 26%;
+  width: 100%;
+  height: 12%;
+}
+.admin .film-hanging {
+  position: absolute;
+  inset: 34.6% -8% auto;
+  display: flex;
+  justify-content: space-between;
+}
+.admin .film-hanging i {
+  display: block;
+  position: relative;
+  width: 30.5%;
+  aspect-ratio: 1.25;
+  background: #fffefa;
+  box-shadow: 0 0.75cqw 2.2cqw #3a231d3d;
+  rotate: -1.5deg;
+  transform-origin: 50% 0;
+}
+.admin .film-hanging i:before {
+  content: '';
+  position: absolute;
+  top: -13%;
+  left: 48%;
+  width: 4.2%;
+  height: 20%;
+  background: linear-gradient(#d69d5d 42%, #8f5634 42% 49%, #deb279 49%);
+  box-shadow: 0.2cqw 0.6cqw 0.6cqw #43270d33;
+  rotate: -5deg;
+  z-index: 1;
+}
+.admin .film-hanging i:after {
+  content: '';
+  position: absolute;
+  left: 6%;
+  bottom: 9%;
+  width: 25%;
+  height: 2%;
+  background: #79512e85;
+  border-radius: 65% 40%;
+  rotate: -1deg;
+}
+.admin [data-scene='line'] .film-hanging i:first-child {
+  rotate: 7deg;
+  translate: 0 -8%;
+}
+.admin [data-scene='line'] .film-hanging i:last-child {
+  rotate: -6deg;
+  translate: 0 -8%;
+}
+.admin .film-hanging span {
+  position: absolute;
+  inset: 5% 4% 16%;
+  background-image: url('./filmLab/minis.svg');
+  background-size: 408% 204%;
+  background-position: 0.34% 1%;
+}
+.admin .film-hanging i:nth-child(2) span {
+  background-position: 33.42% 1%;
+}
+.admin .film-hanging i:nth-child(3) span {
+  background-position: 66.58% 1%;
+}
+.admin .film-hanging i:nth-child(4) span {
+  background-position: 0.34% 99%;
+}
+.admin .film-hanging i:nth-child(5) span {
+  background-position: 33.42% 99%;
+}
+.admin .film-hanging i:nth-child(6) span {
+  background-position: 66.58% 99%;
+}
+.admin .film-hanging i:nth-child(7) span {
+  background-position: 99.66% 1%;
+}
+.admin .film-hanging i:nth-child(8) span {
+  background-position: 99.66% 99%;
+}
+.admin [data-scene='wall'] .film-panorama {
+  background-image:
+    linear-gradient(#91897817 1px, transparent 1px), linear-gradient(90deg, #91897817 1px, transparent 1px);
+  background-size: 2.4cqw 2.4cqw;
+}
+.admin [data-scene='wall'] .film-hanging {
+  inset: 8% 5% 13%;
+  display: grid;
+  gap: 6%;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+}
+.admin [data-scene='wall'] .film-hanging i {
+  width: 100%;
+  rotate: -5deg;
+}
+.admin [data-scene='wall'] .film-hanging i:before {
+  top: -4%;
+  left: 32%;
+  width: 35%;
+  height: 10%;
+  background: #e8c37bc4;
+  box-shadow: none;
+  rotate: 3deg;
+}
+.admin [data-scene='wall'] .film-hanging i:nth-child(even) {
+  rotate: 6deg;
+}
+.admin [data-scene='wall'] .film-hanging i:nth-child(3n + 2):before {
+  background: #9cc0b1bf;
+}
+.admin [data-scene='wall'] .film-hanging i:nth-child(4n):before {
+  background: #c37c5aab;
+  rotate: -10deg;
+}
+.admin :is([data-view='portrait'], .film-pocket) .film-panorama > svg {
+  top: 30%;
+}
+.admin :is([data-view='portrait'], .film-pocket) .film-hanging {
+  inset: 39% -82% auto;
+}
+.admin [data-scene='wall'] .film-pocket .film-hanging,
+.admin [data-scene='wall'][data-view='portrait'] .film-hanging {
+  inset: 7% 6% 11%;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4% 12%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .film-panorama {
+    animation: monitor-in 0.33s both;
+  }
+}
+/* The original video stays mounted. Scale its source pixels into the
+   selected part of the frame without allocating a second desktop surface. */
+.admin .film-gate {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.admin .film-gate[data-cropped] {
+  container-type: size;
+}
+.admin .film-gate[data-cropped] video {
+  --unit: max(100cqw / var(--crop-w), 100cqh / var(--crop-h));
+  inset: calc(50% - var(--unit) * var(--crop-y)) auto auto calc(50% - var(--unit) * var(--crop-x));
+  width: calc(var(--unit) * var(--film-w));
+  height: calc(var(--unit) * var(--film-h));
+  clip-path: inset(var(--matte));
+}
+.admin :is([data-view='full'], [data-winding]) .film-gate[data-cropped] video {
+  --unit: min(100cqw / var(--crop-w), 100cqh / var(--crop-h));
+}
+.admin .film-cut > b:has(.film-frame-key) {
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 0;
+}
+.admin .film-cut .film-frame-key {
+  padding: 2px 8px;
+  min-height: 34px;
+  margin: 0 0 0 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.admin .film-cut .film-frame-key[data-changed] {
+  background: #fff0d9;
+  border-color: #e4bd85;
+}
+.admin .film-frame-key svg {
+  width: 15px;
+}
+@media (max-width: 360px) {
+  .admin .film-cut .film-frame-key {
+    margin: 0;
+    padding-inline: 6px;
+  }
+  .admin .film-frame-key svg {
+    display: none;
   }
 }

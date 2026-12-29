@@ -3,21 +3,27 @@ import type { Photo } from './types'
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase()
 const compact = (value: string) => value.replace(/[\s./·\-—–]+/g, '')
 
+// catalog.ts resolves only people who are both published and searchable.
+// p.child is a short credit, not the complete cast of a group portrait.
+export const subjectsInPrint = (p: Photo) =>
+  p.subjects?.filter((person) => person.published === true).map((person) => person.name) ?? []
+
 // Keep only exhibition text. In particular, do not index the serialized
 // metadata, people IDs, private notes, filenames or any part of a URL.
 export function indexPrints(photos: Photo[]) {
   return photos.map((p, index) => {
     const [year, month, day] = p.date.split('-')
-    const labels = [
+    const labels = new Set([
       p.title,
       p.child,
       p.caption,
       p.photographerLabel,
       p.creator?.name,
       p.photographer?.name,
+      ...subjectsInPrint(p),
       p.date,
-    ]
-    const words = labels
+    ])
+    const words = [...labels]
       .filter((s): s is string => !!s)
       .map((s) => compact(normalize(s)))
       .join(' ')

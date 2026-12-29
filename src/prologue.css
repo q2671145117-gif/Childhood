@@ -35,11 +35,11 @@
   }
   /* Keep the paper readable even when the optional scroll engine
      is late or a connection drops during its download. */
-  .home[data-still] .print-path {
+  .home[data-still]:not([data-bridged]) .print-path {
     height: var(--view);
     margin-bottom: 0;
   }
-  .home[data-still] .print-path .hero {
+  .home[data-still]:not([data-bridged]) .print-path .hero {
     position: relative;
     box-shadow: none;
   }

@@ -60,10 +60,12 @@ export function AdminPreviews({ children }: { children: ReactNode }) {
 export default function AdminImage({
   photo,
   full,
+  unavailable,
   ...props
 }: {
   photo: Photo
   full?: boolean
+  unavailable?: () => void
 } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
   const subscribe = useContext(Previews)
   const ref = useRef<HTMLImageElement>(null)
@@ -92,12 +94,9 @@ export default function AdminImage({
   }, [path, subscribe])
   const current = preview?.path === path ? preview : undefined
   const source = photo.cloud ? current?.src : full ? photo.src : photo.thumb
-  return (
-    <img
-      {...props}
-      ref={ref}
-      src={source}
-      alt={photo.cloud && (!path || (current && !source)) ? '预览读取失败' : props.alt}
-    />
-  )
+  const failed = !!(photo.cloud && (!path || (current && !source)))
+  useEffect(() => {
+    if (failed) unavailable?.()
+  }, [failed, unavailable])
+  return <img {...props} ref={ref} src={source} alt={failed ? '预览读取失败' : props.alt} />
 }

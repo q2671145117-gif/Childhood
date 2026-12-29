@@ -89,6 +89,62 @@ export function dayLayout(items: PrintSize[], width: number, viewport: number, d
   return { rows: sheet.rows, height: Math.max(0, sheet.height - gap), gap }
 }
 
-export function dayWindow(rows: Row[], top: number, height: number) {
-  return { start: atHeight(rows, top - height * 0.85), end: atHeight(rows, top + height * 1.85) + 1 }
+type RowRange = { start: number; end: number }
+type Movement = { delta: number; previous?: RowRange }
+
+export function dayWindow(rows: Row[], top: number, height: number, limited?: Movement): RowRange {
+  if (!rows.length) return { start: 0, end: 0 }
+  const start = atHeight(rows, top - height * 0.85)
+  const end = atHeight(rows, top + height * 1.85) + 1
+  if (!limited) return { start, end }
+
+  // The date and story consume much of the opening viewport. Further
+  // down, the toolbar covers the top edge, so allow more at the bottom.
+  const edge = height * (top < 0 ? 0.08 : 0.31)
+  return movingWindow(rows, top, height, { start, end }, limited, 0, edge)
+}
+
+// A contact sheet has its own unobstructed scroller. Keep the caption at
+// its upper edge even when the photograph itself has just gone out of view.
+export function sheetWindow(
+  rows: Row[],
+  top: number,
+  height: number,
+  legend: number,
+  movement?: Movement,
+): RowRange {
+  if (!rows.length) return { start: 0, end: 0 }
+  const start = atHeight(rows, top - Math.max(legend, height * 0.78))
+  const end = atHeight(rows, top + height * 1.82) + 1
+  if (!movement) return { start, end }
+  const edge = height * 0.08
+  return movingWindow(rows, top, height, { start, end }, movement, Math.max(legend, edge), edge)
+}
+
+function movingWindow(
+  rows: Row[],
+  top: number,
+  height: number,
+  { start, end }: RowRange,
+  movement: Movement,
+  before: number,
+  after: number,
+): RowRange {
+  // A restored position or a long jump needs only the sheet around its
+  // destination. During a scroll, extend the leading edge in its direction.
+  const { delta } = movement
+  const step = Math.abs(delta)
+  const previous = step < height * 0.75 ? movement.previous : undefined
+  const lead = previous && step > 1 ? Math.min(height * 0.65, height * 0.25 + step * 10) : 0
+  const first = atHeight(rows, top - (delta < 0 ? Math.max(before, lead) : before))
+  const bottom = top + height + (delta > 0 ? Math.max(after, lead) : after)
+  const last = atHeight(rows, bottom)
+  const stop = rows[last].y < bottom ? last + 1 : last
+  // Keep nearby mounted prints for a reversal, without requesting any
+  // additional ones behind the reader or growing past the normal window.
+  if (!previous || previous.end <= first || previous.start >= stop) return { start: first, end: stop }
+  return {
+    start: Math.max(start, Math.min(first, previous.start)),
+    end: Math.min(end, Math.max(stop, previous.end)),
+  }
 }

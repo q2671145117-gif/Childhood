@@ -1,6 +1,8 @@
+import { bridgeOpening, coverScroll } from './coverScroll'
+import { Departure } from './railway/Departure'
 import { noteProof, noteDetail, PrintDetail } from './Proof'
 import { memo, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Scan, Images } from 'lucide-react'
+import { ArrowUpRight, Scan, Images, Maximize } from 'lucide-react'
 import { afterOpeningFrame, useHomeMotion } from './useHomeMotion'
 import './home.css'
 import { opening as openingMusic } from './cue'
@@ -16,7 +18,7 @@ import './opening.css'
 import './prologue.css'
 import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
-import { savesData } from './network'
+import { canPrefetch } from './network'
 import { PhotoRibbon as Roll } from './PhotoRibbon'
 import { LightAir } from './LightAir'
 import { StoryAlbum } from './StoryAlbum'
@@ -254,7 +256,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
         return
       if (
         scrollY > innerHeight / 2 ||
-        hero.current?.hasAttribute('data-print') ||
+        hero.current?.querySelector('.cover-tools[inert]') ||
         document.querySelector('dialog[open],.expanded')
       )
         return
@@ -315,7 +317,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
               return
             }
             tapped.current = false
-            if (!hero.current?.hasAttribute('data-print'))
+            if (e.currentTarget.tabIndex < 0)
               hero.current?.querySelector<HTMLButtonElement>('.frame-info')?.focus({ preventScroll: true })
             open(photos, current)
           }
@@ -382,7 +384,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
                   ref={i === request.index ? target : null}
                   crossOrigin={p.cloud && !opaque.has(p.id) ? 'anonymous' : undefined}
                   className={p.cloud ? undefined : 'photo-' + p.id}
-                  src={p.src}
+                  src={p.cloud ? p.src : undefined}
                   srcSet={p.cloud && typeof p.metadata?.srcSet === 'string' ? p.metadata.srcSet : undefined}
                   sizes={coverSizes(p)}
                   decoding="async"
@@ -427,21 +429,53 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
         )}
         <button
           className="scroll"
+          aria-label="SCROLL，往下看，走进小小的镜头"
           onClick={() =>
             document.querySelector('.story')?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' })
           }
         >
-          SCROLL
+          <span>SCROLL</span>
           <i />
+          <svg viewBox="0 0 74 30" stroke="currentColor" fill="none" strokeLinecap="round" aria-hidden>
+            <path d="M14 10Q26 12 37 20Q47 12 60 9" pathLength="1" />
+            <path d="M30 9Q34 10 37 13L45 8" stroke="#ffda76" pathLength="1" />
+          </svg>
         </button>
-        <button
-          className="film-return"
-          aria-label="切回封面照片"
-          onClick={() => window.dispatchEvent(new Event('cover-photos'))}
-        >
-          <span>看照片</span>
-          <Images size={21} strokeWidth={1.35} />
-        </button>
+        <div className="film-aperture">
+          <button
+            className="film-expand"
+            aria-label="全幅观看短片"
+            aria-haspopup="dialog"
+            onClick={() => window.dispatchEvent(new Event('open-short'))}
+          >
+            <i className="film-clock" aria-hidden>
+              <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" strokeWidth=".95">
+                <circle opacity=".55" cx="21" cy="21" r="19" />
+                <circle
+                  pathLength="1"
+                  strokeDasharray="1"
+                  strokeDashoffset="1"
+                  strokeLinecap="round"
+                  cx="21"
+                  cy="21"
+                  r="19"
+                  stroke="#ffdb78"
+                  strokeWidth="2.25"
+                />
+              </svg>
+              <Maximize size={16} strokeWidth={1.55} />
+            </i>
+            <span>看全幅</span>
+          </button>
+          <button
+            className="film-return"
+            aria-label="切回封面照片"
+            onClick={() => window.dispatchEvent(new Event('cover-photos'))}
+          >
+            <span>看照片</span>
+            <Images size={21} strokeWidth={1.35} />
+          </button>
+        </div>
         <button
           className="frame-info"
           onClick={() => open(photos, current)}
@@ -471,7 +505,7 @@ function observeHomeText(root: HTMLElement) {
   })
   const restoredY = history.state?.y || 0
   const text = root.querySelectorAll(
-    '.story-note > em, .story-note p span, .duet-heading > em, .duet-heading > h2, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .indexes a span',
+    '.story-note > em, .story-note p span, .duet-heading > em, .duet-heading > h2, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .departure-name > *, .indexes a span',
   )
   for (const el of text) {
     if (restoredY && el.getBoundingClientRect().top + scrollY < restoredY + innerHeight) continue
@@ -508,11 +542,15 @@ const Hero = memo(Cover)
 function useBelowFold() {
   const [show, reveal] = useState(() => !!history.state?.y || !!scrollY)
   const [mounted, prepare] = useState(show)
+  const [developed, finish] = useState(show)
   const schedule = useRef<(() => void) | null>(null)
   const onFirst = useCallback((sharp: boolean) => {
-    // Lazy loading still covers the next screen on many phones. In data
-    // saver mode keep the paper in place and wait for the first scroll.
-    if (sharp && !savesData()) prepare(true)
+    // Lazy loading still covers the next screen on many phones. On a slow
+    // or metered connection keep the paper in place until the first scroll.
+    if (sharp) {
+      finish(true)
+      if (canPrefetch()) prepare(true)
+    }
     schedule.current?.()
   }, [])
   useLayoutEffect(() => {
@@ -547,11 +585,10 @@ function useBelowFold() {
     window.addEventListener('scroll', scroll, { once: true, passive: true })
     return () => window.removeEventListener('scroll', scroll)
   }, [mounted])
-  return { staged: show, mounted, onFirst }
+  return { staged: show, mounted, developed, onFirst }
 }
 
 export function Home({ photos, open, settings }: GalleryProps & { settings: Settings }) {
-  const gsap = useHomeMotion()
   const covers = useMemo(() => {
     const chosen = chosenCovers(photos, settings.covers)
     return chosen.length ? chosen : cloud ? opening : photos.slice(0, 5)
@@ -565,7 +602,8 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   const wrapper = useRef<HTMLDivElement>(null)
   // Nearby off-screen pictures can still steal bandwidth from the cover
   // despite loading="lazy". Keep their geometry, activate on scroll or decode.
-  const { staged, mounted, onFirst } = useBelowFold()
+  const { staged, mounted, developed, onFirst } = useBelowFold()
+  const motion = useHomeMotion(staged && developed)
   // Sorting shooting days and pairing the two viewpoints serves only
   // the chapters below. Keep those passes off the first photo's paint.
   const { pairs, picks, ribbon } = useMemo(
@@ -588,7 +626,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
       { rootMargin: '0px 0px -1px' },
     )
     wrapper.current
-      ?.querySelectorAll('.story, .ribbon, .hero, .indexes, .duet')
+      ?.querySelectorAll('.story, .ribbon, .hero, .indexes, .duet, .departure')
       .forEach((el) => ambient.observe(el))
     return () => ambient.disconnect()
   }, [staged, coverKey, hasPair, hasRibbon])
@@ -597,93 +635,33 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
     [staged, hasPair, hasRibbon],
   )
   useLayoutEffect(() => {
-    if (!staged || !covers.length || !gsap) return
+    if (!staged || !covers.length) return
+    if (!motion) return bridgeOpening(wrapper.current!)
+    const { gsap, ScrollTrigger } = motion
     return afterOpeningFrame(() => {
       const media = gsap.matchMedia(wrapper)
       media.add('(prefers-reduced-motion: no-preference)', () => {
-        const hero = wrapper.current!.querySelector<HTMLElement>('.hero')!
-        const finder = hero.querySelector<HTMLButtonElement>('.finder')!
-        const tools = hero.querySelector<HTMLElement>('.cover-tools')!
-        // One print all the way from the opening shot to the page. The
-        // wrapper ends exactly one viewport later, even with a long intro.
-        const print = (small: boolean) => {
-          if (small === hero.hasAttribute('data-print')) return
-          hero.toggleAttribute('data-print', small)
-          tools.inert = small
-          finder.tabIndex = small ? 0 : -1
-        }
-        const travel = gsap.timeline({
-          scrollTrigger: {
-            trigger: '.prologue',
-            start: 'top top',
-            endTrigger: '.story',
-            end: 'top top',
-            invalidateOnRefresh: true,
-            scrub: true,
-            onUpdate: ({ progress }) => print(progress > 0.2),
-            onRefresh: ({ progress }) => print(progress > 0.2),
+        const path = coverScroll(wrapper.current!)
+        path.measure()
+        const trigger = ScrollTrigger.create({
+          trigger: path.start,
+          start: 'top top',
+          endTrigger: path.end,
+          end: 'top top',
+          invalidateOnRefresh: true,
+          onUpdate: ({ progress }) => path.render(progress),
+          onRefresh: ({ progress }) => {
+            path.measure()
+            path.render(progress, true)
           },
         })
-        travel
-          .to(tools, { opacity: 0, yPercent: -3, duration: 0.205, ease: 'power1.out' }, 0)
-          .to(
-            hero,
-            {
-              duration: 0.76,
-              scale: () => {
-                if (innerWidth >= 851 && innerHeight < 600) return 0.16
-                if (innerHeight <= 500) return 0.166
-                if (innerHeight < 670) return 0.18
-                return innerWidth < 610 ? 0.218 : 0.205
-              },
-              ease: 'power2.inOut',
-            },
-            0,
-          )
-          .to(hero, { rotation: 3.65, duration: 0.5, ease: 'power2.inOut' }, 0)
-          .to(hero, { rotation: -2.9, duration: 0.36, ease: 'sine.inOut' }, 0.5)
-          .to(
-            hero,
-            {
-              yPercent: () => {
-                // Make room for the fixed bar and the raised corner on a
-                // shallow laptop window without cropping the centre print.
-                if (innerWidth >= 851 && innerHeight < 600)
-                  return -50 + Math.max(0.245, (88 + innerWidth * 0.004) / innerHeight + 0.08) * 100
-                if (innerHeight <= 500) return -50 + Math.max(0.257, 67 / innerHeight + 0.097) * 100
-                return innerWidth < 610 ? -26 : innerHeight < 700 ? -25.5 : -27.5
-              },
-              duration: 0.55,
-              ease: 'power1.in',
-            },
-            0.45,
-          )
-          .fromTo(
-            hero,
-            { '--paper-edge': 0 },
-            { '--paper-edge': 1, ease: 'power2.inOut', duration: 0.62 },
-            0.225,
-          )
-          .to('.frames', { scale: 1.064, yPercent: 1.8, duration: 0.68, ease: 'power2.out' }, 0)
-        gsap.utils.toArray<HTMLElement>('.memory').forEach((el, i) => {
-          const side = i % 2 ? 1 : -1
-          const high = i === 0 || i === 3
-          travel.from(
-            el,
-            {
-              xPercent: side * (high ? -104 : 41),
-              y: () => -hero.offsetHeight * (high ? (i === 0 ? 0.34 : 0.52) : 0.6),
-              z: high ? -340 : -180,
-              rotation: side * (high ? 19 : 11),
-              rotationY: -side * 39,
-              ease: high ? 'sine.out' : 'power2.out',
-              duration: high ? 0.66 : 0.51,
-            },
-            high ? 0.16 : 0.31,
-          )
-        })
-        travel.to({}, { duration: 1 }, 0)
-        if (!history.state?.y)
+        path.render(trigger.progress)
+        // An early reader can reach the desk on the native scroll path.
+        // Do not hide the objects and play their entrance again under a hand.
+        if (
+          !history.state?.y &&
+          (wrapper.current?.querySelector('.indexes')?.getBoundingClientRect().top ?? 0) >= innerHeight
+        )
           gsap.from('.indexes .desk-object', {
             rotation: -10,
             yPercent: 22,
@@ -693,13 +671,21 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
             ease: 'power2.out',
             scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
           })
-        return () => print(false)
+        return () => {
+          trigger.kill()
+          path.clear()
+        }
       })
       return () => media.revert()
     })
-  }, [staged, coverKey, pairs.length, photos, gsap])
+  }, [staged, coverKey, pairs.length, photos, motion])
   return (
-    <div className="home" ref={wrapper} data-still={!gsap || undefined} data-staging={!mounted || undefined}>
+    <div
+      className="home"
+      ref={wrapper}
+      data-still={!motion || undefined}
+      data-staging={!mounted || undefined}
+    >
       <div className="prologue">
         <div className="print-path">
           <Hero key={coverKey} photos={covers} open={open} onFirst={onFirst} />
@@ -760,6 +746,7 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
             </section>
           )}
           <PhotoRibbon photos={ribbon} open={open} />
+          <Departure photos={photos} />
           <HomeLinks photos={photos} />
         </>
       )}

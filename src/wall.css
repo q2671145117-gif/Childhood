@@ -50,6 +50,11 @@
   animation: pinned 7s var(--delay) ease-in-out infinite;
   transform-origin: 50% 0;
 }
+:is(.previous-room, body:has(dialog[open], .top.expanded, .top [data-open], .viewer-wait))
+  .wall
+  .instant-paper {
+  animation-play-state: paused;
+}
 @keyframes pinned {
   0%,
   100% {
@@ -166,7 +171,12 @@
   padding: 10px var(--edge) max(10px, env(safe-area-inset-bottom));
   gap: 14px;
 }
+.wall-locator {
+  position: relative;
+  flex: none;
+}
 .wall-map {
+  display: block;
   border-radius: 4px;
   width: 94px;
   height: 46px;
@@ -174,11 +184,67 @@
   touch-action: none;
   cursor: crosshair;
   overflow: hidden;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
-.wall-map svg {
+.wall-locator svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+.wall-map:focus-visible {
+  outline: 2px solid #a37331;
+  outline-offset: 2px;
+}
+.wall-sight {
+  stroke: #986525;
+  stroke-width: 1.5;
+  fill: #f5b337a8;
+}
+.wall-map:active .wall-sight,
+.wall-sample .wall-sight {
+  stroke: #814d17;
+  fill: #f4b33880;
+}
+.wall-sample {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 0;
+  z-index: 3;
+  width: 204px;
+  padding: 9px 9px 6px;
+  color: #754f22;
+  background: #fffefa;
+  box-shadow:
+    0 2px 4px #584a3224,
+    0 9px 24px #584a3221;
+  pointer-events: none;
+}
+.wall-sample::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 35%;
+  width: 30%;
+  height: 14px;
+  background: #ecc36fba;
+  rotate: -4deg;
+}
+.wall-sample svg {
+  height: clamp(68px, 15dvh, 116px);
+  background: #f2efe5;
+}
+.wall-sample span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 6px;
+  font: 500 18px/1.2 var(--roman);
+}
+.wall-sample b {
+  color: #756c5c;
+  font-size: 15px;
+  font-weight: 500;
 }
 .wall-instruction {
   display: flex;

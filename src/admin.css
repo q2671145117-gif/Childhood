@@ -252,6 +252,11 @@
   width: 100%;
   text-align: left;
 }
+.admin .adm-item button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
 .admin .adm-item label {
   position: absolute;
   inset: 0 auto auto 0;
@@ -326,7 +331,7 @@
   stroke-width: 1;
 }
 .admin .adm-bulk,
-.admin [role='status'] {
+.admin .adm-toast {
   position: fixed;
   z-index: 10;
   left: 50%;
@@ -362,7 +367,7 @@
 .admin .adm-bulk button:hover:not(:disabled) {
   color: #fcd5a4;
 }
-.admin [role='status'] {
+.admin .adm-toast {
   top: 16px;
   padding: 11px 20px;
   gap: 8px;
@@ -946,7 +951,7 @@ body:has(.admin dialog[open]) {
     animation: folder-open 0.42s cubic-bezier(0.2, 0.76, 0.25, 1) calc(var(--item, 0) * 0.035s) backwards;
   }
   .admin .adm-bulk,
-  .admin [role='status'] {
+  .admin .adm-toast {
     animation: folder-open 0.29s ease-out backwards;
   }
   .admin .adm-top svg {
@@ -966,5 +971,64 @@ body:has(.admin dialog[open]) {
       translate: 0 9px;
       opacity: 0;
     }
+  }
+}
+.admin .adm-first {
+  display: flex;
+  padding: 6px 8px 6px 12px;
+  gap: 8px;
+  border-radius: 6px;
+  background: #f5efdf;
+  align-items: center;
+  justify-content: space-between;
+  color: #68512d;
+  font-size: 14px;
+}
+.admin .adm-first button {
+  flex: none;
+  min-height: 38px;
+}
+/* An existing thumbnail can open the dual-screen proof directly. */
+.admin .adm-covers .adm-negative {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #eeeade;
+}
+.admin .adm-negative > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 1px 7px 2px;
+  bottom: 6px;
+  left: 6px;
+  color: white;
+  font: 500 15px/1.35 var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  background: #191710ad;
+  border: 1px solid #ffffff3d;
+  border-radius: 3px;
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .admin .adm-negative img {
+    transition: transform 0.45s;
+  }
+  .admin .adm-negative:hover img {
+    transform: scale(1.045);
+  }
+}
+@media (max-width: 410px) {
+  .admin .adm-fields .adm-between:has(.adm-try) > .adm-inline {
+    width: 100%;
+  }
+  .admin .adm-try,
+  .admin .adm-try + .adm-btn {
+    flex: 1;
+    padding-inline: 6px;
   }
 }

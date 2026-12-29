@@ -119,26 +119,71 @@ main[tabindex='-1']:focus {
     animation-duration: 0.001ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    /* A positive duration makes the default "all" transition apply to
+       every element for a frame, including its size after rotation. */
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
-.viewer-wait {
+.viewer-wait[open] {
   position: fixed;
   inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: max(12px, env(safe-area-inset-top)) 5vw max(12px, env(safe-area-inset-bottom));
+  margin: 0;
+  border: 0;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 2.5vh, 22px);
+  letter-spacing: 0.08em;
   color: var(--paper);
   background: var(--darkroom);
   animation: exposure 0.35s 0.12s backwards;
+}
+.viewer-wait::backdrop {
+  background: transparent;
+}
+.viewer-wait img {
+  min-height: 0;
+  object-fit: contain;
+}
+.viewer-wait p {
+  font: 14px var(--serif);
+  color: #e7e2d2;
+}
+.viewer-wait button {
+  font-size: 14px;
+  min-width: 92px;
+  min-height: 44px;
+  padding: 8px 19px;
+}
+.viewer-wait button:first-child {
+  color: #ffe0a5;
+  border: 1px solid #ffdd8f88;
+  border-radius: 24px;
+}
+.viewer-wait button:focus-visible {
+  outline: 2px solid #fee5ad;
+  outline-offset: 3px;
+}
+body:has(.viewer-wait[open]) {
+  overflow: hidden;
 }
 :root {
   --compact-header: calc(54px + env(safe-area-inset-top));
 }
 .opening-wait:not([data-room='#/']) {
   background: var(--paper);
+}
+.opening-wait[data-room='#/dates/train'] {
+  background: #163734;
 }
 .opening-wait[data-room='#/dates'] {
   background: #122138;
@@ -198,4 +243,10 @@ main[tabindex='-1']:focus {
   white-space: nowrap;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* Forward may replace an open navigation sheet with a dialog on the same
+   route. The visible surface owns the lock, regardless of cleanup order. */
+body:has(.top.expanded, .prism[open], .matinee[open], .compare[open], .postcard[open]) {
+  overflow: hidden;
 }

@@ -1,3 +1,4 @@
+import { Invite } from './prism/Invite'
 import { cue } from './cue'
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Pipette, Scan } from 'lucide-react'
@@ -20,6 +21,8 @@ import { mod, quiet } from './useTrack'
 import { canPrefetch } from './network'
 import type { GalleryProps, Photo } from './types'
 import './colorStudy.css'
+
+type ColorChoice = { source: string; drop: Drop; previous?: string }
 
 // A single bead follows a short arc from the point on the real print (or
 // the paint box) to the watercolour. All coordinates stay local to the desk.
@@ -196,14 +199,22 @@ function Wash({
               </button>
             ))}
         </div>
-        <p>
-          <Pipette size={17} strokeWidth={1.45} />
-          {study === null
-            ? '此图暂时无法取色，可换一张'
-            : study && mask !== undefined
-              ? '轻点或拖动，拾取颜色'
-              : '正在调色…'}
-        </p>
+        <div className="wash-note">
+          <p>
+            <Pipette size={17} strokeWidth={1.45} />
+            {study === null ? (
+              '此图暂时无法取色，可换一张'
+            ) : study && mask !== undefined ? (
+              <>
+                <span>点按或拖动</span>
+                <small>轻点拾色</small>
+              </>
+            ) : (
+              '正在调色…'
+            )}
+          </p>
+          {tone && study && <Invite palette={study.palette} tone={tone} />}
+        </div>
       </div>
     </div>
   )
@@ -227,7 +238,7 @@ function Matches({
   first: number
   count: number
   change: (i: number) => void
-  picked?: string
+  picked?: ColorChoice
 }) {
   const line = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ prev: false, next: false })
@@ -270,6 +281,11 @@ function Matches({
     }
     positions.current = next
   }, [items])
+  // A new choice starts at the closest match. Thumbnail decoding and
+  // previews under a moving finger should leave the reader's place alone.
+  useLayoutEffect(() => {
+    line.current!.scrollLeft = 0
+  }, [first, picked])
   const nudge = (by: number) =>
     line.current?.scrollBy({
       left: by * line.current.clientWidth * 0.83,
@@ -280,7 +296,7 @@ function Matches({
       <div className="pigment-actions">
         <h2>相近的颜色</h2>
         <i aria-hidden>
-          <svg key={picked} viewBox="0 0 156 10" preserveAspectRatio="none">
+          <svg key={picked?.drop.hex} viewBox="0 0 156 10" preserveAspectRatio="none">
             <path d="M1 7Q36 1 140 3L126 4 155 5Q111 5 34 9L48 7 10 9Z" />
           </svg>
         </i>
@@ -322,7 +338,7 @@ function Matches({
               {drop && (
                 <i
                   aria-hidden
-                  key={picked}
+                  key={picked?.drop.hex}
                   className="match-point"
                   data-echo={picked ? '' : undefined}
                   style={{ animationDelay: 0.38 + Math.min(rank, 6) * 0.06 + 's' }}
@@ -349,7 +365,7 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
   const [currentIndex, setIndex] = useState(() => history.state?.position || 0)
   const index = mod(currentIndex, count)
   const desk = useRef<HTMLDivElement>(null)
-  const [selection, setPicked] = useState<{ source: string; drop: Drop; previous?: string }>()
+  const [selection, setPicked] = useState<ColorChoice>()
   const [limit] = useState(() => (canPrefetch() ? 24 : 10))
   // Recompute the interleaving if a refresh removes public photographs.
   // Changing the eyedropper within one sheet keeps its mounted prints.
@@ -417,7 +433,7 @@ export default function ColorStudy({ photos, open }: GalleryProps) {
           active={group.active}
           count={group.count}
           change={(i) => pick(i)}
-          picked={picked?.drop.hex}
+          picked={picked}
         />
       )}
     </div>

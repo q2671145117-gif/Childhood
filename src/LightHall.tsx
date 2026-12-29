@@ -59,7 +59,7 @@ function HallPanel({
         aria-label={
           (active ? '查看原幅 ' : '走近 ') +
           photo.title +
-          '，' +
+          '，№' +
           ordinal(index + 1) +
           ' ' +
           photo.date.replaceAll('-', ' . ')
@@ -69,7 +69,9 @@ function HallPanel({
         aria-current={active ? 'true' : undefined}
       >
         <span className="picture-wash" aria-hidden />
-        <span className="picture-lamp" aria-hidden />
+        <span className="picture-lamp" aria-hidden>
+          {active && <i />}
+        </span>
         <Print photo={photo} sharp={active} />
         <span className="wall-label" aria-hidden data-seeking={preview ? '' : undefined}>
           <i>№</i>
@@ -247,6 +249,10 @@ function Salon({ photos, open, dark }: GalleryProps & { dark: boolean }) {
         }}
         onPointerUpCapture={() => preview(null)}
         onPointerCancelCapture={() => preview(null)}
+        onLostPointerCapture={() => preview(null)}
+        onBlurCapture={(e) => {
+          if (e.target instanceof HTMLInputElement) preview(null)
+        }}
       >
         <div className="hall-credit" key={current.id} aria-live={touring ? 'off' : 'polite'}>
           {!dated && <h2>{current.title}</h2>}

@@ -1,4 +1,4 @@
-import { Proof } from './Proof'
+import { TileProof } from './ProofLoss'
 import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import Contact, { type FinderTools } from './Contact'
@@ -7,17 +7,30 @@ import './finder.css'
 
 const scopes = [
   ['', '全部'],
-  ['teacher', '我的镜头'],
-  ['kids', '小小摄影师'],
+  ['teacher', '我的镜头', '老师拍'],
+  ['kids', '小小摄影师', '孩子拍'],
 ] as const
 
-function Finder({ query, search, category, filter, matches, count, enter, surprise }: FinderTools) {
+function Finder({
+  query,
+  search,
+  category,
+  filter,
+  matches,
+  current,
+  drawn,
+  count,
+  enter,
+  surprise,
+}: FinderTools) {
   const input = useRef<HTMLInputElement>(null)
   const scope = useRef<HTMLDivElement>(null)
+  const proof = matches[current] ?? matches[0]
+  const locate = (drawn ? '定位抽中的照片' : '定位当前照片') + '，第 ' + (current + 1) + ' 张'
   useLayoutEffect(() => {
     if (
       matchMedia('(hover:hover) and (pointer:fine)').matches &&
-      !document.querySelector('dialog[open],.top.expanded')
+      !document.querySelector('dialog[open],.top.expanded, .top [data-open]')
     ) {
       input.current?.focus({ preventScroll: true })
     }
@@ -38,11 +51,29 @@ function Finder({ query, search, category, filter, matches, count, enter, surpri
   return (
     <>
       <h1>找照片</h1>
-      <div className="finder-field" data-single={matches.length === 1 || undefined}>
+      <div
+        className="finder-field"
+        data-single={matches.length === 1 || undefined}
+        data-drawn={drawn || undefined}
+      >
+        {current >= 0 && (
+          <button
+            type="button"
+            className="finder-locate"
+            title={locate}
+            aria-label={locate}
+            onClick={() => enter(current)}
+          >
+            <svg viewBox="0 0 18 21" aria-hidden>
+              <path d="M1 1h16v19l-8-4-8 4Z" fill="currentColor" stroke="var(--paper)" />
+              <path d="M9 4v8m-3.6-3.6L9 12l3.6-3.6" fill="none" stroke="white" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
         <label>
           <span className="magnifier" aria-hidden>
-            <span key={matches[0]?.id}>
-              {matches[0] && <Proof photo={matches[0]} src={matches[0].thumb} fetchPriority="high" alt="" />}
+            <span key={proof?.id}>
+              {proof && <TileProof photo={proof} src={proof.thumb} fetchPriority="high" alt="" />}
             </span>
           </span>
           <input
@@ -56,6 +87,7 @@ function Finder({ query, search, category, filter, matches, count, enter, surpri
             enterKeyHint="search"
             aria-label="搜索照片"
             aria-keyshortcuts="/"
+            aria-description="可搜索标题、署名、日期或故事"
             placeholder="标题、署名、日期、故事"
             onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => {
@@ -112,9 +144,22 @@ function Finder({ query, search, category, filter, matches, count, enter, surpri
         </button>
       </div>
       <div ref={scope} className="finder-scope" role="group" aria-label="摄影分类">
-        {scopes.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={category === id} onClick={() => filter(id)}>
-            {label}
+        {scopes.map(([id, label, brief]) => (
+          <button
+            key={id}
+            type="button"
+            title={label}
+            aria-pressed={category === id}
+            onClick={() => filter(id)}
+          >
+            {brief ? (
+              <>
+                <span>{label}</span>
+                <span className="finder-brief">{brief}</span>
+              </>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </div>

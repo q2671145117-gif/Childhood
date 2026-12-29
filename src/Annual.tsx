@@ -1,4 +1,4 @@
-import { Proof } from './Proof'
+import { TileProof } from './ProofLoss'
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
 import { dateCover, dayLabel, yearPages, markedDates, type ArchiveSet } from './days'
@@ -49,24 +49,18 @@ function Stamp({
       {companions.length > 0 && (
         <span className="stamp-sleeve" aria-hidden>
           {companions.map((p) => (
-            <Proof photo={p} key={p.id} src={p.thumb} alt="" decoding="async" />
+            <TileProof photo={p} key={p.id} src={p.thumb} alt="" decoding="async" />
           ))}
         </span>
       )}
       <div className="stamp-paper">
         <div>
-          <Proof
+          <TileProof
             photo={cover}
             {...(single ? preview(cover, '(orientation: portrait) 66vw,36vw') : { src: cover.thumb })}
             alt=""
             loading="lazy"
             decoding="async"
-            onError={({ currentTarget: img }) => {
-              if (!single || img.hasAttribute('data-fallback')) return
-              img.dataset.fallback = ''
-              img.removeAttribute('srcset')
-              img.src = cover.thumb
-            }}
           />
         </div>
         <time dateTime={date}>

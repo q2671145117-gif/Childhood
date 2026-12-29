@@ -1,10 +1,13 @@
-import { Proof } from './Proof'
+import { carrySample } from './carryPrint'
+import { TileProof } from './ProofLoss'
+import { useApproach } from './useApproach'
+import { canPrefetch } from './network'
 import { useContext, useMemo, useState, useRef } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Presentation } from './scene'
-import { Day, Orbit, Annual, LightTable } from './rooms'
-import { Empty, More, groupByDay, preview, useView } from './archiveTools'
+import { Day, Orbit, Annual, Train, LightTable } from './rooms'
+import { Empty, More, groupByDay, preview, useView, isDateIndex } from './archiveTools'
 import { TimeHead, rememberPeriod } from './TimeHead'
 import { CalendarSheet } from './CalendarSheet'
 import { dayLabel, dateCover, formatted, monthText, markedDates } from './days'
@@ -20,19 +23,29 @@ function DatePreview({
   photos: Photo[]
   wide: boolean
 }) {
-  const [frame, setFrame] = useState(0)
-  const [print, setPrint] = useState({ previous: 0, current: 0 })
-  const touch = useRef<{ x: number; y: number; id: number } | null>(null)
+  const sheet = useRef<HTMLSpanElement>(null)
+  const near = useApproach(sheet, true, canPrefetch() ? 0.66 : 0.1)
+  const touch = useRef<{ x: number; y: number; id: number; since: number } | null>(null)
+  const swipe = useRef({ at: -Infinity, pending: 0 })
   const dragged = useRef(false)
   const frames = useMemo(() => {
     const cover = dateCover(photos)
     return [cover, ...photos.slice(0, 8).filter((p) => p !== cover)].slice(0, 8)
   }, [photos])
+  // The first preview is a curated cover. Its place in the day's grid
+  // is not necessarily 0, so save and resolve the real day offset.
+  const [frame, setFrame] = useState(() => {
+    const back = history.state?.diarySample
+    if (back?.day !== date || !Number.isInteger(back.at)) return 0
+    return Math.max(0, frames.indexOf(photos[back.at]))
+  })
+  const [print, setPrint] = useState({ previous: frame, current: frame })
   const count = frames.length
   const sizes =
     '(max-width: 740px) 88vw, (max-width: 920px) 58vw, (max-height: 500px) 58vw, ' + (wide ? '58vw' : '27vw')
   const current = print.current < count ? print.current : 0
   const requested = frame < count ? frame : 0
+  const at = photos.indexOf(frames[current])
   // Keep the previous print underneath the wipe. Only fetch an extra photo
   // on demand, and never clear the displayed one while it loads.
   const layers = [...new Set([print.previous, current, requested])].filter((i) => i < count)
@@ -46,11 +59,32 @@ function DatePreview({
       href={'#/dates/' + date}
       className="ar-preview"
       aria-current={marked || undefined}
+      data-sample={current > 0 || at > 0 ? at : undefined}
+      aria-keyshortcuts={count > 1 ? 'ArrowLeft ArrowRight' : undefined}
+      aria-description={
+        count > 1 ? '左右方向键预览，第 ' + (current + 1) + ' 张，共 ' + count + ' 张预览' : undefined
+      }
+      onKeyDown={(e) => {
+        if (
+          e.defaultPrevented ||
+          count < 2 ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.shiftKey ||
+          e.nativeEvent.isComposing
+        )
+          return
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        request((requested + count + (e.key === 'ArrowRight' ? 1 : -1)) % count)
+      }}
       onPointerDown={(e) => {
+        clearTimeout(swipe.current.pending)
         dragged.current = false
         touch.current = null
         if (e.pointerType !== 'touch' || !e.isPrimary || count === 1) return
-        touch.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+        touch.current = { x: e.clientX, y: e.clientY, id: e.pointerId, since: e.timeStamp }
         e.currentTarget.setPointerCapture(e.pointerId)
       }}
       onPointerCancel={() => (touch.current = null)}
@@ -61,15 +95,51 @@ function DatePreview({
         const dx = e.clientX - start.x
         const dy = e.clientY - start.y
         dragged.current = Math.hypot(dx, dy) > 10
-        if (Math.abs(dx) > Math.max(22, Math.abs(dy) * 1.4))
+        if (Math.abs(dx) > Math.max(22, Math.abs(dy) * 1.4)) {
+          swipe.current.at = e.timeStamp
           request((requested + count + (dx < 0 ? 1 : -1)) % count)
+          return
+        }
+        // Some touch browsers consume the first tap following a horizontal
+        // fling. Give the native click priority, then recover only an unmoved,
+        // brief tap on this same preview. A scroll, long press or pinch cancels.
+        if (
+          dragged.current ||
+          e.timeStamp - swipe.current.at > 1200 ||
+          e.timeStamp - start.since > 440 ||
+          e.defaultPrevented ||
+          e.altKey ||
+          e.metaKey ||
+          e.shiftKey ||
+          e.ctrlKey
+        )
+          return
+        const el = sheet.current,
+          x = e.clientX,
+          y = e.clientY
+        if (!el?.contains(document.elementFromPoint(x, y))) return
+        swipe.current.at = -Infinity
+        const top = scrollY
+        swipe.current.pending = window.setTimeout(() => {
+          if (
+            el.isConnected &&
+            !document.hidden &&
+            Math.abs(top - scrollY) < 2 &&
+            el.contains(document.elementFromPoint(x, y))
+          ) {
+            el.click()
+            dragged.current = true
+          }
+        }, 94)
       }}
       onClick={(e) => {
+        clearTimeout(swipe.current.pending)
         if (dragged.current && e.detail) e.preventDefault()
       }}
       onPointerMove={(e) => {
         if (count === 1 || e.pointerType === 'touch') return
-        const bounds = e.currentTarget.getBoundingClientRect()
+        const bounds = sheet.current?.getBoundingClientRect()
+        if (!bounds || e.clientY < bounds.top || e.clientY > bounds.bottom) return
         const x = (e.clientX - bounds.left) / bounds.width
         request(Math.max(0, Math.min(count - 1, Math.floor(x * count))))
       }}
@@ -77,25 +147,33 @@ function DatePreview({
         if (e.pointerType !== 'touch') request(0)
       }}
     >
-      <span className="ar-frame">
-        {layers.map((i) => (
-          <img
-            key={frames[i].id}
-            data-photo={frames[i].id}
-            className={i === current && i !== print.previous ? 'ar-skim' : undefined}
-            hidden={i !== current && i !== print.previous}
-            {...preview(frames[i], sizes)}
-            onLoad={() => {
-              if (i === requested && i !== current) setPrint({ previous: current, current: i })
-            }}
-            onError={() => {
-              if (i === requested) setFrame(current)
-            }}
-            loading={i === current ? 'lazy' : 'eager'}
-            decoding="async"
-            alt=""
-          />
-        ))}
+      <span className="ar-frame" ref={sheet}>
+        {near &&
+          layers.map((i) => (
+            <TileProof
+              photo={frames[i]}
+              key={frames[i].id}
+              data-photo={frames[i].id}
+              data-print-source={i === current ? frames[i].id : undefined}
+              className={i === current && i !== print.previous ? 'ar-skim' : undefined}
+              hidden={i !== current && i !== print.previous}
+              {...preview(frames[i], sizes)}
+              onLoad={(e) => {
+                if (i === 0 && i === current && i === print.previous && !history.state?.y)
+                  e.currentTarget.setAttribute('data-negative', '')
+                if (i === requested && i !== current) setPrint({ previous: current, current: i })
+              }}
+              onAnimationEnd={(e) => {
+                if (e.animationName === 'ar-reveal') e.currentTarget.removeAttribute('data-negative')
+              }}
+              onError={() => {
+                if (i === requested) setFrame(current)
+              }}
+              loading={i === current ? 'lazy' : 'eager'}
+              decoding="async"
+              alt=""
+            />
+          ))}
         {count > 1 && (
           <span className="ar-meter" aria-hidden>
             {frames.map((p, i) => (
@@ -193,7 +271,7 @@ function MonthStrip({
             aria-pressed={filter === month}
             onClick={() => select(month)}
           >
-            <Proof
+            <TileProof
               photo={entries.get(month)!}
               src={entries.get(month)!.thumb}
               data-photo={entries.get(month)!.id}
@@ -355,6 +433,8 @@ export function Archive({ photos, open, selection, reading }: Props) {
     <DateIndex groups={groups} dates={dates} />
   ) : selection === 'year' ? (
     <Annual groups={groups} dates={dates} />
+  ) : selection === 'train' ? (
+    <Train groups={groups} dates={dates} open={open} />
   ) : paired ? (
     <LightTable key={selection} day={selection} groups={groups} dates={dates} open={open} />
   ) : (
@@ -368,14 +448,37 @@ export function Archive({ photos, open, selection, reading }: Props) {
       className="archive-visit"
       onClick={(e) => {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-        const destination = (e.target as Element).closest('a')?.hash
-        if (!destination || !/^#\/dates\/\d{4}-\d\d-\d\d$/.test(destination)) return
+        const link = (e.target as Element).closest('a')
+        const destination = link?.hash
+        if (!link || !destination || !/^#\/dates\/\d{4}-\d\d-\d\d$/.test(destination)) return
         const origin = history.state?.dateParent || location.hash
-        if (!['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)) return
+        if (!isDateIndex(origin)) return
         e.preventDefault()
+        const day = destination.slice(-10)
+        const at = Number(link.dataset.sample)
+        const calendar = link.classList.contains('ar-preview')
+        const sample =
+          (calendar || origin === '#/dates') &&
+          origin === location.hash &&
+          Number.isInteger(at) &&
+          groups.get(day)?.[at]
+            ? { day, at }
+            : undefined
         if (origin === location.hash)
-          history.replaceState({ ...history.state, diaryDay: destination.slice(-10) }, '')
-        present(destination, { dateParent: origin, dateDepth: (history.state?.dateDepth || 0) + 1 }, true)
+          history.replaceState({ ...history.state, diaryDay: day, diarySample: sample }, '')
+        // A click on the preview follows the selected print. The separate date
+        // link keeps its ordinary meaning and opens the entire day from the top.
+        // Touch capture retargets the click to the whole link. Resolve
+        // its actual hit on the picture separately from the date below.
+        const frame = calendar && link.querySelector('.ar-frame')?.getBoundingClientRect()
+        const fromPhoto = frame && (!e.detail || (e.clientY >= frame.top && e.clientY <= frame.bottom))
+        const dayPick = link.classList.contains('dial-print') || fromPhoto ? sample?.at : undefined
+        present(
+          destination,
+          { dateParent: origin, dateDepth: (history.state?.dateDepth || 0) + 1, dayPick },
+          true,
+          dayPick === undefined ? undefined : carrySample(link),
+        )
       }}
     >
       {content}

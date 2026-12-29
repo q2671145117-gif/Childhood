@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } 
 import { CalendarDays, ChevronDown, Scan } from 'lucide-react'
 import type { GalleryProps, Photo } from './types'
 import { Sky, Weather } from './Sky'
+import { preparePaperGrain } from './paperGrain'
 import { GalleryPrint } from './GalleryPrint'
 import { FrameSteps } from './ExhibitTools'
 import { useTrack, clamp, mod, quiet } from './useTrack'
@@ -158,14 +159,28 @@ export default function DryingLine({ photos, open }: GalleryProps) {
     observer.observe(el)
     measure()
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    let density = 0
+    let resolution: MediaQueryList | undefined
+    let clearGrain: (() => void) | undefined
     const rest = () => {
       room.toggleAttribute('data-resting', document.hidden)
       if (document.hidden || motion.matches) breeze.current.forEach((a) => a.cancel())
+      const next = motion.matches ? 0 : window.devicePixelRatio || 1
+      if (next === density || (document.hidden && !motion.matches)) return
+      resolution?.removeEventListener('change', rest)
+      clearGrain?.()
+      density = next
+      // Moving between displays may change density without resizing the stage.
+      resolution = density ? matchMedia('(resolution: ' + density + 'dppx)') : undefined
+      resolution?.addEventListener('change', rest)
+      clearGrain = density ? preparePaperGrain(el, density) : undefined
     }
     rest()
     document.addEventListener('visibilitychange', rest)
     motion.addEventListener('change', rest)
     return () => {
+      resolution?.removeEventListener('change', rest)
+      clearGrain?.()
       observer.disconnect()
       document.removeEventListener('visibilitychange', rest)
       motion.removeEventListener('change', rest)

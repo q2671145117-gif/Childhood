@@ -416,6 +416,7 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
       schedule()
     })
     const watch = new MutationObserver(schedule)
+    watch.observe(area, { attributeFilter: ['inert'] })
     watch.observe(area.parentElement!, { attributeFilter: ['class'] })
     if (nav) watch.observe(nav, { attributeFilter: ['class'] })
     observer.observe(area)

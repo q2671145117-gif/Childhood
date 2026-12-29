@@ -1,16 +1,24 @@
-import { Proof } from './Proof'
-import { useMemo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, useMemo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, ScrollText, Search } from 'lucide-react'
+import { TileProof } from './ProofLoss'
+import { canPrefetch } from './network'
+import { quiet } from './useTrack'
 import type { GalleryProps, Person, Photo } from './types'
+import { Signature } from './Signature'
+import { leafCredit } from './leafCredit'
 import { growthBooks, type BookGroup } from './cloud/catalog'
 import { sceneStyle, Presentation, Scenes } from './scene'
 import { dateCover, formatted } from './days'
 import { Back, Empty, More, groupByDay, preview, useView } from './archiveTools'
 import { GrowthReel, Sprout } from './GrowthReel'
 import Album, { BookLight } from './Album'
+import { Herbarium } from './Herbarium'
+import { ReadingButterfly } from './ReadingButterfly'
+import './reading.css'
 type Props = GalleryProps & { selection: string }
 const childRoute = (id: string) => '#/growth/' + encodeURIComponent(id)
-type JournalInfo = Pick<Person, 'name' | 'wish' | 'letter' | 'entries'>
+type JournalInfo = Pick<Person, 'name' | 'wish' | 'letter' | 'entries'> &
+  Partial<Pick<Person, 'id' | 'published'>>
 function summary(person: JournalInfo, photos: Photo[]) {
   if (photos.length) return photos.length + ' 张照片'
   return person.entries?.length ? person.entries.length + ' 则手记' : '成长寄语'
@@ -20,7 +28,46 @@ function bookYears(person: JournalInfo, photos: Photo[]) {
   return [...new Set([...photos, ...(person.entries ?? [])].map((p) => p.date.slice(0, 4)))].sort()
 }
 
-function Book({ person, photos }: BookGroup) {
+// Keep the cloth colour through a search, a direct visit and a change of view.
+const linen = ['#c98632', '#518586', '#aa5541', '#6f7950']
+type BoundBook = BookGroup & { cloth: string }
+
+// Native lazy loading can fetch five rows ahead on a phone. Allow about one
+// on a metered connection and two on a fast one. Once a cover is reached,
+// leave it on the shelf so scrolling back costs no additional request.
+function watchCovers(count: number) {
+  const metered = !canPrefetch()
+  if ((!metered && count <= 8) || !('IntersectionObserver' in window)) return
+  const covers = new WeakMap<Element, () => void>()
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) covers.get(entry.target)?.()
+      }
+    },
+    { rootMargin: metered ? '240px 0px' : '600px 0px' },
+  )
+  return (cover: Element, show: () => void) => {
+    covers.set(cover, show)
+    observer.observe(cover)
+    return () => {
+      covers.delete(cover)
+      observer.unobserve(cover)
+    }
+  }
+}
+const Book = memo(function Book({
+  person,
+  photos,
+  cloth,
+  firstOnShelf,
+  watch,
+  lead,
+}: BoundBook & { firstOnShelf: boolean; watch: ReturnType<typeof watchCovers>; lead: boolean }) {
+  const [peek, reveal] = useState(false)
+  const jacket = useRef<HTMLSpanElement>(null)
+  const [waiting, defer] = useState(!!watch && !lead)
+  const [printed, expose] = useState(false)
   const years = bookYears(person, photos)
   const first = years[0]
   const last = years.at(-1)
@@ -31,35 +78,136 @@ function Book({ person, photos }: BookGroup) {
     portraits[0] ??
     photos.at(-1)
   const inside = photos.find((p) => p !== cover)
+  const dated = (inside ?? cover)?.date ?? person.entries?.[0]?.date
+  useLayoutEffect(() => {
+    if (!waiting || !cover) return
+    if (lead || !watch) return defer(false)
+    return watch(jacket.current!, () => defer(false))
+  }, [watch, waiting, cover, lead])
+  const finish = watch && !printed ? () => expose(true) : undefined
+  function approach() {
+    // Request the tucked-away print only for the volume being reached for.
+    if (!peek && inside && !quiet() && canPrefetch()) reveal(true)
+  }
   return (
-    <a className="ar-book" href={childRoute(person.id)}>
+    <a
+      className="ar-book"
+      href={childRoute(person.id)}
+      style={sceneStyle({ '--book-thread': cloth })}
+      onFocus={(e) => {
+        if (waiting) defer(false)
+        if (e.currentTarget.matches(':focus-visible')) approach()
+      }}
+      onPointerEnter={(e) => {
+        if (!e.isPrimary || quiet()) return
+        e.currentTarget.dataset.reached = e.pointerType
+        if (e.pointerType !== 'touch') approach()
+      }}
+      onPointerMove={(e) => {
+        if (!e.isPrimary || e.pointerType === 'touch' || !e.currentTarget.hasAttribute('data-reached')) return
+        const { left, width } = e.currentTarget.getBoundingClientRect()
+        e.currentTarget.style.setProperty('--reach', ((e.clientX - left) / width).toFixed(2))
+      }}
+      onPointerLeave={(e) => {
+        delete e.currentTarget.dataset.reached
+        e.currentTarget.style.removeProperty('--reach')
+      }}
+    >
       <span className="ar-binding" aria-hidden>
+        {firstOnShelf && (
+          <span className="shelf-flowers">
+            <Herbarium />
+            <ReadingButterfly />
+          </span>
+        )}
         <span className="ar-paper">
-          {inside && <Proof photo={inside} loading="lazy" src={inside.thumb} alt="" />}
-        </span>
-        <span className="ar-cover">
-          {cover ? (
-            <img loading="lazy" {...preview(cover, '(max-width: 740px) 42vw, 24vw')} alt="" />
+          {peek && inside ? (
+            <TileProof photo={inside} src={inside.thumb} alt="" draggable={false} />
           ) : (
-            <span className="ar-book-title">{person.entries?.length ? '手记' : '寄语'}</span>
+            <span className="shelf-date">
+              <Sprout />
+              {dated && formatted(dated)}
+            </span>
           )}
+        </span>
+        <span
+          ref={jacket}
+          className="ar-cover"
+          onTransitionEnd={(e) => {
+            // A quick tap or scroll never needs to load the inside page.
+            if (e.target === e.currentTarget && e.currentTarget.closest('[data-reached="touch"]')) approach()
+          }}
+        >
+          {cover && !waiting && (
+            <TileProof
+              photo={cover}
+              loading={watch ? 'eager' : 'lazy'}
+              {...preview(cover, '(max-width: 920px) 40vw, 20vw')}
+              alt=""
+              draggable={false}
+              onLoad={finish}
+              onError={finish}
+            />
+          )}
+          {(!cover || (watch && !printed)) && (
+            <span className="shelf-inscription">
+              <Sprout />
+              {cover ? first : person.entries?.length ? '手记' : '寄语'}
+            </span>
+          )}
+          <span className="shelf-spine" />
         </span>
       </span>
       <span className="ar-book-title">{person.name}</span>
       <span className="ar-years">
-        {first && (first === last ? first : first + ' — ' + last) + '　/　'}
-        {photos.length ? photos.length + ' 张' : summary(person, photos)}
+        {first && (first === last ? first : first + ' — ' + last) + ' / '}
+        <span>{photos.length ? photos.length + ' 张' : summary(person, photos)}</span>
       </span>
     </a>
   )
+})
+
+// Book searches can contain a name. Keep them only for this document's
+// recent visits. History needs just a handle and enough rows to restore y.
+const shelfSearches = new Map<string, string>()
+const batch = 24
+function visitShelf() {
+  const path = location.hash
+  const { shelfVisit, shelfLimit, archiveView } = history.state ?? {}
+  const prior = archiveView?.hash === path ? archiveView : undefined
+  const key =
+    typeof shelfVisit === 'string' && shelfSearches.has(shelfVisit)
+      ? shelfVisit
+      : crypto.getRandomValues(new Uint32Array(2)).join('-')
+  const filter = shelfSearches.get(key) ?? prior?.filter
+  const limit = Number(shelfLimit ?? prior?.limit)
+  return {
+    path,
+    key,
+    filter: typeof filter === 'string' ? filter : '',
+    limit: Number.isSafeInteger(limit) && limit >= batch ? limit : batch,
+  }
 }
 
-function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
+function Shelf({ volumes }: { volumes: BoundBook[] }) {
   const present = useContext(Presentation)
-  const { limit, more, filter, select } = useView(24)
-  const books = [...groups.values()].filter(({ person }) =>
-    person.name.toLowerCase().includes(filter.trim().toLowerCase()),
-  )
+  const [watch] = useState(() => watchCovers(volumes.length))
+  const [{ path, key, filter, limit }, update] = useState(visitShelf)
+  useLayoutEffect(() => {
+    if (location.hash !== path || history.state?.light) return
+    shelfSearches.delete(key)
+    shelfSearches.set(key, filter)
+    if (shelfSearches.size > 24) shelfSearches.delete(shelfSearches.keys().next().value!)
+    const saved = history.state
+    if (saved?.shelfVisit === key && saved.shelfLimit === limit && saved.archiveView?.hash !== path) return
+    const state = { ...saved, shelfVisit: key, shelfLimit: limit }
+    // Remove any plain-text filter left by the former shared archive view.
+    if (state.archiveView?.hash === path) delete state.archiveView
+    history.replaceState(state, '')
+  }, [path, key, filter, limit])
+  const atTop = (history.state?.y ?? 0) < innerHeight
+  const query = filter.trim().toLowerCase()
+  const books = volumes.filter(({ person }) => person.name.toLowerCase().includes(query))
   return (
     <section
       className="ar ar-shelf"
@@ -67,9 +215,11 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
         const link = (e.target as HTMLElement).closest('a[href^="#/growth/"]') as HTMLAnchorElement | null
         if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
         e.preventDefault()
+        link.dataset.opening = ''
         present(link.hash, { bookShelf: true }, true)
       }}
     >
+      <div className="album-table" aria-hidden />
       <BookLight />
       <div className="ar-bar">
         <div>
@@ -81,7 +231,9 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
         </div>
         <div className="shelf-index">
           <a href="#/growth/all/album">
-            <BookOpen size={18} strokeWidth={1.36} />
+            <span className="shelf-volume" aria-hidden>
+              <Sprout />
+            </span>
             时光合辑
           </a>
           <label className="ar-search">
@@ -90,19 +242,26 @@ function Shelf({ groups }: { groups: Map<string, BookGroup> }) {
               aria-label="查找小朋友"
               placeholder="查找小朋友"
               type="search"
+              autoComplete="off"
               value={filter}
-              onChange={(e) => select(e.target.value)}
+              onChange={(e) => update({ path, key, filter: e.target.value, limit: batch })}
             />
           </label>
         </div>
       </div>
       <div className="ar-books">
-        {books.slice(0, limit).map((book) => (
-          <Book key={book.person.id} {...book} />
+        {books.slice(0, limit).map((book, i) => (
+          <Book key={book.person.id} {...book} firstOnShelf={i === 0} watch={watch} lead={atTop && i < 4} />
         ))}
       </div>
-      {!books.length && <p className="ar-missing">没有找到这本小册。</p>}
-      {books.length > limit && <More load={more} />}
+      {!books.length && (
+        <p className="ar-missing" role="status">
+          没有找到这本小册。
+        </p>
+      )}
+      {books.length > limit && (
+        <More load={() => update((view) => ({ ...view, limit: view.limit + batch }))} />
+      )}
     </section>
   )
 }
@@ -111,12 +270,14 @@ function Journal({
   photos,
   open,
   person,
+  cloth,
   base,
   shared = false,
   shelf = true,
   roll,
 }: GalleryProps & {
   person: JournalInfo
+  cloth?: string
   base: string
   shared?: boolean
   shelf?: boolean
@@ -144,7 +305,12 @@ function Journal({
   const moments = active ? photos.filter((p) => p.date.startsWith(active)) : photos
   // Written entries have their own dates; only photo indices belong in the viewer.
   const pages = [
-    ...moments.map((photo, index) => ({ date: photo.date, photo, index })),
+    ...moments.map((photo, index) => ({
+      date: photo.date,
+      photo,
+      index,
+      by: shared ? undefined : leafCredit(photo, person),
+    })),
     ...notes.filter((n) => n.date.startsWith(active)).map((note, index) => ({ ...note, index })),
   ].sort((a, b) => a.date.localeCompare(b.date))
   const photoRoll = shared ? '#/growth/all/diary' : base + '/journal'
@@ -231,6 +397,7 @@ function Journal({
     return (
       <Album
         name={person.name}
+        cloth={cloth}
         pages={all}
         shared={shared}
         back={shelf && <Back compact />}
@@ -306,10 +473,13 @@ function Journal({
                     height={p.height}
                   />
                 </button>
-                <a className="ar-shoot-day" href={'#/dates/' + p.date} aria-label={'查看拍摄日 ' + p.date}>
-                  <time dateTime={p.date}>{formatted(p.date)}</time>
-                  <ArrowUpRight size={15} aria-hidden />
-                </a>
+                <div className="leaf-record">
+                  <a className="ar-shoot-day" href={'#/dates/' + p.date} aria-label={'查看拍摄日 ' + p.date}>
+                    <time dateTime={p.date}>{formatted(p.date)}</time>
+                    <ArrowUpRight size={15} aria-hidden />
+                  </a>
+                  <Signature by={page.by} />
+                </div>
                 <h2>{p.title}</h2>
                 {p.caption && <p>{p.caption}</p>}
               </article>
@@ -358,11 +528,18 @@ export default function Growth({
   people,
   reading,
 }: Props & { people?: Person[]; reading?: string }) {
-  const groups = useMemo(() => growthBooks(photos, people), [photos, people])
-  if (!selection && groups.size) return <Shelf groups={groups} />
+  const volumes = useMemo(
+    () =>
+      [...growthBooks(photos, people).values()].map((book, i) => ({
+        ...book,
+        cloth: linen[i % linen.length],
+      })),
+    [photos, people],
+  )
+  if (!selection && volumes.length) return <Shelf volumes={volumes} />
   if (!selection || (selection === 'all' && ['album', 'diary'].includes(reading || '')))
-    return <SharedJournal photos={photos} open={open} shelf={!!groups.size} roll={reading === 'diary'} />
-  const group = groups.get(selection)
+    return <SharedJournal photos={photos} open={open} shelf={!!volumes.length} roll={reading === 'diary'} />
+  const group = volumes.find(({ person }) => person.id === selection)
   return group ? (
     <Journal
       key={selection}

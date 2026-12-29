@@ -4,9 +4,13 @@ import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, LayoutGrid, Maximize, Pause, Play, RotateCcw, X } from 'lucide-react'
 import type { GalleryProps, Person, Photo } from './types'
 import { canPrefetch } from './network'
+import { Signature } from './Signature'
+import type { Attribution } from './leafCredit'
 import './growth.css'
 
-export type Page = { date: string } & ({ photo: Photo; index: number } | { text: string; heading?: string })
+export type Page = { date: string } & (
+  { photo: Photo; index: number; by?: Attribution } | { text: string; heading?: string }
+)
 type Props = GalleryProps & Pick<Person, 'name' | 'wish' | 'letter'> & { pages: Page[] }
 
 export function Sprout() {
@@ -93,7 +97,10 @@ function Frame({
       )}
       <div className="reel-copy" key={visible ? 'active' : 'idle'}>
         {page.date ? (
-          <time dateTime={page.date}>{page.date.replaceAll('-', ' . ')}</time>
+          <div className="leaf-record">
+            <time dateTime={page.date}>{page.date.replaceAll('-', ' . ')}</time>
+            {'photo' in page && <Signature by={page.by} />}
+          </div>
         ) : (
           <span>成长寄语</span>
         )}
@@ -120,6 +127,95 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 // A fixed number of proofs keeps the same spread when the device rotates.
 // Browsing the catalogue never seeks the player or requests full-size images.
 const proofs = 12
+
+// Keep the stage and its image requests still while the reader moves the scale.
+function Timeline({
+  pages,
+  grouped,
+  position,
+  end,
+  playing,
+  pause,
+  advance,
+}: Pick<Props, 'pages'> & {
+  grouped: boolean
+  position: number
+  end: number
+  playing: boolean
+  pause: () => void
+  advance: (position: number) => void
+}) {
+  const pointer = useRef<number | null>(null)
+  const [held, hold] = useState<number | null>(null)
+  const step = Math.min(held ?? position, end)
+  const label = pages[grouped ? step * proofs : step].date || '成长寄语'
+  const total = String(end + 1).padStart(2, '0')
+  const progress = (step / end) * 100 + '%'
+  function finish() {
+    pointer.current = null
+    hold(null)
+  }
+  // The native range can still send input after Escape or a focus change.
+  // Discard the preview but remember the pointer until it actually lifts.
+  function discard() {
+    hold(null)
+  }
+  useEffect(() => {
+    window.addEventListener('blur', discard)
+    return () => window.removeEventListener('blur', discard)
+  }, [])
+  return (
+    <>
+      <div className="reel-timeline" data-held={held !== null || undefined}>
+        <div style={{ width: progress }} />
+        {!grouped && <TimelineMarks pages={pages} />}
+        <input
+          type="range"
+          min={0}
+          max={end}
+          value={step}
+          aria-label={grouped ? '选择目录分组' : '放映进度'}
+          aria-valuetext={grouped ? '第' + (step + 1) + '组' : label + '，第' + (step + 1) + '页'}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return
+            pointer.current = e.pointerId
+            e.currentTarget.focus({ preventScroll: true })
+            pause()
+            hold(position)
+          }}
+          onChange={(e) => {
+            const value = e.currentTarget.valueAsNumber
+            if (pointer.current === null) advance(value)
+            else if (held !== null) hold(value)
+          }}
+          onPointerUp={(e) => {
+            if (pointer.current !== e.pointerId) return
+            if (held !== null) advance(e.currentTarget.valueAsNumber)
+            finish()
+          }}
+          onPointerCancel={finish}
+          onLostPointerCapture={finish}
+          onBlur={discard}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || held === null) return
+            e.preventDefault()
+            e.stopPropagation()
+            discard()
+          }}
+        />
+        {held !== null && (
+          <output aria-hidden style={{ left: 'clamp(52px, ' + progress + ', 100% - 52px)' }}>
+            {label.replaceAll('-', ' . ')}
+          </output>
+        )}
+      </div>
+      <span aria-live={playing || held !== null ? 'off' : 'polite'}>
+        {String(step + 1).padStart(total.length, '0')} <b>/</b> {total}
+      </span>
+    </>
+  )
+}
+
 function ContactSheet({
   pages,
   sheet,
@@ -228,7 +324,6 @@ function Player({ pages, photos, open, name }: Props) {
     open(photos, i)
   }
   const playingNow = playing && !finished
-  const label = page.date || '成长寄语'
   const advance = sheet === null ? seek : browse
   const position = sheet ?? index
   const end = sheet === null ? last : lastSheet
@@ -315,7 +410,7 @@ function Player({ pages, photos, open, name }: Props) {
               正在加载照片…
             </span>
           )}
-          {Array.from(new Set([outgoing, current, index, canPrefetch() ? index + 1 : -1]))
+          {Array.from(new Set([outgoing, current, index, playingNow && canPrefetch() ? index + 1 : -1]))
             .sort((a, b) => a - b)
             .map((i) => {
               const item = pages[i]
@@ -384,24 +479,15 @@ function Player({ pages, photos, open, name }: Props) {
               <ArrowRight />
             </button>
           </div>
-          <div className="reel-timeline">
-            <div style={{ width: (position / end) * 100 + '%' }} />
-            {sheet === null && <TimelineMarks pages={pages} />}
-            <input
-              type="range"
-              min={0}
-              max={end}
-              value={position}
-              aria-label={sheet === null ? '放映进度' : '选择目录分组'}
-              aria-valuetext={
-                sheet === null ? label + '，第' + (index + 1) + '页' : '第' + (sheet + 1) + '组'
-              }
-              onChange={(e) => advance(e.currentTarget.valueAsNumber)}
-            />
-          </div>
-          <span aria-live={playingNow ? 'off' : 'polite'}>
-            {String(position + 1).padStart(2, '0')} <b>/</b> {String(end + 1).padStart(2, '0')}
-          </span>
+          <Timeline
+            pages={pages}
+            grouped={sheet !== null}
+            position={position}
+            end={end}
+            playing={playingNow}
+            pause={() => setPlaying(false)}
+            advance={advance}
+          />
         </div>
       )}
     </dialog>,

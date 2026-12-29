@@ -431,6 +431,23 @@ try {
     assert(await nextPair.evaluate((button) => button === document.activeElement))
     await page.keyboard.press('ArrowLeft')
     assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
+    // A normal visit follows the visible print into the corresponding
+    // exhibition. Back still returns to this pair, on both layouts.
+    for (const room of ['teacher', 'kids']) {
+      const link = get('.duet-link[href="#/' + room + '"]')
+      const source = await link.evaluate(
+        (el) => el.closest('figure').querySelector('[data-print-source]').dataset.printSource,
+      )
+      assert(source)
+      await link.click()
+      const chosen = get('main [aria-current=true] img[data-print-source]')
+      await chosen.waitFor()
+      assert.equal(await chosen.getAttribute('data-print-source'), source)
+      assert.equal(new URL(page.url()).hash, '#/' + room)
+      await page.goBack()
+      await check('.duets')
+      assert.equal(await get('.duet-print .present img').getAttribute('alt'), '踩到彩虹了')
+    }
     await get('.ribbon').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await check('[aria-label="播放长卷"]')
     assert.equal(await get('.ribbon').getAttribute('data-phase'), 'ready')

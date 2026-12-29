@@ -235,7 +235,7 @@
     top: 87%;
   }
 }
-.reading .evening *,
+.reading .evening[inert] *,
 .evening[data-resting] *,
 .future:has(.evening[data-resting]) .mail-hover {
   animation-play-state: paused;

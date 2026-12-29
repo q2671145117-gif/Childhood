@@ -1,0 +1,249 @@
+/* A bookmark travelling down the blank edge of a long contact sheet. */
+.print-index {
+  position: relative;
+}
+.index-ruler {
+  --mark: #c46642;
+  --sky: #65a5bc;
+  --dusk: #fce7b3;
+  --lake: #9fc6c4;
+  --far: #a2b9a1;
+  --hill: #759b80;
+  --meadow: #d0c765;
+  --forest: #327468;
+  --foliage: #66a349;
+  position: absolute;
+  z-index: 2;
+  right: max(2px, calc(var(--edge) / 2 - 23px));
+  bottom: 0;
+  height: var(--space);
+  width: clamp(26px, calc(var(--edge) - 6px), 46px);
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.index-ruler[data-season='0'] {
+  --sky: #9aa7bf;
+  --dusk: #f9e2d5;
+  --lake: #c0d8db;
+  --far: #ecebe3;
+  --hill: #8ca7ad;
+  --meadow: #fdfdf9;
+  --forest: #c2d6da;
+  --foliage: #e1ede9;
+}
+.index-ruler[data-season='1'] {
+  --sky: #90c7d0;
+  --dusk: #fff2d0;
+  --lake: #acced3;
+  --hill: #93ad86;
+  --meadow: #c4cd7d;
+  --forest: #5d967a;
+  --foliage: #ed9d9b;
+}
+.index-ruler[data-season='3'] {
+  --sky: #8faebe;
+  --dusk: #ffcd8d;
+  --lake: #dbbc95;
+  --far: #d39e67;
+  --hill: #b57846;
+  --meadow: #e5b14c;
+  --forest: #905538;
+  --foliage: #e3733e;
+}
+.index-ruler > input {
+  inset: 0;
+  margin: 0;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  writing-mode: vertical-lr;
+  opacity: 0;
+  pointer-events: none;
+}
+.ruler-ticks {
+  position: absolute;
+  right: 50%;
+  width: 1px;
+  top: 19px;
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
+  pointer-events: none;
+}
+.ruler-ticks > i {
+  position: absolute;
+  inset: 0 -5px 0 -4px;
+  background:
+    repeating-linear-gradient(#704f2a 0 1px, transparent 1px 35px) right/10px 100% no-repeat,
+    repeating-linear-gradient(#805d3d 0 1px, transparent 1px 7px) right/4px 100% no-repeat;
+  opacity: 0.31;
+  transition: opacity 0.32s;
+}
+.ruler-mark {
+  position: absolute;
+  width: 14px;
+  height: 33px;
+  top: calc(var(--at) * 100%);
+  left: 50%;
+  translate: -50% -50%;
+  background: var(--mark);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
+  border-radius: 1.5px 1.5px 0 0;
+  cursor: grab;
+  transition:
+    scale 0.28s cubic-bezier(0.2, 0.75, 0.1, 1),
+    top 0.17s ease-out;
+}
+.ruler-mark:before {
+  content: '';
+  position: absolute;
+  inset: 12px 4px auto;
+  height: 3px;
+  border-block: 1px solid #fffef8e6;
+}
+.ruler-post {
+  position: absolute;
+  top: clamp(31px, calc(var(--at) * 100%), 100% - 29px);
+  right: 21px;
+  translate: 0 -50%;
+  transform-origin: right center;
+  display: flex;
+  align-items: center;
+  padding: 10px 19px 10px 11px;
+  gap: 15px;
+  white-space: nowrap;
+  background: radial-gradient(ellipse at 10% 20%, #fffdf5, transparent 84%), #f9f2df;
+  box-shadow:
+    0 4px 14px #301c103b,
+    0 14px 40px #43280f2e;
+  border: 1px solid #fffcef;
+  outline: 1px solid #b29d753a;
+  outline-offset: -5px;
+  border-radius: 2px;
+  color: #48382b;
+  transform: translate(8px) scale(0.94) rotate(-2deg);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    transform 0.27s ease,
+    visibility 0s 0.27s;
+}
+.ruler-stamp {
+  background: radial-gradient(circle, transparent 1.5px, #fff 1.95px) 3px 3px/6px 6px;
+  height: 64px;
+  width: 76px;
+  box-shadow: 0 0 0 1px #8b704320;
+  padding: 5px;
+  rotate: -3deg;
+  position: relative;
+}
+.ruler-land {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ruler-land * {
+  transition:
+    fill 0.28s,
+    stop-color 0.28s;
+}
+.ruler-land circle {
+  translate: calc(5px - var(--at) * 36px) calc(9px - var(--at) * 18px);
+}
+.ruler-stamp::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  bottom: -2px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #79483aa3;
+  border-radius: 50%;
+  outline: 1px solid #79483a80;
+  outline-offset: -4px;
+  background: linear-gradient(
+      0deg,
+      transparent 39%,
+      #79483a99 39% 43%,
+      transparent 43% 58%,
+      #79483a99 58% 62%,
+      transparent 62%
+    )
+    center/22px 22px no-repeat;
+  rotate: -18deg;
+}
+.ruler-post time {
+  display: block;
+  letter-spacing: 0.045em;
+  font: 500 15px/1.45 var(--ui);
+}
+.ruler-post span {
+  font: 500 16px/1.1 var(--ui);
+  color: #87674f;
+}
+.ruler-post b {
+  font: 600 27px/1.1 var(--roman);
+  color: #993d25;
+}
+.index-ruler:is([data-holding], :focus-within) .ruler-ticks > i {
+  opacity: 0.68;
+}
+.index-ruler:is([data-holding], :has(:focus-visible)) .ruler-post {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.18s,
+    transform 0.28s cubic-bezier(0.21, 0.72, 0.23, 1);
+}
+.index-ruler[data-holding] {
+  cursor: grabbing;
+}
+.index-ruler[data-holding] .ruler-mark {
+  scale: 1.15;
+  transition: scale 0.18s;
+}
+.index-ruler:has(:focus-visible) {
+  outline: 2px solid #a87842;
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .index-ruler:hover .ruler-mark {
+    scale: 1.12;
+  }
+  .index-ruler:not([data-holding]):hover .ruler-post {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.18s 0.12s,
+      transform 0.25s 0.12s;
+  }
+}
+@media (max-width: 600px) {
+  .index-ruler {
+    right: 0;
+    width: 26px;
+  }
+  .ruler-ticks {
+    right: calc(var(--edge) / 2);
+  }
+  .ruler-mark {
+    width: 11px;
+    height: 29px;
+  }
+  .ruler-mark:before {
+    inset: 10px 2px auto;
+  }
+  .ruler-ticks > i {
+    opacity: 0.23;
+  }
+}
+.ruler-post small {
+  display: block;
+  color: #825535;
+  font: 400 11px/1.5 var(--ui);
+  letter-spacing: 0.09em;
+}

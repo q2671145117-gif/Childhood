@@ -174,6 +174,49 @@ async function run(browser, width, height, reducedMotion) {
     await one('.ar-back').click()
     await one('.ar-calendar').waitFor()
     assert.equal(await month.inputValue(), '2026-04')
+    const visit = one('.ar-preview[href="#/dates/2026-04-18"]')
+    const frame = visit.locator('.ar-frame')
+    const thumb = (i) => frame.locator('img[data-print-source="2026-04-18-' + i + '"]')
+    await frame.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await thumb(0).waitFor()
+    await page.waitForFunction(
+      (el) => {
+        const r = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x + r.width * 0.94, r.y + r.height / 2))
+      },
+      await frame.elementHandle(),
+    )
+    if (mobile) await gesture(frame, 0.2, 0.8)
+    else {
+      const rect = await frame.boundingBox()
+      await frame.hover({ position: { x: rect.width * 0.96, y: rect.height / 2 } })
+    }
+    await thumb(7).waitFor()
+    const before = await page.evaluate(() => scrollY)
+    await snap('preview')
+    if (mobile) await frame.tap()
+    else {
+      await page.mouse.down()
+      await page.mouse.up()
+    }
+    await one('[data-number="7"][data-located] img[data-print-source="2026-04-18-7"]').waitFor()
+    assert.equal(where(), '#/dates/2026-04-18')
+    await snap('preview-land')
+    await page.goBack()
+    await thumb(7).waitFor()
+    await page.waitForFunction((y) => Math.abs(y - scrollY) < 3, before)
+    assert.deepEqual(await page.evaluate(() => history.state.diarySample), { day: '2026-04-18', at: 7 })
+    await visit.press('ArrowLeft')
+    await thumb(6).waitFor()
+    await visit.press('Enter')
+    await one('[data-number="6"][data-located]').waitFor()
+    await page.goBack()
+    await thumb(6).waitFor()
+    await visit.locator('.ar-date-info').click()
+    await one('.ar-day-head time[datetime="2026-04-18"]').waitFor()
+    assert.equal(await one('[data-located]').count(), 0)
+    await page.goBack()
+    await thumb(6).waitFor()
     if (mobile) {
       assert.equal(await one('.ar-expand').getAttribute('aria-expanded'), 'true')
       await one('.ar-days a[data-day="30"]').tap()

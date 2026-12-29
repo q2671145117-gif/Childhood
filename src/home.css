@@ -238,6 +238,9 @@
   letter-spacing: 0.24em;
   gap: 14px;
 }
+.scroll svg {
+  display: none;
+}
 .scroll i {
   width: 1px;
   height: clamp(36px, 6.2vh, 100px);
@@ -557,10 +560,59 @@
     width: 88%;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px) and (orientation: portrait) {
+  .hero {
+    --low: calc(42px + env(safe-area-inset-bottom));
+  }
   .scroll {
+    justify-content: center;
+    bottom: env(safe-area-inset-bottom);
+    width: 87px;
+    height: 42px;
+  }
+  .scroll span,
+  .scroll i {
     display: none;
   }
+  .scroll svg {
+    display: block;
+    width: 44px;
+    height: 24px;
+    stroke-width: 2.3;
+    filter: drop-shadow(0 1px 3px #091c31b0);
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .scroll svg path {
+    stroke-dasharray: 1;
+    animation: scroll-ink 1s 2.4s ease-out backwards;
+  }
+  .scroll svg path + path {
+    animation-delay: 2.74s;
+  }
+  .scroll svg {
+    animation: scroll-nudge 3.6s 3s ease-in-out infinite;
+  }
+  .hero[data-resting] .scroll svg {
+    animation-play-state: paused;
+  }
+}
+@keyframes scroll-ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes scroll-nudge {
+  0%,
+  54%,
+  100% {
+    translate: 0 -2px;
+  }
+  26% {
+    translate: 0 4px;
+  }
+}
+@media (max-width: 600px) {
   .frame-info {
     right: 5%;
   }
@@ -682,7 +734,7 @@
 @media (max-height: 500px) and (orientation: landscape) {
   .hero {
     min-height: 300px;
-    --low: calc(14px + env(safe-area-inset-bottom));
+    --low: calc(14px + env(safe-area-inset-bottom) + max(0px, 300px - 100svh));
   }
   .frame-info {
     right: max(var(--margin), env(safe-area-inset-right));

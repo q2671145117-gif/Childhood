@@ -10,13 +10,38 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { Scan } from 'lucide-react'
+import { TileProof } from './ProofLoss'
 import type { GalleryProps, Photo } from './types'
 import { dayLayout, dayWindow, atHeight, type Row } from './contactLayout'
 import { preview } from './archiveTools'
+import { canPrefetch } from './network'
+import { sheetKey } from './sheetVisits'
 
 export type SheetHandle = { jump: (index: number) => void }
 type Props = GalleryProps & { dense: boolean; ref: Ref<SheetHandle>; onPosition: (index: number) => void }
 const serial = (i: number) => String(i + 1).padStart(2, '0')
+
+type Anchor = {
+  id: string
+  index: number
+  fraction?: number // absent for an exact ruler or keyboard selection
+  y: number
+  width: number
+  height: number
+  dense: boolean
+  count: number
+}
+type Visit = { key: string; date: string; category: string; anchor?: Anchor }
+
+// Only a random handle goes in history. A new search, photographer filter
+// or explicit preview must not overwrite the previous day's return point.
+const visits = new Map<string, Visit>()
+function visitDay(date: string): Visit {
+  const { dayVisit, dayPick, dayCategory = '' } = history.state ?? {}
+  const old = visits.get(dayVisit)
+  if (dayPick === undefined && old?.date === date && old.category === dayCategory) return old
+  return { key: sheetKey(), date, category: dayCategory }
+}
 
 function centerRow(sheet: HTMLElement, row: Row) {
   const top = sheet.getBoundingClientRect().top + row.y
@@ -51,7 +76,8 @@ const Tile = memo(function Tile({
       onClick={() => open(photos, index)}
       aria-label={'查看原幅，第' + (index + 1) + '张，' + p.title}
     >
-      <img
+      <TileProof
+        photo={p}
         data-print-source={p.id}
         {...preview(p, Math.ceil(width) + 'px')}
         loading="lazy"
@@ -75,22 +101,49 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
   const [size, measure] = useState(() => ({ width: Math.round(innerWidth * 0.9), height: innerHeight }))
   const layout = useMemo(() => dayLayout(photos, size.width, size.height, dense), [photos, size, dense])
   const { rows, gap, height } = layout
-  const anchor = useRef<{ index: number; fraction: number } | undefined>(undefined)
-  const firstY = useRef(history.state?.y || 0)
+  const [visit] = useState(() => visitDay(photos[0].date))
+  const anchor = useRef(visit.anchor)
+  const firstY = useRef<number | undefined>(history.state?.y || 0)
   const pending = useRef<number | undefined>(undefined)
+  const reflowFocus = useRef<number | undefined>(undefined)
   const [focus, setFocus] = useState(0)
   const [mark, highlight] = useState<number | null>(null)
-  const precise = useRef<{ index: number; y: number } | null>(null)
+  function remember(index: number, fraction?: number) {
+    anchor.current = {
+      index,
+      id: photos[index].id,
+      fraction,
+      y: scrollY,
+      ...size,
+      dense,
+      count: photos.length,
+    }
+  }
+  useLayoutEffect(() => {
+    return () => {
+      visits.delete(visit.key)
+      if (anchor.current) visits.set(visit.key, { ...visit, anchor: anchor.current })
+      if (visits.size > 24) visits.delete(visits.keys().next().value!)
+    }
+  }, [visit])
   useEffect(() => {
     if (mark === null) return
     const timer = window.setTimeout(() => highlight(null), 1600)
     return () => clearTimeout(timer)
   }, [mark])
-  // The sheet already reserves its full height. On return, wait for the
-  // measured rows and saved scroll position before exposing any sources.
-  const [visible, update] = useState(() =>
-    history.state?.y > 0 ? { start: 0, end: 0 } : dayWindow(rows, 0, size.height),
-  )
+  // Reserve the entire sheet immediately. Expose sources only after its
+  // width, offset below the heading and restored scroll are known. Keep
+  // the range with its rows so a reflow cannot briefly show a different set.
+  const [visible, update] = useState({ rows, photos, start: 0, end: 0 })
+  function reveal(offset: number, delta = 0) {
+    const viewport = innerHeight
+    const limited = !canPrefetch()
+    update((v) => {
+      const previous = v.rows === rows && v.end > v.start ? v : undefined
+      const next = dayWindow(rows, offset, viewport, limited ? { delta, previous } : undefined)
+      return v.rows === rows && next.start === v.start && next.end === v.end ? v : { rows, photos, ...next }
+    })
+  }
   useLayoutEffect(() => {
     const el = sheet.current!
     const resize = () => {
@@ -113,78 +166,158 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
     // The browser can clamp scrollY as soon as the document becomes shorter.
     // Use the last position measured on the previous sheet, before that clamp.
     const marked = anchor.current
-    const pin = precise.current
-    const measured = Math.abs(el.getBoundingClientRect().width - size.width) < 0.01
-    if (!measured && firstY.current > 0) return
-    if (measured && pin) {
-      // Reflow may move the selected photo into a different row.
-      const row = rows.find((r) => r.end > pin.index)
-      if (row) {
+    const measured = (rect: DOMRect) =>
+      Math.abs(rect.width - size.width) < 0.01 && innerHeight === size.height
+    if (!measured(el.getBoundingClientRect())) return
+    // Consume an explicit "看这一天" just once, before exposing *any*
+    // thumbnails. The normal Back/Forward position takes over after that.
+    const here = !history.state?.light && location.hash === '#/dates/' + visit.date
+    const initial = here ? history.state?.dayPick : undefined
+    if (Number.isInteger(initial) && photos[initial]) {
+      pending.current = initial
+      setFocus(initial)
+      highlight(initial)
+      centerRow(
+        el,
+        rows.find((r) => r.end > initial)!,
+      )
+      remember(initial)
+    } else if (marked) {
+      // Follow a moved print by ID within the current public roll only.
+      // A withdrawn print yields its slot to the next surviving neighbour.
+      const same = photos[marked.index]?.id === marked.id
+      const at = same ? marked.index : photos.findIndex((p) => p.id === marked.id)
+      const index = at < 0 ? Math.min(marked.index, photos.length - 1) : at
+      const row = rows.find((r) => r.end > index)!
+      if (
+        same &&
+        marked.count === photos.length &&
+        marked.dense === dense &&
+        marked.width === size.width &&
+        marked.height === size.height
+      )
+        window.scrollTo(0, marked.y)
+      else if (marked.fraction === undefined) {
         centerRow(el, row)
-        pin.y = scrollY
-      } else precise.current = null
-    } else if (measured && marked) {
-      const row = rows.find((r) => r.end > marked.index)
-      if (row)
+        if (firstY.current !== undefined && at >= 0) highlight(index)
+      } else
         window.scrollBy(
           0,
           el.getBoundingClientRect().top + row.y + row.height * marked.fraction - innerHeight * 0.5,
         )
-    } else if (measured && firstY.current > 0) {
+      if (marked.fraction === undefined) remember(index)
+      if (firstY.current !== undefined || marked.fraction === undefined) setFocus(index)
+    } else if (firstY.current !== undefined) {
       window.scrollTo(0, firstY.current)
     }
-    if (measured) firstY.current = 0
+    // RoutePosition also restores y on entry. Give it the corrected pixel
+    // position before the first render of thumbnails in the new orientation.
+    if (here && (initial !== undefined || firstY.current !== undefined))
+      history.replaceState({ ...history.state, dayVisit: visit.key, dayPick: undefined, y: scrollY }, '')
+    // WebKit can apply the old portrait scroll *after* popstate, clamped
+    // to the new bottom edge. Discard that jump before exposing its rows.
+    let restoring = 0
+    const protect = () => {
+      cancelAnimationFrame(restoring)
+      restoring = requestAnimationFrame(() => {
+        restoring = 0
+      })
+    }
+    let last = -el.getBoundingClientRect().top
     const scroll = () => {
-      const offset = -el.getBoundingClientRect().top
-      if (measured) {
-        const center = offset + size.height * 0.5
-        const row = rows[atHeight(rows, center)]
-        if (photos.length >= 12 && row) {
-          // A ruler selection can point inside a row. Preserve it until
-          // the visitor resumes scrolling, including at either clamped end.
-          const pin = precise.current
-          if (pin && Math.abs(scrollY - pin.y) > 1) precise.current = null
-          const position = offset < 0 ? 0 : offset + size.height >= height ? photos.length - 1 : row.start
-          onPosition(precise.current?.index ?? position)
-        }
-        anchor.current =
-          row && offset > 0
-            ? { index: row.start, fraction: Math.max(0.02, Math.min(0.98, (center - row.y) / row.height)) }
-            : undefined
+      if (restoring && anchor.current && scrollY !== anchor.current.y) window.scrollTo(0, anchor.current.y)
+      // On rotation the browser may scroll the focused tile before the
+      // new rows are ready. Don't replace its precise index with an old row.
+      const rect = el.getBoundingClientRect()
+      if (!measured(rect)) return
+      const offset = -rect.top
+      const center = offset + size.height * 0.5
+      const row = rows[atHeight(rows, center)]
+      // A ruler selection can point inside a row. Preserve it until
+      // the visitor resumes scrolling, including at either clamped end.
+      const current = anchor.current
+      const pinned = current && current.fraction === undefined && Math.abs(scrollY - current.y) <= 1
+      // Short days omit the ruler but still hand the visible print to the picker.
+      if (row) {
+        const position = offset < 0 ? 0 : offset + size.height >= height ? photos.length - 1 : row.start
+        onPosition(pinned ? current.index : position)
       }
-      const next = dayWindow(rows, offset, innerHeight)
-      update((v) => (next.start === v.start && next.end === v.end ? v : next))
+      if (!pinned) {
+        if (row && offset > 0)
+          remember(row.start, Math.max(0.02, Math.min(0.98, (center - row.y) / row.height)))
+        else anchor.current = undefined
+      }
+      reveal(offset, pinned ? 0 : offset - last)
+      last = offset
+    }
+    // The viewer keeps this sheet mounted. A rotation can reflow it while
+    // the viewer owns history, leaving the underlying y stale on reload.
+    const resume = () => {
+      const state = history.state
+      if (location.hash !== '#/dates/' + visit.date || state?.dayVisit !== visit.key || state.light) return
+      const y = anchor.current?.y ?? scrollY
+      if (state.y !== y) {
+        history.replaceState({ ...state, y }, '')
+        protect()
+      }
     }
     scroll()
+    if (marked && firstY.current !== undefined && firstY.current !== scrollY) protect()
+    firstY.current = undefined
     window.addEventListener('scroll', scroll, { passive: true })
-    return () => window.removeEventListener('scroll', scroll)
-  }, [layout, rows, size, photos, height, onPosition])
-  useImperativeHandle(
-    ref,
-    () => ({
-      jump(index) {
-        const el = sheet.current
-        const row = rows.find((r) => r.start <= index && index < r.end)
-        if (!row || !el) return
-        centerRow(el, row)
-        precise.current = { index, y: scrollY }
-        onPosition(index)
-        setFocus(index)
-        highlight(index)
-        update(dayWindow(rows, -el.getBoundingClientRect().top, innerHeight))
-      },
-    }),
-    [rows, onPosition],
-  )
+    window.addEventListener('popstate', resume)
+    return () => {
+      cancelAnimationFrame(restoring)
+      window.removeEventListener('scroll', scroll)
+      window.removeEventListener('popstate', resume)
+    }
+  }, [layout, rows, size, photos, height, onPosition, dense, visit])
+  function jump(index: number) {
+    const el = sheet.current
+    const row = rows.find((r) => r.start <= index && index < r.end)
+    if (!row || !el) return
+    centerRow(el, row)
+    remember(index)
+    onPosition(index)
+    setFocus(index)
+    highlight(index)
+    reveal(-el.getBoundingClientRect().top)
+  }
+  useImperativeHandle(ref, () => ({ jump }), [rows, onPosition])
+  useEffect(() => {
+    const locate = (event: Event) => {
+      const index = photos.findIndex((p) => p.id === (event as CustomEvent).detail)
+      if (index < 0) return
+      pending.current = index
+      jump(index)
+    }
+    window.addEventListener('day-locate', locate)
+    return () => window.removeEventListener('day-locate', locate)
+  }, [photos, rows, onPosition])
   useLayoutEffect(() => {
-    if (pending.current === undefined) return
-    const el = sheet.current?.querySelector<HTMLButtonElement>('[data-number="' + pending.current + '"]')
+    // The old rows stay mounted until the new window is measured. Remember
+    // only a focused tile, never the ruler, viewer or another control.
+    if (visible.rows !== rows) {
+      const active = document.activeElement
+      reflowFocus.current =
+        visible.photos === photos && active instanceof HTMLButtonElement && sheet.current?.contains(active)
+          ? Number(active.dataset.number)
+          : undefined
+      return
+    }
+    const lost = reflowFocus.current
+    reflowFocus.current = undefined
+    const target =
+      pending.current ?? (lost !== undefined && document.activeElement === document.body ? lost : undefined)
+    if (target === undefined) return
+    const el = sheet.current?.querySelector<HTMLButtonElement>('[data-number="' + target + '"]')
     if (!el) return
     pending.current = undefined
     el.focus({ preventScroll: true })
   })
-  const first = rows[visible.start]?.start ?? 0
-  const last = rows[visible.end - 1]?.end ?? photos.length
+  const mounted = visible.photos === photos ? visible.rows.slice(visible.start, visible.end) : []
+  const first = mounted[0]?.start ?? 0
+  const last = mounted.at(-1)?.end ?? photos.length
   const selected = focus >= first && focus < last ? focus : first
   function keys(e: KeyboardEvent<HTMLDivElement>) {
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -205,12 +338,12 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
     const top = sheet.current!.getBoundingClientRect().top + to.y
     if (top < 135 || top + to.height > innerHeight - 16)
       window.scrollBy(0, top + (to.height - innerHeight) * 0.5 - 51)
-    precise.current = { index: next, y: scrollY }
+    remember(next)
     onPosition(next)
     highlight(null)
     pending.current = next
     setFocus(next)
-    update(dayWindow(rows, -sheet.current!.getBoundingClientRect().top, innerHeight))
+    reveal(-sheet.current!.getBoundingClientRect().top)
   }
   return (
     <div
@@ -222,7 +355,7 @@ export default memo(function DaySheet({ photos, open, dense, ref, onPosition }: 
       role="group"
       aria-label="当日照片，方向键浏览"
     >
-      {rows.slice(visible.start, visible.end).map((row) => (
+      {mounted.map((row) => (
         <div className="day-row" key={row.start} style={{ height: row.height, top: row.y, gap }}>
           {row.widths.map((width, col) => {
             const i = row.start + col,

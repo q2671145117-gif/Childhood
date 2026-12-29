@@ -222,7 +222,13 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
   const proofH = clamp(w * 0.06, 44, 50)
   const bottom = Math.max(32, gap * (w < h * 1.52 ? 0.8 : 0.44))
   const tray = proofs ? Math.max(0, bottom + proofH + 18 - gap) : 0
-  const [peek, inspect] = useState<{ day: string; id: string }>()
+  // Only the position of a public print is kept across a round trip.
+  // Re-resolve it against the current day's available photos.
+  const [peek, inspect] = useState<{ day: string; id: string } | undefined>(() => {
+    const sample = history.state?.diarySample
+    const photo = sample?.day === day && Number.isInteger(sample?.at) ? entries[sample.at] : undefined
+    return photo ? { day, id: photo.id } : undefined
+  })
   const sample = useMemo(() => {
     const first = covers[index]
     const others = entries.filter((p) => p !== first)
@@ -238,6 +244,7 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
     return list
   }, [covers, index, preview])
   const sampling = !!preview && !dragging && position === target
+  const chosen = sampling ? entries.indexOf(preview) : undefined
   const prints = datedPrints(negatives, position, w, h, base, gap, crown && !high ? 86 : 13, tray, groups)
   const here = '#/dates/' + day
   return (
@@ -321,7 +328,14 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
               className="dial-print"
               key={slot}
               href={'#/dates/' + date}
-              aria-label={active ? '打开 ' + date + ' 的相册' : '转到 ' + date}
+              data-sample={active ? chosen : undefined}
+              aria-label={
+                active
+                  ? sampling
+                    ? '在 ' + date + ' 的相册中找到 ' + photo.title
+                    : '打开 ' + date + ' 的相册'
+                  : '转到 ' + date
+              }
               tabIndex={active ? 0 : -1}
               aria-current={active ? 'date' : undefined}
               style={{
@@ -393,7 +407,7 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
               <ArrowLeft />
             </button>
           )}
-          <a href={here} className="dial-day" aria-live="polite">
+          <a href={here} className="dial-day" data-sample={chosen} aria-live="polite">
             <time dateTime={day} key={day}>
               {formatted(day)}
             </time>

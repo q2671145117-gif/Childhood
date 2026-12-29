@@ -44,13 +44,14 @@ export default function CoverDial({ photos, index, busy, turning, playing, play,
     ring.style.strokeDashoffset = '1'
     if (!playing || busy || expanded) return
     const hero = dial.current!.closest('.hero')!
+    const tools = dial.current!.closest<HTMLElement>('.cover-tools')!
     let elapsed = 0,
       frame = 0,
       last = 0
     function develop(now: number) {
       if (
         !document.hidden &&
-        !hero.hasAttribute('data-print') &&
+        !tools.inert &&
         !history.state?.light &&
         !document.querySelector('dialog[open],.top.expanded')
       ) {
@@ -101,7 +102,7 @@ export default function CoverDial({ photos, index, busy, turning, playing, play,
       if (!dial.current?.contains(e.target as Node)) unroll(false)
     }
     const onScroll = () => {
-      if (scrollY > innerHeight * 0.15) unroll(false)
+      if (scrollY > innerHeight * 0.1) unroll(false)
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()

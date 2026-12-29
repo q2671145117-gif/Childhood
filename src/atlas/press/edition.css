@@ -1,0 +1,358 @@
+/* The proof uses the same aspect ratio and margins as the printed sheet.
+   Keep its six drawings at print resolution even on small screens. */
+.ink-printing {
+  --sheet: min(50vw, 55dvh, 740px);
+  grid-template-columns: min(31vw, 430px) var(--sheet);
+  gap: 5vw;
+}
+.ink-check h2 {
+  font-size: clamp(26px, 3.3vw, 52px);
+}
+.ink-check p {
+  text-wrap: pretty;
+  margin-top: 1em;
+  line-height: 1.86;
+}
+.ink-check .press-action,
+.ink-toggle {
+  width: min(100%, max(17.5vw, 230px), 312px);
+}
+.ink-check .press-action {
+  margin-top: 1.1em;
+}
+.ink-toggle {
+  margin-top: clamp(24px, 5.5dvh, 70px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #fff2d75e;
+  border-radius: 90px;
+  position: relative;
+  padding: 4px;
+  background: #112f284f;
+}
+.ink-toggle::before {
+  content: '';
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  background: #fff2d7;
+  border-radius: 90px;
+  box-shadow: 0 2px 5px #17322269;
+}
+.ink-toggle:has(:last-child[aria-pressed='true'])::before {
+  translate: 100%;
+}
+.ink-toggle button {
+  border-radius: 90px;
+  height: clamp(40px, 3.1vw, 55px);
+  font: 500 clamp(15px, 1.12vw, 19px)/1.5 var(--serif);
+  letter-spacing: 0.14em;
+  position: relative;
+  color: #fff4d9;
+}
+.ink-toggle [aria-pressed='true'] {
+  color: #243d33;
+}
+.ink-edition {
+  width: var(--sheet);
+  aspect-ratio: 210/297;
+  container-type: inline-size;
+  padding: 5% 5.25%;
+  background: #fffef7;
+  color: #1d473f;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
+  row-gap: 3%;
+  box-shadow:
+    0 0 1px #2c150f45,
+    1px 3px 3px #16221570,
+    8px 13px 27px #0c211c63;
+}
+/* Limit decorative rotation to the screen. Some CSS optimizers combine
+   individual transform resets, retaining the rotation in print. */
+@media screen {
+  .ink-edition {
+    rotate: 1.6deg;
+  }
+  .ink-paper {
+    rotate: -2.2deg;
+  }
+}
+.ink-edition[data-line] {
+  background: #fff;
+  color: #373a39;
+}
+.ink-edition header,
+.ink-edition footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2cqw;
+}
+.ink-edition header {
+  border-bottom: 1px solid currentColor;
+  padding: 0 0.5% 1.6%;
+}
+.ink-edition h3 {
+  font: 600 4.7cqw/1.25 var(--serif);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.ink-edition h3 span {
+  font-weight: 400;
+  opacity: 0.6;
+}
+.ink-edition em {
+  font: 400 4.1cqw/1.16 var(--hand);
+  white-space: nowrap;
+  margin: 0;
+  color: #a14931;
+  rotate: -2deg;
+}
+.ink-edition[data-line] em {
+  color: inherit;
+}
+.ink-edition footer {
+  border-top: 1px solid currentColor;
+  padding: 1.6% 0.5% 0;
+  font: 400 2.55cqw/1.3 var(--serif);
+  letter-spacing: 0.2em;
+}
+.ink-edition footer small {
+  color: inherit;
+  font: 400 2.4cqw/1.25 var(--ui);
+  letter-spacing: 0.034em;
+}
+
+.ink-six {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.6cqw 2.1cqw;
+  justify-items: center;
+}
+.ink-six > div {
+  width: 100%;
+  position: relative;
+}
+.ink-stop {
+  display: none;
+}
+.ink-six canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 448/688;
+  align-self: center;
+}
+@container (width < 26em) or (width < 380px) {
+  .ink-edition em,
+  .ink-edition footer small {
+    display: none;
+  }
+  .ink-edition header,
+  .ink-edition footer {
+    justify-content: center;
+  }
+}
+@media screen and (max-aspect-ratio: 1/1), screen and (max-width: 660px) and (min-height: 520px) {
+  .ink-printing {
+    --sheet: min(
+      85vw,
+      max(222px, (100dvh - var(--top) - env(safe-area-inset-bottom) - 314px) * 0.687),
+      550px
+    );
+    grid-template-columns: min(100%, 540px);
+    grid-template-rows: auto auto;
+    justify-items: center;
+    text-align: center;
+    padding: calc(var(--top) + 57px) var(--inset) max(20px, env(safe-area-inset-bottom));
+    min-height: 632px;
+    row-gap: clamp(23px, 4dvh, 45px);
+  }
+  .ink-edition {
+    grid-row: 1;
+    padding: calc(var(--sheet) * 0.05) calc(var(--sheet) * 0.0525);
+  }
+  .ink-check {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+  }
+  .ink-check h2 {
+    font-size: clamp(23px, 5.7vw, 34px);
+  }
+  .ink-check p {
+    font-size: clamp(13px, 3.45vw, 18px);
+    margin-top: 0.44em;
+    line-height: 1.6;
+  }
+  .ink-check .press-action,
+  .ink-toggle {
+    margin-top: 12px;
+  }
+}
+@media screen and (max-height: 735px) and (max-aspect-ratio: 1/1) {
+  .ink-printing {
+    --sheet: min(85vw, max(204px, (100dvh - var(--top) - env(safe-area-inset-bottom) - 248px) * 0.68));
+    min-height: 536px;
+    padding-block: calc(46px + var(--top)) max(12px, env(safe-area-inset-bottom));
+    row-gap: 16px;
+  }
+  .ink-check p {
+    display: none;
+  }
+  .ink-check .press-action,
+  .ink-toggle {
+    margin-top: 10px;
+  }
+}
+@media screen and (max-height: 519px) and (min-aspect-ratio: 1/1) {
+  .ink-printing {
+    --sheet: min(40vw, 61dvh);
+    min-height: 266px;
+    grid-template-columns: min(43vw, 330px) var(--sheet);
+    gap: 5vw;
+    padding-block: var(--top) max(2dvh, env(safe-area-inset-bottom));
+  }
+  .ink-check {
+    margin-top: 30px;
+  }
+  .ink-check h2 {
+    font-size: clamp(20px, 3.4vw, 28px);
+  }
+  .ink-check p {
+    font-size: 12px;
+    line-height: 1.62;
+    letter-spacing: 0.04em;
+    margin-top: 0.7em;
+  }
+  .ink-check .press-action,
+  .ink-toggle {
+    margin-top: 3.5dvh;
+    width: min(100%, 194px);
+  }
+  .ink-toggle button {
+    height: max(30px, 9.5dvh);
+    font-size: 13px;
+  }
+  .ink-check .press-action {
+    min-height: max(40px, 11dvh);
+  }
+}
+@media screen and (max-height: 320px), screen and (max-height: 519px) and (max-width: 540px) {
+  .ink-check p {
+    display: none;
+  }
+  .ink-edition header,
+  .ink-edition footer {
+    visibility: hidden;
+    max-height: 0;
+  }
+  .ink-edition {
+    align-content: center;
+    grid-template-rows: max-content auto max-content;
+    row-gap: 0;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .ink-toggle::before {
+    transition: translate 0.32s cubic-bezier(0.23, 0.82, 0.24, 1);
+  }
+  .ink-toggle button {
+    transition: color 0.22s;
+  }
+  .ink-edition {
+    animation: press-arrive 0.59s cubic-bezier(0.22, 0.78, 0.24, 1) backwards;
+  }
+  .ink-six canvas {
+    animation: press-open 0.42s ease-out backwards;
+  }
+  .ink-check {
+    animation: press-open 0.37s ease-out backwards;
+  }
+}
+@page island-tickets {
+  size: A4 portrait;
+  margin: 0;
+}
+@media print {
+  html:has(.island-press[open]),
+  body:has(.island-press[open]),
+  dialog.island-press[open] {
+    page: island-tickets;
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+    max-height: none !important;
+    background: white !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body:has(.island-press[open]) > :not(.island-press),
+  .island-press::backdrop,
+  .island-press button:not(.ink-slip),
+  .ink-check,
+  .press-floor::before,
+  .press-floor::after,
+  .ink-printing::before,
+  .ink-printing::after,
+  .ink-paper::before,
+  .ink-paper::after,
+  .ink-slip canvas:first-child,
+  .ink-slip span,
+  .press-floor > :not(.ink-desk) {
+    display: none !important;
+  }
+  .island-press[open],
+  .island-press * {
+    transform: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+    outline: none !important;
+    transition: none !important;
+  }
+  .island-press .ink-printing,
+  .island-press .press-floor {
+    width: 100%;
+    height: auto;
+    background: none;
+    padding: 0;
+    min-height: 0;
+    display: block;
+    overflow: visible;
+  }
+  .ink-edition {
+    width: 210mm;
+    height: 296mm;
+    padding: 12mm;
+    background: white;
+    break-inside: avoid;
+  }
+  .ink-edition footer small {
+    display: none;
+  }
+  .ink-edition em {
+    display: block;
+  }
+  .ink-edition header,
+  .ink-edition footer {
+    justify-content: space-between;
+  }
+  .ink-six .ink-stop {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+  .ink-desk {
+    width: 148mm;
+    margin: 20mm auto 0;
+  }
+  .ink-slip canvas[data-print] {
+    opacity: 1 !important;
+    clip-path: none !important;
+  }
+}

@@ -140,11 +140,48 @@ try {
       return opacity > 0 && opacity < 1
     })
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.film-light')).opacity === '1')
+    assert(await page.locator('.projector-key').isHidden(), 'only the video should have a playback control')
+    assert(await page.locator('.film-expand span').isVisible())
+    assert(await page.locator('.film-return span').isVisible())
     if (process.argv.includes('--screenshots')) {
       await page.screenshot({
         path: join(tmpdir(), 'childhood-plane-' + engine + '-' + width + '.jpg'),
         quality: 90,
       })
+    }
+    if (width === 390) {
+      // The two tips of the folded sheet at its furthest excursions are
+      // measured on the original 1280 × 720 clip, not on a stretched crop.
+      await video.evaluate((v) => v.pause())
+      for (const [w, h] of [
+        [390, 844],
+        [320, 880],
+      ]) {
+        await page.setViewportSize({ width: w, height: h })
+        for (const [time, left, right] of [
+          [2.25, 656, 929],
+          [6.25, 611, 849],
+        ]) {
+          await video.evaluate((v, t) => {
+            v.currentTime = t
+          }, time)
+          await page.waitForFunction((t) => {
+            const v = document.querySelector('.film-light video')
+            const offset = parseFloat(getComputedStyle(v).getPropertyValue('--flight-x'))
+            return !v.seeking && (t === 2.25 ? offset < -61.6 : offset > -58.8)
+          }, time)
+          const bounds = await video.boundingBox()
+          assert(Math.abs(bounds.width / bounds.height - 16 / 9) < 0.005)
+          assert(bounds.x + (left / 1280) * bounds.width > 8, 'leave space behind the wing')
+          assert(bounds.x + (right / 1280) * bounds.width < w - 8, 'keep the nose on screen')
+        }
+      }
+      await page.setViewportSize({ width: 844, height: 390 })
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector('.film-light video')).transform === 'none',
+      )
+      await page.setViewportSize({ width, height: 844 })
+      await video.evaluate((v) => v.play())
     }
     await video.evaluate((v) => (v.currentTime = v.duration - 0.2))
     await page.waitForFunction(() => {
@@ -155,10 +192,18 @@ try {
     await page.waitForFunction(() => document.querySelector('.film-light:not([data-playing]) video')?.paused)
     await page.evaluate(() => scrollTo(0, 0))
     await playing()
-    await page.getByRole('button', { name: '下一张封面' }).click()
+    const next = page.getByRole('button', { name: '下一张封面' })
+    if (width === 390) await next.tap()
+    else await next.click({ delay: 120 })
     await page.locator('.take-up span', { hasText: '02' }).waitFor()
+    assert(await page.locator('.projector-key').isVisible())
     await page.locator('.frame-info').waitFor()
     assert(await video.evaluate((v) => v.paused))
+    await play.click()
+    await playing()
+    await page.locator('.film-return').focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.frame-info:focus').waitFor()
     await play.click()
     await playing()
     await page.getByRole('button', { name: '关闭背景视频' }).click()
@@ -188,6 +233,13 @@ try {
   }
   console.log('Reduced motion, data saver, slow network and blocked autoplay passed')
 
+  const focused = await visit(1440)
+  await focused.page.locator('.hero[data-phase=ready]:not([data-exposed])').waitFor()
+  await focused.page.locator('.projector-key').focus()
+  await focused.play.waitFor()
+  assert(await focused.page.locator('.projector-key:focus').isVisible())
+  await focused.page.close()
+
   const early = await visit(1440)
   await early.page.locator('.hero[data-phase=ready]:not([data-exposed])').waitFor()
   await early.page.keyboard.press('ArrowRight')
@@ -212,6 +264,15 @@ try {
   assert.deepEqual(reads, { plane: 0, public: 0, metadata: 1 })
   pending.resolve(clip)
   await playing()
+  // Simulate an old blob's late error after a successful source change.
+  // The current player has no MediaError and must not start another request.
+  const currentSource = await page.locator('.film-light video').evaluate((v) => {
+    const src = v.src
+    v.dispatchEvent(new Event('error'))
+    return src
+  })
+  await page.waitForFunction(() => document.querySelector('.film-light video')?.currentTime > 0.35)
+  assert.equal(await page.locator('.film-light video').getAttribute('src'), currentSource)
   if (native) assert(reads.public >= 1 && !reads.plane && reads.metadata === 1)
   else assert.deepEqual(reads, { plane: 0, public: 1, metadata: 1 })
   clip.mode = 'rooms'

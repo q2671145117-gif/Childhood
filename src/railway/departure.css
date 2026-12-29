@@ -1,0 +1,280 @@
+.departure {
+  --sep: 88%;
+  width: min(83.5vw, 1620px);
+  margin: clamp(46px, 6.6vw, 124px) auto clamp(28px, 4vw, 110px);
+  position: relative;
+  padding-block: 1.5vw;
+  container-type: inline-size;
+  isolation: isolate;
+  filter: drop-shadow(0 3px 2px #45341118) drop-shadow(0 19px 21px #60471a28);
+}
+.departure a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: #294138;
+  width: 100%;
+  isolation: isolate;
+  height: 24cqw;
+  min-height: 174px;
+  background: #fff1cc;
+  border-radius: 4px;
+  mask-image:
+    radial-gradient(circle at var(--sep) 0%, transparent 1.04cqw, black 1.13cqw),
+    radial-gradient(circle at var(--sep) 100%, transparent 1.04cqw, black 1.13cqw),
+    radial-gradient(circle at 100% 50%, transparent 0.24cqw, black 0.33cqw);
+  mask-size:
+    100% 100%,
+    100% 100%,
+    100% 1.16cqw;
+  mask-composite: intersect;
+  transition:
+    rotate 0.62s ease,
+    transform 0.62s cubic-bezier(0.15, 0.61, 0.23, 1);
+  rotate: -1.45deg;
+  overflow: hidden;
+}
+.departure a:focus-visible {
+  outline-offset: -0.5cqw;
+  outline: 2px solid #885328;
+}
+.departure-land {
+  position: absolute;
+  width: 64%;
+  left: 24%;
+  top: 0;
+  height: 100%;
+  z-index: -1;
+  overflow: hidden;
+  background-size: 100% 100%;
+}
+[data-near] .departure-land {
+  background-image: url('./art/line.webp');
+}
+.departure-land i {
+  position: absolute;
+  display: block;
+  bottom: 29.9%;
+  width: 62%;
+  left: 24%;
+  aspect-ratio: 920/104;
+  background-size: contain;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #60441b33);
+}
+[data-near] .departure-land i {
+  background-image: url('./art/carriages.svg?no-inline');
+}
+.departure-land:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #fff1cc, #fff1cce8 12%, #fff1cc38 26%, transparent 43%);
+}
+.departure a:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    var(--stationery-grain),
+    linear-gradient(103deg, #532d1008 11%, #fff9dc40 20%, #fff0c900 44%, #fff0c912 75%, #7544200d);
+  pointer-events: none;
+}
+.departure a:before {
+  content: '';
+  position: absolute;
+  inset: 1.2cqw;
+  box-shadow:
+    0 0 0 1px #8160395c,
+    0 0 0 0.36cqw #fff2d744;
+  z-index: 1;
+  pointer-events: none;
+}
+.departure-name {
+  padding-left: 6.7cqw;
+  flex: 1;
+}
+.departure-name em {
+  display: block;
+  color: #af552a;
+  font: 500 2.5cqw/1.05 var(--hand);
+  rotate: -2deg;
+  transform-origin: left;
+}
+.departure-name h2 {
+  margin: 1.2cqw 0 1.8cqw;
+  font: 400 3.28cqw/1.5 var(--serif);
+  letter-spacing: 0.126em;
+}
+.departure-name span {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  font: 600 1.52cqw/1.45 var(--roman);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.088em;
+}
+.departure-name i {
+  width: 3.3cqw;
+  height: 1px;
+  background: currentColor;
+}
+.departure-stub {
+  width: calc(100% - var(--sep));
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.3cqw;
+  border-left: 2px dashed #79553683;
+  color: #954125;
+}
+.departure-stub strong {
+  font: 500 clamp(15px, 1.66cqw, 30px)/1 var(--serif);
+  writing-mode: vertical-rl;
+  letter-spacing: 0.25em;
+}
+.departure-stub svg {
+  width: 2.3cqw;
+  height: 2.3cqw;
+  transition: transform 0.4s;
+}
+@media (hover: hover) {
+  .departure a:hover {
+    transform: translateY(-4%) scale(1.02);
+    rotate: -0.14deg;
+  }
+  .departure a:hover .departure-stub svg {
+    transform: translate(0.36cqw, -0.36cqw);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .departure[data-resting] * {
+    animation-play-state: paused !important;
+  }
+  .departure [data-near] .departure-land {
+    animation: exposure 0.91s both;
+  }
+  .departure [data-near] .departure-land i {
+    animation:
+      local-arrival 3.3s cubic-bezier(0.25, 0.65, 0.25, 1) backwards,
+      local-departure 15s 3.3s cubic-bezier(0.5, 0, 0.45, 1) infinite;
+  }
+}
+@keyframes local-arrival {
+  from {
+    transform: translate3d(-123%, 0, 0);
+  }
+}
+@keyframes local-departure {
+  0%,
+  21%,
+  98%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  55% {
+    transform: translate3d(134%, 0, 0);
+  }
+  55.01%,
+  57% {
+    transform: translate3d(-129%, 0, 0);
+  }
+}
+@media (max-width: 720px) and (orientation: landscape) and (max-height: 500px) {
+  .departure {
+    width: 90vw;
+  }
+  .departure a {
+    height: 30cqw;
+    min-height: 146px;
+  }
+  .departure-name {
+    padding-left: 4.5cqw;
+  }
+  .departure-name em {
+    font-size: max(16px, 3.3cqw);
+  }
+  .departure-name h2 {
+    font-size: max(17px, 3.8cqw);
+  }
+  .departure-name span {
+    font-size: max(11px, 2.18cqw);
+    gap: 0.48em;
+    letter-spacing: 0.038em;
+  }
+  .departure-stub strong {
+    font-size: 14px;
+  }
+  .departure-stub svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait), (max-width: 720px) and (min-height: 501px) {
+  .departure {
+    --sep: 83%;
+    width: 88vw;
+    padding-block: 12vw 6vw;
+    margin: 0 auto;
+  }
+  .departure a {
+    height: 65cqw;
+    mask-image:
+      radial-gradient(circle at var(--sep) 0%, transparent 2.26cqw, black 2.42cqw),
+      radial-gradient(circle at var(--sep) 100%, transparent 2.26cqw, black 2.42cqw),
+      radial-gradient(circle at 100% 50%, transparent 0.77cqw, black 1.01cqw);
+    mask-size:
+      100% 100%,
+      100% 100%,
+      100% 2.84cqw;
+  }
+  .departure a:before {
+    inset: 2.1cqw;
+  }
+  .departure-name {
+    align-self: flex-start;
+    position: relative;
+    padding-left: 6cqw;
+    padding-top: 6.6cqw;
+  }
+  .departure-name em {
+    font-size: 5.4cqw;
+  }
+  .departure-name h2 {
+    font-size: 6.2cqw;
+    margin: 0.6cqw 0 0.55cqw;
+  }
+  .departure-name span {
+    font-size: 3.5cqw;
+  }
+  .departure-land {
+    height: 67%;
+    top: auto;
+    bottom: 0;
+    width: 83%;
+    left: 0;
+    background-size: 134% 100%;
+    background-position: right bottom;
+  }
+  .departure-land:after {
+    background:
+      linear-gradient(#fff1cc, transparent 39%),
+      linear-gradient(139deg, #fff1cc 5%, #fff1cc33 24%, transparent 41%);
+  }
+  .departure-land i {
+    width: 75%;
+    left: 11%;
+  }
+  .departure-stub {
+    gap: 3cqw;
+  }
+  .departure-stub strong {
+    font-size: 4.4cqw;
+  }
+  .departure-stub svg {
+    width: 6cqw;
+    height: 6cqw;
+  }
+}

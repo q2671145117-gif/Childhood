@@ -1,11 +1,26 @@
-import { Proof } from './Proof'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { CalendarDays, ChevronDown, Grid3X3, LayoutGrid, Search, X } from 'lucide-react'
-import { atHeight, contactLayout } from './contactLayout'
-import { sceneStyle } from './scene'
+import { bookmarks, sheetKey, followsScreenLink, rememberSheet, type Scope } from './sheetVisits'
+import { TileProof } from './ProofLoss'
+import IndexRuler from './IndexRuler'
+import { pick, PickStrip, useRanks } from './PickStrip'
+import { usePickRange } from './usePickRange'
+import { Star } from './Star'
+import {
+  memo,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
+import { ArrowRight, CalendarDays, ChevronDown, Grid3X3, LayoutGrid, Search, X } from 'lucide-react'
+import { atHeight, contactLayout, sheetWindow } from './contactLayout'
+import { canPrefetch } from './network'
+import { Presentation, sceneStyle } from './scene'
 import { ordinal } from './ExhibitTools'
-import { clamp, mod } from './useTrack'
-import { indexPrints, searchPrints } from './photographSearch'
+import { clamp, mod, interrupted } from './useTrack'
+import { indexPrints, searchPrints, subjectsInPrint } from './photographSearch'
 import type { GalleryProps, Photo } from './types'
 import type { ReactNode, ComponentType } from 'react'
 import './contact.css'
@@ -55,23 +70,23 @@ function marked(line: string, words: string[], width: number) {
 }
 
 const Evidence = memo(function Evidence({
-  id,
   photo: p,
   prefix,
   words,
   width,
 }: {
-  id: string
   photo: Photo
   prefix: string
   words: string[]
   width: number
 }) {
   const title = marked(p.title, words, width - 2)
+  const cast = subjectsInPrint(p).filter((name) => words.some((word) => folded(name).includes(word)))
   const names = [
     ['摄影', p.photographerLabel],
     ['摄影', p.photographer?.name],
     ['创作', p.creator?.name],
+    ['出镜', cast.join('、')],
     [p.category === 'kids' ? '摄影' : '出镜', p.child],
   ]
   const credit = names.find(([, name]) => name && words.some((word) => folded(name).includes(word)))
@@ -87,41 +102,26 @@ const Evidence = memo(function Evidence({
   return (
     <span className="contact-match">
       <span>
-        <i>{prefix}</i>
-        <span>{title ?? (sameDate && !context ? <mark>{p.title}</mark> : p.title)}</span>
+        <i>{prefix}</i> <span>{title ?? (sameDate && !context ? <mark>{p.title}</mark> : p.title)}</span>
       </span>
-      <small id={id}>{context ?? (!sameDate && (title ? date : <mark>{date}</mark>))}</small>
+      <small>{context ?? (!sameDate && (title ? date : <mark>{date}</mark>))}</small>
     </span>
   )
 })
 
-type Scope = Photo['category'] | ''
-type Bookmark = {
-  path: string
-  author?: string
-  position: number
-  query: string
-  day: string
-  category: Scope
-  focus: string
-  center: string
-  top: number
-  width: number
-  height: number
-  count: number
-}
-// Each browser entry can return to its own sheet. Only an opaque handle
-// goes into history, never a search string, photograph or list of results.
-const bookmarks = new Map<string, Bookmark>()
-const above = -0.78
-const below = 1.82
 function visit() {
   const { sheetVisit, author, position = 0 } = history.state ?? {}
   const path = location.hash
   const old = bookmarks.get(sheetVisit)
   if (old?.path === path && old.author === author && old.position === position)
     return { key: sheetVisit as string, path, old }
-  return { key: crypto.getRandomValues(new Uint32Array(2)).join('-'), path, old: undefined }
+  return {
+    key: sheetKey(),
+    path,
+    old: undefined,
+    // A different photographer gets a new sheet, but the tray is shared.
+    keepPicking: old?.path === path && old.author !== author && old.picking,
+  }
 }
 export type FinderTools = {
   query: string
@@ -129,9 +129,25 @@ export type FinderTools = {
   category: Scope
   filter: (s: Scope) => void
   matches: Photo[]
-  enter: () => void
+  current: number
+  drawn: boolean
+  enter: (place?: number) => void
   surprise: () => void
   count: ReactNode
+}
+
+// Only inspect the wider set after a scoped search comes up empty. Prefer
+// keeping the exact day, then the photographer group, then the words alone.
+function widerSearch(data: ReturnType<typeof indexPrints>, query: string, date: string, category: Scope) {
+  const matches = searchPrints(data, query)
+  if (!matches.length) return
+  if (category) {
+    const count = date ? matches.filter(({ p }) => p.date === date).length : matches.length
+    if (count) return { date, category: '' as Scope, label: '全部分类', count }
+  }
+  const count = category ? matches.filter(({ p }) => p.category === category).length : matches.length
+  if (count) return { date: '', category, label: '全部日期', count }
+  return { date: '', category: '' as Scope, label: '全部作品', count: matches.length }
 }
 
 // Updating a controlled select visits every option, even when its children
@@ -145,13 +161,24 @@ const DateFilter = memo(function DateFilter({
   filter: string
   choose: (day: string) => void
 }) {
+  // A date can disappear on a catalogue refresh. Only display dates in
+  // the current public set, and let the visitor choose a wider search.
+  const unavailable = !!filter && !days.includes(filter)
+  const value = unavailable ? 'unavailable' : filter
   return (
     <label className="sheet-date" data-filtered={!!filter || undefined}>
       <CalendarDays />
-      <span key={filter}>{filter ? filter.replaceAll('-', ' . ') : '全部日期'}</span>
+      <span key={value}>
+        {unavailable ? '日期不可用' : filter ? filter.replaceAll('-', ' . ') : '全部日期'}
+      </span>
       <ChevronDown />
-      <select aria-label="筛选拍摄日期" value={filter} onChange={(e) => choose(e.target.value)}>
+      <select aria-label="筛选拍摄日期" value={value} onChange={(e) => choose(e.target.value)}>
         <option value="">全部日期</option>
+        {unavailable && (
+          <option value="unavailable" disabled>
+            日期不可用
+          </option>
+        )}
         {days.map((d) => (
           <option value={d} key={d}>
             {d}
@@ -168,6 +195,41 @@ export default function Contact({
   finder,
 }: GalleryProps & { finder?: ComponentType<FinderTools> }) {
   const [origin] = useState(visit)
+  const [picking, choosePrints] = useState(
+    () => origin.old?.picking ?? (origin.keepPicking || origin.path === '#/find/pick'),
+  )
+  const present = useContext(Presentation)
+  useEffect(() => {
+    if (!picking) return
+    const enter = (event: MouseEvent) => {
+      if (!followsScreenLink(event, origin.path)) return
+      event.preventDefault()
+      present('#/screening', { fromPick: origin.key }, true)
+    }
+    // Picks can come from many different searches. Return to the last
+    // previewed print only if it is already in sight on this sheet.
+    const resume = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      const area = view.current
+      const image = area?.querySelector(
+        'button[aria-pressed="true"] img[data-print-source="' + CSS.escape(id) + '"]',
+      )
+      if (!area || !image || location.hash !== origin.path) return
+      const frame = image.getBoundingClientRect()
+      const box = area.getBoundingClientRect()
+      if (frame.bottom <= box.top || frame.top >= box.bottom) return
+      mark(id)
+      image.closest('button')?.focus({ preventScroll: true })
+    }
+    document.addEventListener('click', enter, true)
+    window.addEventListener('pick-return', resume)
+    return () => {
+      document.removeEventListener('click', enter, true)
+      window.removeEventListener('pick-return', resume)
+    }
+  }, [picking, origin, present])
+  const pickKey = useRef<HTMLButtonElement>(null)
+  const ranks = useRanks(picking)
   const [category, filterBy] = useState<Scope>(origin.old?.category ?? '')
   const [initial] = useState(() =>
     finder && history.state?.position == null
@@ -175,15 +237,17 @@ export default function Contact({
       : (photos[mod(history.state?.position || 0, photos.length || 1)]?.id ?? ''),
   )
   const [focused, mark] = useState(origin.old?.focus ?? initial)
-  const [day, choose] = useState(origin.old?.day ?? '')
+  const [drawn, draw] = useState('')
+  const [filter, choose] = useState(origin.old?.day ?? '')
   const [query, search] = useState(origin.old?.query ?? '')
   const [dense, density] = useState(!!history.state?.sheetDense)
   const view = useRef<HTMLDivElement>(null)
-  const [viewport, measure] = useState({ width: 0, height: 0 })
-  const [offset, shift] = useState(0)
+  const [viewport, measure] = useState({ width: 0, height: 0, typeSize: 12 })
+  const [position, shift] = useState({ top: 0, start: 0, end: 0, limited: false })
+  const offset = position.top
   const [anchor, pin] = useState(origin.old?.center ?? initial)
   const wanted = useRef<number | null>(null)
-  const { width, height } = viewport
+  const { width, height, typeSize } = viewport
   const narrow = width < 670
   const words = useMemo(
     () =>
@@ -195,7 +259,15 @@ export default function Contact({
     [query],
   )
   const evidence = !dense && words.length > 0
-  const legend = dense ? 0 : evidence ? (narrow ? 64 : 78) : narrow ? 32 : 43
+  // The grid is virtualised; a larger browser font needs real space in
+  // its row model as well as in the labels. Finder titles can take two
+  // lines, and a match may have a second pair of lines under the title.
+  const textHeight = finder ? 2.3 : 1.6
+  const legend = dense
+    ? 0
+    : evidence
+      ? Math.max(narrow ? 64 : 78, Math.ceil((textHeight + 2.4) * typeSize) + 7)
+      : Math.max(narrow ? 32 : 43, Math.ceil(textHeight * typeSize) + 4)
   const gap = dense ? 4 : narrow ? 7 : 12
   const data = useMemo(() => indexPrints(photos), [photos])
   const days = useMemo(
@@ -205,12 +277,16 @@ export default function Contact({
         .reverse(),
     [photos],
   )
-  const filter = days.includes(day) ? day : ''
   const result = useMemo(() => {
     const visible = searchPrints(data, query, filter, category)
-    return { visible, list: visible.map((item) => item.p) }
-  }, [data, filter, query, category])
-  const { list, visible } = result
+    const wider =
+      finder && !visible.length && (filter || category)
+        ? widerSearch(data, query, filter, category)
+        : undefined
+    return { visible, list: visible.map((item) => item.p), wider }
+  }, [data, filter, query, category, finder])
+  const { list, visible, wider } = result
+  const range = usePickRange(list, ranks, () => enter(cursor ?? 0))
   const size = narrow ? (dense ? 0.207 : 0.355) : dense ? 0.102 : 0.19
   const roomy = evidence && list.length <= 3
   const ideal = Math.min(width * (roomy ? (narrow ? 0.5 : 0.28) : size), Math.max(height * 0.69, 120))
@@ -234,30 +310,49 @@ export default function Contact({
     const index = id ? list.findIndex((p) => p.id === id) : -1
     const row = rows.find((r) => index >= r.start && index < r.end)
     const saved = prior ? undefined : origin.old
-    if (saved && saved.width === width && saved.height === height && saved.count === list.length && row)
+    if (
+      saved &&
+      saved.width === width &&
+      saved.height === height &&
+      saved.legend === legend &&
+      saved.count === list.length &&
+      row
+    )
       scroll = saved.top
     else scroll = row ? Math.max(0, row.y + (row.height - height) / 2) : 0
   }
   // A visitor often starts typing straight away. Give the first sheet and
   // each new set of results one viewport plus a small margin. Expand the
   // ordinary look-ahead at the first gesture, or immediately on restoration.
+  const limited = !canPrefetch()
   const [browsing, browse] = useState<string>()
-  const opening = !scroll && browsing !== criteria
+  const opening = !limited && !scroll && browsing !== criteria
   const browseAhead = opening ? () => browse(criteria) : undefined
-  const start = atHeight(rows, scroll + height * above)
-  const end = atHeight(rows, scroll + height * (opening ? 1.12 : below)) + 1
+  // Never carry the previous direction across a reflow, keyboard jump or
+  // bookmark. In particular, a new result list can reuse the same offset.
+  function land(top: number) {
+    return { top, limited, ...sheetWindow(rows, top, height, legend, limited ? { delta: 0 } : undefined) }
+  }
+  const viewportRows = reflow || position.limited !== limited ? land(scroll) : position
+  const start = viewportRows.start
+  const end = opening ? atHeight(rows, height * 1.12) + 1 : viewportRows.end
   const tab = useMemo(() => visible.findIndex((o) => o.p.id === focused), [visible, focused])
   const entry =
     tab >= rows[start]?.start && tab < rows[end - 1]?.end ? tab : rows[atHeight(rows, scroll)]?.start
   useLayoutEffect(() => {
     const el = view.current!
+    const ruler = el.querySelector<HTMLElement>('.sheet-type-size')!
     const resize = () => {
       const width = el.querySelector('.contact')!.getBoundingClientRect().width,
-        height = el.clientHeight
-      measure((v) => (v.width === width && v.height === height ? v : { width, height }))
+        height = el.clientHeight,
+        typeSize = Math.max(12, ruler.offsetHeight)
+      measure((v) =>
+        v.width === width && v.height === height && v.typeSize === typeSize ? v : { width, height, typeSize },
+      )
     }
     const observer = new ResizeObserver(resize)
     observer.observe(el)
+    observer.observe(ruler)
     resize()
     return () => observer.disconnect()
   }, [])
@@ -266,7 +361,7 @@ export default function Contact({
     const el = view.current!
     el.scrollTop = scroll
     align({ list, rows, height, criteria })
-    shift(el.scrollTop)
+    shift(land(el.scrollTop))
     pin('')
   }, [sheet, height])
   useLayoutEffect(() => {
@@ -279,22 +374,24 @@ export default function Contact({
     const centerRow = rows[atHeight(rows, top + height / 2)]
     const center = centerRow && (top > 0 || !focused) ? list[centerRow.start]?.id : ''
     bookmarks.delete(origin.key)
-    bookmarks.set(origin.key, {
+    rememberSheet(origin.key, {
       path: origin.path,
       author: history.state?.author,
       position: history.state?.position ?? 0,
       query,
       day: filter,
+      picking,
+      dense,
       category,
       focus: focused,
       center: center || '',
       top,
       width,
       height,
+      legend,
       count: list.length,
     })
-    if (bookmarks.size > 24) bookmarks.delete(bookmarks.keys().next().value!)
-  }, [origin, query, filter, category, focused, rows, list, width, height, scroll])
+  }, [origin, query, filter, category, focused, rows, list, width, height, scroll, picking, dense])
   useLayoutEffect(() => {
     if (wanted.current === null) return
     const button = view.current?.querySelector<HTMLButtonElement>('[data-place="' + wanted.current + '"]')
@@ -305,21 +402,29 @@ export default function Contact({
   })
   useEffect(() => {
     const area = view.current!
+    let previous = area.scrollTop
     let frame = 0
     const scroll = () => {
       if (!frame)
         frame = requestAnimationFrame(() => {
           frame = 0
           const top = area.scrollTop
+          // React can skip several frames within one row. Only the most
+          // recent frame describes how fast the reader is moving now.
+          const delta = top - previous
+          previous = top
           // Keep the exact return position, but update React only as a row
           // crosses the overscan, visible edges or centre used for reflow.
           const saved = bookmarks.get(origin.key)
           if (saved && !history.state?.light && location.hash === origin.path) saved.top = top
           shift((last) => {
-            if (!last || !top) return top
-            for (const edge of [above, 0, 0.5, 1, below]) {
+            if (last.top === top) return last
+            const movement = limited ? { delta, previous: last.limited ? last : undefined } : undefined
+            const next = { top, limited, ...sheetWindow(rows, top, height, legend, movement) }
+            if (!last.top || !top || last.start !== next.start || last.end !== next.end) return next
+            for (const edge of [0, 0.5, 1]) {
               const y = height * edge
-              if (atHeight(rows, last + y) !== atHeight(rows, top + y)) return top
+              if (atHeight(rows, last.top + y) !== atHeight(rows, top + y)) return next
             }
             return last
           })
@@ -330,7 +435,7 @@ export default function Contact({
       area.removeEventListener('scroll', scroll)
       cancelAnimationFrame(frame)
     }
-  }, [origin, rows, height])
+  }, [origin, rows, height, legend, limited])
   function toggleDensity() {
     const row = rows[atHeight(rows, scroll + height / 2)]
     pin(list[row && tab >= row.start && tab < row.end ? tab : row?.start]?.id)
@@ -339,6 +444,15 @@ export default function Contact({
   }
   function move(e: KeyboardEvent, i: number, rowIndex: number) {
     if (e.altKey || e.shiftKey || e.metaKey || e.ctrlKey) return
+    if (e.key.toLowerCase() === 's' && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      if (!e.repeat) {
+        choosePrints(true)
+        mark(list[i].id)
+        if (!range.select(i, false, true)) pick(list[i].id, e.currentTarget as HTMLButtonElement)
+      }
+      return
+    }
     let next = i
     const row = rows[rowIndex]
     if (e.key === 'Home') next = 0
@@ -357,16 +471,23 @@ export default function Contact({
     else if (target.y + target.height + legend > el.scrollTop + height)
       el.scrollTop = target.y + target.height + legend - height
     wanted.current = next
-    shift(el.scrollTop)
+    shift(land(el.scrollTop))
     mark(list[next].id)
   }
-  function enter() {
-    if (!list.length) return
-    wanted.current = 0
-    view.current!.scrollTop = 0
-    shift(0)
-    mark(list[0].id)
-    view.current!.querySelector<HTMLButtonElement>('[data-place="0"]')?.focus({ preventScroll: true })
+  function enter(place = 0, focus = true) {
+    const row = rows.find((r) => place >= r.start && place < r.end)
+    if (!row) return
+    const el = view.current!
+    el.scrollTop = place ? row.y + (row.height + legend - height) / 2 : 0
+    shift(land(el.scrollTop))
+    mark(list[place].id)
+    if (!focus) {
+      wanted.current = null
+      return
+    }
+    const button = el.querySelector<HTMLButtonElement>('[data-place="' + place + '"]')
+    wanted.current = button ? null : place
+    button?.focus({ preventScroll: true })
   }
   function inspect(i: number) {
     const bookmark = bookmarks.get(origin.key)
@@ -384,7 +505,9 @@ export default function Contact({
     // Keep the current search order in the viewer. Skip the last choice.
     const skip = list.length > 1 && tab >= 0
     const next = Math.floor(Math.random() * (list.length - Number(skip)))
-    inspect(skip && next >= tab ? next + 1 : next)
+    const place = skip && next >= tab ? next + 1 : next
+    draw(list[place].id)
+    inspect(place)
   }
   const count = (
     <span className="index-count" aria-live="polite">
@@ -392,42 +515,92 @@ export default function Contact({
     </span>
   )
   const Tools = finder
+  const center = rows[atHeight(rows, scroll + height / 2)]
+  const visibleFocus =
+    tab >= rows[atHeight(rows, scroll)]?.start && tab < rows[atHeight(rows, scroll + height)]?.end
+  const cursor = visibleFocus
+    ? tab
+    : scroll <= 1
+      ? 0
+      : scroll + height >= sheet.height
+        ? list.length - 1
+        : center?.start
   return (
-    <div className="print-index">
+    <div
+      className="print-index"
+      data-picking={picking || undefined}
+      onKeyDown={(e) => {
+        if (
+          !picking ||
+          e.key !== 'Escape' ||
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          interrupted()
+        )
+          return
+        if (e.target instanceof HTMLInputElement && e.target.value) return
+        e.preventDefault()
+        if (range.bar) return range.close()
+        choosePrints(false)
+        pickKey.current?.focus({ preventScroll: true })
+      }}
+    >
       <div className="index-tools">
         {Tools && (
-          <Tools {...{ query, search, category, filter: filterBy, matches: list, count, enter, surprise }} />
+          <Tools
+            {...{ query, search, category, filter: filterBy, matches: list, count, enter, surprise }}
+            current={tab}
+            drawn={list[tab]?.id === drawn}
+          />
         )}
-        <DateFilter days={days} filter={filter} choose={choose} />
-        {!finder && (
-          <>
-            {count}
-            <label className="index-search">
-              <Search />
-              <input
-                value={query}
-                type="search"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={120}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter()
-                }}
-                placeholder="找照片"
-                aria-label="搜索照片"
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-          </>
-        )}{' '}
-        <button
-          aria-label={dense ? '舒展排列' : '紧凑排列'}
-          title={dense ? '舒展排列' : '紧凑排列'}
-          onClick={toggleDensity}
-        >
-          {dense ? <LayoutGrid /> : <Grid3X3 />}
-        </button>
+        <div className="sheet-options">
+          <DateFilter days={days} filter={filter} choose={choose} />
+          {!finder && (
+            <>
+              {count}
+              <label className="index-search">
+                <Search />
+                <input
+                  value={query}
+                  type="search"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={120}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter()
+                  }}
+                  placeholder="找照片"
+                  aria-label="搜索照片"
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <div className="sheet-switches">
+            <button
+              className="pick-key"
+              type="button"
+              ref={pickKey}
+              aria-pressed={picking}
+              title={picking ? '结束选片，保留已选照片' : '连续选择照片加入放映室'}
+              onClick={() => choosePrints(!picking)}
+            >
+              <Star lit={picking} />
+              {picking ? '完成' : '选片'}
+            </button>
+            <button
+              aria-label={dense ? '舒展排列' : '紧凑排列'}
+              title={dense ? '舒展排列' : '紧凑排列'}
+              onClick={toggleDensity}
+            >
+              {dense ? <LayoutGrid /> : <Grid3X3 />}
+            </button>
+          </div>
+        </div>
       </div>
+      {height >= (picking ? 100 : 132) && sheet.height > height * 1.9 && list.length > 1 && (
+        <IndexRuler photos={list} position={cursor} height={height} jump={enter} />
+      )}
       <div
         className="index-viewport"
         ref={view}
@@ -437,22 +610,44 @@ export default function Contact({
         onTouchMove={browseAhead}
         onScroll={browseAhead}
       >
+        <span className="sheet-type-size" aria-hidden>
+          一
+        </span>
         {!list.length && (
           <div className="index-empty">
             <p>没有找到相符的照片</p>
-            <button
-              onClick={() => {
-                filterBy('')
-                choose('')
-                search('')
-              }}
-            >
-              <X size={15} />
-              清除筛选
-            </button>
+            <div className="index-actions">
+              <button
+                onClick={() => {
+                  filterBy('')
+                  choose('')
+                  search('')
+                }}
+              >
+                <X size={15} />
+                清除筛选
+              </button>
+              {wider && (
+                <button
+                  className="finder-widen"
+                  onClick={() => {
+                    wanted.current = 0
+                    mark('')
+                    choose(wider.date)
+                    filterBy(wider.category)
+                  }}
+                >
+                  <span>
+                    在{wider.label}找 · {wider.count} 张
+                  </span>
+                  <ArrowRight size={16} aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
         )}
         <div
+          onPointerLeave={range.hover ? () => range.hover?.(undefined) : undefined}
           className={'contact' + (dense ? ' dense' : '')}
           style={{ height: sheet.height, ...sceneStyle({ '--gap': gap + 'px', '--legend': legend + 'px' }) }}
         >
@@ -461,22 +656,36 @@ export default function Contact({
               {row.widths.map((w, k) => {
                 const i = row.start + k
                 const { p, index } = visible[i]
+                const rank = ranks?.get(p.id)
                 const prefix = finder ? (p.category === 'kids' ? '童' : '师') : ordinal(index + 1)
                 return (
                   <button
                     key={p.id}
                     data-place={i}
-                    aria-label={'查看原幅 ' + (dense ? '' : prefix + ' ') + p.title}
-                    aria-describedby={evidence ? 'contact-note-' + i : undefined}
+                    data-range={range.boundary(i)}
+                    data-kid={(finder && p.category === 'kids') || undefined}
+                    onPointerEnter={
+                      range.hover
+                        ? (e) => {
+                            if (e.pointerType === 'mouse') range.hover?.(i)
+                          }
+                        : undefined
+                    }
+                    aria-pressed={picking ? !!rank : undefined}
+                    aria-keyshortcuts="S"
                     aria-current={focused === p.id || undefined}
                     tabIndex={i === entry ? 0 : -1}
                     title={p.title}
                     data-caption={(finder && !/^\d{4}-\d{2}-\d{2} · \d+$/.test(p.title)) || undefined}
                     style={{ width: w }}
-                    onClick={() => inspect(i)}
+                    onClick={(e) => {
+                      if (!picking) return inspect(i)
+                      mark(p.id)
+                      if (!range.select(i, e.shiftKey, !e.detail)) pick(p.id, e.currentTarget)
+                    }}
                     onKeyDown={(e) => move(e, i, start + n)}
                   >
-                    <Proof
+                    <TileProof
                       photo={p}
                       alt=""
                       draggable={false}
@@ -492,9 +701,15 @@ export default function Contact({
                       }
                       style={{ height: row.height }}
                     />
+                    <span className="nonvisual">{picking ? '选片 ' : '查看原幅 '}</span>
+                    {picking && (
+                      <em className="pick-rank" data-long={(rank && rank >= 1000) || undefined}>
+                        {rank}
+                      </em>
+                    )}
+                    {dense && <span className="nonvisual">{p.title}</span>}
                     {evidence ? (
                       <Evidence
-                        id={'contact-note-' + i}
                         photo={p}
                         prefix={prefix}
                         words={words}
@@ -514,6 +729,7 @@ export default function Contact({
           ))}
         </div>
       </div>
+      {picking && (range.bar ?? <PickStrip open={open} range={range.launcher} undo={range.undo} />)}
     </div>
   )
 }

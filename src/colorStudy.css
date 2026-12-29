@@ -752,3 +752,83 @@
     display: none;
   }
 }
+.wash-note {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+}
+.wash-note small {
+  display: none;
+}
+.prism-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.52em;
+  min-height: 44px;
+  color: #664027;
+  font: 500 clamp(14px, 1.11vw, 22px)/1.35 var(--serif);
+  letter-spacing: 0.08em;
+  position: relative;
+}
+.prism-open:after {
+  content: '';
+  position: absolute;
+  left: 13%;
+  bottom: calc(50% - 0.95em);
+  width: 91%;
+  height: 1.45px;
+  border-radius: 50%;
+  rotate: -3deg;
+  background: linear-gradient(105deg, #ad6046, #e0a846 80%, #b0713f 93%);
+}
+.prism-open svg {
+  stroke-width: 1.5;
+  background: var(--pigment);
+  background: radial-gradient(circle, #fef0bf 12%, var(--pigment) 83%);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prism-open svg {
+    transition: rotate 0.8s cubic-bezier(0.24, 0.7, 0.23, 1);
+  }
+  .prism-open:is(:hover, :focus-visible) svg {
+    rotate: 120deg;
+  }
+  .prism-open[aria-busy='true'] svg {
+    animation: prism-load 2s linear infinite;
+  }
+}
+@keyframes prism-load {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (max-width: 1024px), (max-height: 620px) {
+  .wash-note {
+    gap: 1em;
+  }
+  .wash-note span {
+    display: none;
+  }
+  .wash-note small {
+    display: block;
+    font: inherit;
+  }
+  .wash-note p {
+    gap: 4px;
+  }
+  .prism-open {
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+@media (max-width: 370px), (max-height: 500px) {
+  .wash-note p svg {
+    display: none;
+  }
+  .prism-open {
+    font-size: 13px;
+    min-height: 36px;
+  }
+}

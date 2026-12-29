@@ -1,3 +1,4 @@
+import { CompareButton } from './compare/CompareButton'
 import { memo, useContext, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, ArrowUpRight, ChevronDown, Film, GalleryHorizontal, Shuffle } from 'lucide-react'
@@ -370,6 +371,7 @@ export default function LightTable({ groups, dates, open, day }: Props) {
               换一对
             </button>
           )}
+          <CompareButton left={teacher} right={kids} a={left.track.index} b={right.track.index} />
           <button className="pair-mount" aria-pressed={proof} onClick={compare}>
             {proof ? (
               <>

@@ -1,0 +1,210 @@
+.atlas-print,
+.atlas-imprint,
+.atlas-writing,
+.atlas-seal {
+  display: none;
+}
+@page island-guide {
+  size: A4 portrait;
+  margin: 12mm;
+}
+@media print {
+  html:has(.atlas):not(:has(.island-press[open])),
+  body:has(.atlas):not(:has(.island-press[open])) {
+    page: island-guide;
+    background: white;
+  }
+  #root:has(.atlas) > header,
+  .atlas-note,
+  .atlas::after,
+  .atlas:before,
+  .atlas-flight,
+  .atlas-weather,
+  .atlas-keys,
+  .atlas-sea picture:not([data-developed]),
+  .atlas-retry {
+    display: none;
+  }
+  .atlas,
+  .atlas[data-dusk] {
+    --harbor: #1d4539;
+    --tide: #344535;
+    --copper: #89451d;
+    page: island-guide;
+    display: block;
+    background: #fff;
+    color: var(--harbor);
+    padding: 0;
+    min-height: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .atlas * {
+    transition: none !important;
+    animation: none !important;
+  }
+  .atlas .atlas-page,
+  .atlas[data-tall] .atlas-page {
+    width: 100%;
+    display: grid;
+    gap: 8mm;
+    grid-template-columns: 1fr;
+    grid-template-areas: 'title' 'art' 'stops' 'writing' 'foot';
+    grid-template-rows: auto;
+    align-items: center;
+    break-inside: avoid;
+  }
+  .atlas[data-tall] .atlas-page {
+    grid-template-columns: 2.25fr 1fr;
+    grid-template-areas: 'title title' 'art stops' 'writing writing' 'foot foot';
+    gap: 9mm 5mm;
+  }
+  .atlas-page .atlas-title {
+    display: flex;
+    align-items: center;
+    border-bottom: 0.2mm solid #bbab87;
+    padding: 0 1mm 5mm;
+    margin: 0;
+    gap: 5mm;
+  }
+  .atlas-page .atlas-title h1 {
+    color: #1b4337;
+    font-size: 24pt;
+    line-height: 1.4;
+  }
+  .atlas .atlas-page .atlas-title em {
+    display: block;
+    font: 400 16pt/1 var(--hand);
+    margin: 0 0 0 1mm;
+    rotate: -4deg;
+  }
+  .atlas-seal {
+    display: flex;
+    align-items: center;
+    gap: 2mm;
+    font: 10pt/1.4 var(--serif);
+    letter-spacing: 0.14em;
+    margin-left: auto;
+    color: var(--copper);
+  }
+  .atlas-seal svg {
+    height: 10mm;
+    width: 11.8mm;
+  }
+  .atlas .atlas-house:is([data-here], :focus-visible) span {
+    transform: none;
+  }
+  .atlas-house:focus-visible span::before {
+    display: none;
+  }
+  .atlas .atlas-house span,
+  .atlas[data-tall] .atlas-house span {
+    font-size: 10pt;
+    padding: 1.35mm 2.5mm;
+  }
+  .atlas-sea picture,
+  .atlas-sea img {
+    mask: none;
+  }
+  .atlas-sea picture[data-developed] {
+    opacity: 1;
+  }
+  .atlas-print {
+    grid-area: stops;
+    padding: 0 1mm;
+    margin: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7mm;
+    font: 10.4pt/1.68 var(--serif);
+    color: var(--tide);
+    letter-spacing: 0.05em;
+  }
+  .atlas[data-tall] .atlas-print {
+    grid-template-columns: 1fr;
+    font-size: 9.5pt;
+    gap: 4mm;
+    padding-right: 0;
+  }
+  .atlas-print b {
+    font: 600 12pt/1.4 var(--roman);
+    color: var(--copper);
+    margin-right: 2mm;
+  }
+  .atlas-print h2 {
+    display: inline;
+    font: 600 11pt/1.42 var(--serif);
+    letter-spacing: 0.09em;
+    color: var(--harbor);
+  }
+  .atlas-print p {
+    margin-top: 1mm;
+    text-wrap: pretty;
+  }
+  .atlas-writing {
+    grid-area: writing;
+    display: flex;
+    align-items: start;
+    color: var(--copper);
+    font: 500 10pt/1.3 var(--serif);
+    letter-spacing: 0.12em;
+    justify-content: space-between;
+    padding-inline: 1mm;
+    position: relative;
+    height: 25mm;
+    margin-bottom: -2mm;
+  }
+  .atlas-writing::after {
+    content: '';
+    position: absolute;
+    inset: 12mm 1mm 2mm;
+    border-block: 0.22mm dashed #c6c1ab;
+  }
+  .atlas-imprint {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    grid-area: foot;
+    color: var(--harbor);
+    border-top: 0.2mm solid #bbab87;
+    padding: 4mm 1mm 0;
+    font: 9pt/1.25 var(--serif);
+    letter-spacing: 0.1em;
+  }
+  .atlas-imprint a {
+    font: 9pt/1.25 var(--ui);
+    letter-spacing: 0.03em;
+  }
+}
+.island-return {
+  display: none;
+}
+@media print {
+  .atlas[data-tall] .atlas-page:has(.island-return img) {
+    grid-template-columns: 2.08fr 1fr;
+    row-gap: 6mm;
+  }
+  .atlas .atlas-imprint:has(.island-return img) {
+    padding-block-start: 1mm;
+  }
+  .atlas-print a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .atlas .island-return,
+  .ink-edition footer .island-return {
+    display: flex;
+    align-items: center;
+    color: inherit;
+    gap: 2.5mm;
+    font: 400 9pt/1.26 var(--ui);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .island-return img {
+    width: 18mm;
+    height: 18mm;
+    flex: none;
+  }
+}

@@ -181,7 +181,15 @@ try {
     assert.equal(await page.locator('.date-stamp').count(), 60)
     await goto('growth', '.binding')
     assert.equal(await page.locator('.ar-book').count(), 0)
-    assert.equal(await get('.book-controls .frame-steps span').innerText(), width > 900 ? '237' : '472')
+    assert.equal(await get('.book-controls .frame-steps span').innerText(), '472')
+    assert.equal(
+      await get('.book-controls .frame-steps input').getAttribute('max'),
+      width > 900 ? '237' : '472',
+    )
+    assert.equal(
+      await get('.book-controls .frame-steps input').getAttribute('aria-valuetext'),
+      '第1页，共472页',
+    )
     await page.keyboard.press('End')
     assert.equal(await get('.flat-leaf .folio-number').innerText(), '472')
     await get('.scene-links a[href="#/growth/all/diary"]').click()
@@ -535,7 +543,7 @@ try {
       await get('.pv').waitFor({ state: 'detached' })
     }
     await page.keyboard.press('Home')
-    await get('.screen-head button').click()
+    await get('.screen-head').getByRole('button', { name: '整理' }).click()
     await dragHandle(0).waitFor()
     const from = await dragHandle(0).boundingBox()
     const to = await dragHandle(2).boundingBox()
@@ -574,11 +582,29 @@ try {
     assert.equal(await current.evaluate((el) => el === document.activeElement), true)
     await get('.order-tools button:nth-child(3)').click()
     assert.equal(await nth(), prev - 1)
-    await get('.order-tools button:last-child').click()
-    await get('.order-tools button').click()
-    await get('.order-tools button:nth-child(4)').click()
+    const order = (name) => page.locator('.order-tools').getByRole('button', { name, exact: true })
+    await order('清空').press('Enter')
+    await order('取消').waitFor()
+    assert(await order('取消').evaluate((el) => document.activeElement === el))
+    await page.keyboard.press('Escape')
+    await order('清空').waitFor()
+    assert(await order('清空').evaluate((el) => document.activeElement === el))
+    const clear = await order('清空').boundingBox()
+    const x = clear.x + clear.width / 2
+    const y = clear.y + clear.height / 2
+    const countBefore = await get('.projection-link span').innerText()
+    await page.mouse.click(x, y)
+    await order('确认清空').waitFor()
+    await page.mouse.click(x, y)
+    assert.equal(
+      await get('.projection-link span').innerText(),
+      countBefore,
+      'a repeated click never clears the selection',
+    )
+    if (await order('取消').isVisible()) await order('取消').click()
+    await order('移出').click()
     assert.equal(await get('.projection-link span').innerText(), mobile ? '8' : '3')
-    await get('.screen-head button').click()
+    await get('.screen-head').getByRole('button', { name: '完成' }).click()
     await lit.waitFor()
     const name = await title.innerText()
     await get('.screen-head a').click()
@@ -590,9 +616,9 @@ try {
     if (mobile) {
       await page.reload()
     } else {
-      await get('.screen-head button').click()
-      await get('.order-tools button:last-child').click()
-      await get('.order-tools button:last-child').click()
+      await get('.screen-head').getByRole('button', { name: '整理' }).click()
+      await order('清空').click()
+      await order('确认清空').click()
     }
     await get('.screen-empty a').waitFor()
     assert.equal(await page.locator('.projection-link').count(), 0)

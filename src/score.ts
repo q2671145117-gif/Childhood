@@ -106,7 +106,9 @@ export function makeSoundscape(context: AudioContext) {
   function playCue(name: Cue, amount: number) {
     if (!active || context.state !== 'running') return
     const t = context.currentTime + 0.004
-    if (t - (last.get(name) ?? -1) < (name === 'wind' ? 0.85 : 0.16)) return
+    const gap =
+      name === 'wish' ? 0.38 : name === 'departure' ? 2.2 : name === 'wind' || name === 'mist' ? 0.85 : 0.16
+    if (t - (last.get(name) ?? -Infinity) < gap) return
     last.set(name, t)
     if (name === 'pigment') {
       // The lightness determines the register. A quieter overtone follows the note like the rim of a glass.
@@ -114,6 +116,42 @@ export function makeSoundscape(context: AudioContext) {
       tone(t, f, 0.088, 1.92)
       tone(t, f * 2.008, 0.021, 0.82)
       tone(t, f * 3.71, 0.006, 0.31)
+    } else if (name === 'departure') {
+      // Two soft station bells borrow the upward third from 明天见.
+      // Only sound the departure, so long journeys leave the music alone.
+      for (const [delay, note] of [
+        [0, 78],
+        [0.24, 81],
+      ]) {
+        const f = hz(note)
+        tone(t + delay, f, 0.055, 2.12)
+        tone(t + delay, f * 2.004, 0.012, 1.5)
+        tone(t + delay, f * 2.99, 0.004, 0.62)
+      }
+      for (const dt of [0.51, 0.65, 1.16, 1.29]) {
+        brush(t + dt, 0.37, 0.155, 880, 190, -0.23, 0.17)
+        tone(t + dt, 137, 0.021, 0.14, 75)
+      }
+    } else if (name === 'wish') {
+      // A little falling constellation. The second note glides in the same
+      // direction as the trail, over the pentatonic colours of 明天见.
+      const x = Math.max(0, Math.min(1, amount))
+      const degree = Math.min(4, Math.floor(x * 5))
+      const pan = (x - 0.5) * 1.28
+      const end = pan + (x < 0.5 ? 0.32 : -0.32)
+      const stereo = context.createStereoPanner()
+      stereo.pan.setValueAtTime(pan, t)
+      stereo.pan.linearRampToValueAtTime(end, t + 0.68)
+      stereo.connect(score)
+      const high = hz(notes[degree + 2])
+      const low = hz(notes[degree])
+      tone(t, high, 0.039, 1.55, high, stereo)
+      tone(t, high * 2.01, 0.005, 0.47, high * 2, stereo)
+      tone(t + 0.14, low, 0.027, 1.9, low, stereo)
+      brush(t, 0.23, 0.88, 1820, 640, pan, end, 0.22)
+    } else if (name === 'mist') {
+      brush(t, 0.39, 1.64, 520, 1050, -0.12, 0.17, 0.28)
+      brush(t + 0.08, 0.17, 1.04, 2400, 920, -0.09, 0.08, 0.28)
     } else if (name === 'wind') {
       brush(t, 0.71, 1.92, 420, 1830, -0.83, 0.88, 0.33)
       brush(t + 0.36, 0.57, 1.56, 1700, 420, -0.57, 0.84, 0.18)

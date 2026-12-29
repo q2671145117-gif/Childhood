@@ -7,7 +7,9 @@ import { canPrefetch } from './network'
 import { FrameSteps, ordinal } from './ExhibitTools'
 import { BranchShade } from './BranchShade'
 import { Herbarium } from './Herbarium'
+import { ReadingButterfly } from './ReadingButterfly'
 import { Sprout, type Page } from './GrowthReel'
+import { Signature } from './Signature'
 import { Postmark } from './Postmark'
 import { pageAt, paperBend, spreadAt } from './binding'
 import { formatted } from './days'
@@ -18,6 +20,7 @@ import './album.css'
 
 export type AlbumProps = GalleryProps & {
   name: string
+  cloth?: string
   pages: Page[]
   shared: boolean
   back: ReactNode
@@ -51,6 +54,7 @@ export const BookLight = memo(function BookLight() {
   }, [])
   return (
     <div className="book-light" ref={light} aria-hidden>
+      <BranchShade />
       <BranchShade />
     </div>
   )
@@ -139,6 +143,7 @@ const Leaf = memo(function Leaf({
           <div className="pressed">
             <Herbarium />
             <i />
+            <ReadingButterfly />
           </div>
           <h2>{album.name}</h2>
           <p>{album.summary}</p>
@@ -175,10 +180,16 @@ const Leaf = memo(function Leaf({
             </button>
           </div>
           <div className="keepsake-caption">
-            <a href={'#/dates/' + entry.date}>
-              <time dateTime={entry.date}>{formatted(entry.date)}</time>
-              <ArrowUpRight size={14} strokeWidth={1.35} />
-            </a>
+            <div className="leaf-record">
+              <a href={'#/dates/' + entry.date} aria-label={formatted(entry.date)}>
+                <time dateTime={entry.date}>
+                  <span>{entry.date.slice(0, 4)} . </span>
+                  {formatted(entry.date.slice(5))}
+                </time>
+                <ArrowUpRight size={14} strokeWidth={1.35} />
+              </a>
+              <Signature by={entry.by} />
+            </div>
             {named && <h2>{entry.photo.title}</h2>}
             {entry.photo.caption && <p>{entry.photo.caption}</p>}
           </div>
@@ -273,6 +284,8 @@ const BookScale = memo(function BookScale({
   return (
     <div
       className="book-scale"
+      style={double ? sceneStyle({ '--folios': String(ordinal(pages.length)).length }) : undefined}
+      data-pairs={double || undefined}
       onPointerDownCapture={(e) => {
         if (e.target instanceof HTMLInputElement) preview(index)
       }}
@@ -281,8 +294,28 @@ const BookScale = memo(function BookScale({
       }}
       onPointerUpCapture={() => preview(null)}
       onPointerCancelCapture={() => preview(null)}
+      onLostPointerCapture={() => preview(null)}
+      onBlurCapture={() => preview(null)}
     >
-      <FrameSteps step={step} jump={jump} count={count} index={index} loop={false} unit="" noun="页" />
+      <FrameSteps
+        step={step}
+        jump={jump}
+        count={count}
+        index={index}
+        loop={false}
+        unit=""
+        noun="页"
+        readout={(i) => {
+          const first = pageAt(i, double) + 1
+          const last = double && i > 0 ? Math.min(first + 1, pages.length) : first
+          return {
+            display: first === last ? ordinal(first) : ordinal(first) + '–' + ordinal(last),
+            total: ordinal(pages.length),
+            description:
+              '第' + (first === last ? String(first) : first + '至' + last) + '页，共' + pages.length + '页',
+          }
+        }}
+      />
       {entry && (
         <span className="date-slip" aria-hidden>
           {entry.date ? formatted(entry.date) : '寄语'}
@@ -371,6 +404,7 @@ function Spread({
           {!double && (
             <div className="book-sprig" aria-hidden style={{ rotate: 16 - lift * 8 + 'deg' }}>
               <Herbarium />
+              <ReadingButterfly />
             </div>
           )}
           <div className="page-block" />
@@ -432,6 +466,7 @@ function Spread({
 
 export default function Album({
   name,
+  cloth,
   pages,
   photos,
   open,
@@ -471,7 +506,7 @@ export default function Album({
     restart: () => {},
   }
   return (
-    <section className="album-room">
+    <section className="album-room" style={cloth ? sceneStyle({ '--linen': cloth }) : undefined}>
       <div className="album-table" aria-hidden>
         <div className="album-pencil" />
       </div>

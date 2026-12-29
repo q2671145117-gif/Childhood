@@ -1,0 +1,121 @@
+.leaf-record {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.25vw, 22px);
+  white-space: nowrap;
+  min-width: 0;
+}
+.leaf-record > :is(time, a) {
+  flex: none;
+}
+.leaf-sign {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  font: 500 clamp(13px, 1.04vw, 18px)/1.5 var(--serif);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #556849;
+}
+.leaf-sign svg {
+  flex: none;
+  width: 1.34em;
+  height: 1.2em;
+  margin-right: 0.36em;
+  rotate: -5deg;
+}
+.leaf-sign small {
+  font: inherit;
+}
+.ar-pages .leaf-record {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.leaf-sign b {
+  font-weight: 500;
+  max-width: 6.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 0.32em;
+}
+.leaf-sign[data-role='拍摄'] {
+  color: #286475;
+}
+.leaf-sign[data-role='创作'] {
+  color: #964823;
+}
+.keepsake-caption .leaf-record {
+  justify-content: center;
+  gap: 3.8cqw;
+}
+.keepsake-caption .leaf-sign {
+  font-size: clamp(12px, 3.27cqw, 23px);
+}
+.reel-copy .leaf-record {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.reel-copy .leaf-sign {
+  font-size: clamp(14px, 1.29vw, 24px);
+  margin-bottom: 10px;
+}
+@container (max-width:310px) {
+  .keepsake-caption .leaf-sign {
+    letter-spacing: 0.025em;
+    font-size: clamp(10px, 4.1cqw, 12px);
+  }
+}
+@container (max-width:252px) {
+  .keepsake-caption .leaf-sign svg {
+    display: none;
+  }
+}
+/* Keep the dateline within a single narrow leaf. In the smallest
+   horizontal books the name and year are already in the running head. */
+@container (max-width: 285px) {
+  .keepsake-caption .leaf-sign small {
+    display: none;
+  }
+}
+@container (max-width: 226px) {
+  .keepsake-caption .leaf-record a {
+    letter-spacing: 0.045em;
+    gap: 0.23em;
+  }
+  .keepsake-caption .leaf-record a svg {
+    width: 0.84em;
+  }
+  .keepsake-caption .leaf-sign b {
+    display: none;
+  }
+}
+@container (max-width: 164px) {
+  .keepsake-caption .leaf-record:has(.leaf-sign) time span {
+    display: none;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .reel-copy .leaf-record {
+    justify-content: center;
+    gap: 12px;
+  }
+  .reel-copy .leaf-sign {
+    margin-bottom: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-current .leaf-sign svg,
+  .ar-pages article[data-arrived='print'] .leaf-sign svg {
+    stroke-dasharray: 108;
+    animation: ink-signature 1.3s 0.15s ease-out both;
+  }
+  @keyframes ink-signature {
+    from {
+      stroke-dashoffset: 108;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}

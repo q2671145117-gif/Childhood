@@ -1,20 +1,20 @@
 import { useLayoutEffect, useState } from 'react'
 
-type Engine = typeof import('./homeMotion').gsap
+type Engine = typeof import('./homeMotion')
 let loaded: Engine | undefined
 let request: Promise<Engine> | undefined
 const fullMotion = () => matchMedia('(prefers-reduced-motion: no-preference)')
 
-// Load alongside the room, never after the first scroll. A reduced-motion
-// reader can skip both GSAP and its scroll plugin on this route.
+// A restored position needs the engine immediately. A cold opening can
+// let the high resolution photo finish before sharing its bandwidth.
 export function prepareHomeMotion() {
-  if (fullMotion().matches) return (request ??= import('./homeMotion').then(({ gsap }) => (loaded = gsap)))
+  if (fullMotion().matches) return (request ??= import('./homeMotion').then((motion) => (loaded = motion)))
 }
 
-export function useHomeMotion() {
+export function useHomeMotion(staged: boolean) {
   const [engine, set] = useState(() => loaded)
   useLayoutEffect(() => {
-    if (engine) return // GSAP's own media context now manages preference changes.
+    if (!staged || engine) return // GSAP's own media context now manages preference changes.
     let active = true
     const preference = fullMotion()
     const enable = () => {
@@ -31,7 +31,7 @@ export function useHomeMotion() {
       active = false
       preference.removeEventListener('change', enable)
     }
-  }, [engine])
+  }, [engine, staged])
   return engine
 }
 

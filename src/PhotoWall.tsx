@@ -1,7 +1,8 @@
-import { Proof } from './Proof'
+import { TileProof } from './ProofLoss'
 import {
   memo,
   useCallback,
+  useId,
   useMemo,
   useLayoutEffect,
   useRef,
@@ -103,6 +104,7 @@ const Pin = memo(function Pin({
   pitch,
   visible,
   marked,
+  located,
   inspect,
 }: {
   photo: Photo
@@ -112,6 +114,7 @@ const Pin = memo(function Pin({
   pitch: number
   visible: boolean
   marked: boolean
+  located: boolean
   inspect: (i: number, detail: number) => void
 }) {
   return (
@@ -130,7 +133,7 @@ const Pin = memo(function Pin({
     >
       <button className="instant" tabIndex={visible ? 0 : -1} onClick={(e) => inspect(index, e.detail)}>
         <span className="instant-paper" data-date={marked ? photo.date.replaceAll('-', '.') : undefined}>
-          <Proof
+          <TileProof
             photo={photo}
             draggable="false"
             data-print-source={photo.id}
@@ -147,7 +150,7 @@ const Pin = memo(function Pin({
         </span>
       </button>
       {index % 3 === 0 && <Doodle kind={(index / 3) % 5} />}
-      {marked && (
+      {(marked || located) && (
         <svg className="wall-pencil" viewBox="0 0 150 26" fill="none" aria-hidden="true">
           <path
             pathLength="1"
@@ -212,6 +215,174 @@ const DateJump = memo(function DateJump({
   )
 })
 
+// The map owns its moving frame. Until release the paper, the print window
+// and the saved location all stay exactly where the reader left them.
+function WallMap({
+  photos,
+  layout,
+  view,
+  w,
+  h,
+  place,
+}: Pick<GalleryProps, 'photos'> & {
+  layout: ReturnType<typeof wallLayout>
+  view: View
+  w: number
+  h: number
+  place: (point: Point, photoId: string) => void
+}) {
+  const { cols, rows, row } = layout
+  const marks = useId()
+  const pointer = useRef<{ id: number; rect: DOMRect } | null>(null)
+  const [aim, preview] = useState<Point | null>(null)
+  const width = cols + 2 * padding
+  const height = rows + 2 * padding
+  function cancel() {
+    pointer.current = null
+    preview(null)
+  }
+  useLayoutEffect(() => {
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+    }
+  }, [])
+  useLayoutEffect(() => {
+    if (pointer.current) cancel()
+  }, [view, photos, w, h])
+  function locate(e: PointerEvent<HTMLButtonElement>, rect: DOMRect) {
+    return {
+      x: axis(((e.clientX - rect.left) / rect.width) * width - padding - w / 2, cols, w),
+      y: axis(((e.clientY - rect.top) / rect.height) * height - padding - h / 2, rows, h),
+    }
+  }
+  function interrupt(e: PointerEvent<HTMLButtonElement>) {
+    if (pointer.current?.id === e.pointerId) cancel()
+  }
+  // A row can have fewer prints and wider spacing. Look up the addressed
+  // cell directly, including when it lies far outside the mounted window.
+  function cell(point: Point) {
+    const { first, length, spacing } = row(clamp(Math.floor(point.y + h / 2), 0, rows - 1))
+    return first + clamp(Math.floor((point.x + w / 2) / spacing), 0, length - 1)
+  }
+  function land(point: Point) {
+    cancel()
+    place(point, photos[cell(point)].id)
+  }
+  const x = (aim ?? view).x + w / 2
+  const y = (aim ?? view).y + h / 2
+  const index = cell(aim ?? view)
+  const date = photos[index].date
+  const box = [-padding, -padding, width, height].join(' ')
+  function chart(large: boolean) {
+    const pattern = large ? marks + '-detail' : marks
+    const cluster = Math.max(1, Math.ceil(cols / (large ? 24 : 12)), Math.ceil(rows / (large ? 16 : 8)))
+    // Keep the frame legible at very high zoom, even in the outer corners.
+    const fw = clamp(w, width * (large ? 0.04 : 0.11), width * 0.96)
+    const fh = clamp(h, height * (large ? 0.07 : 0.16), height * 0.94)
+    const left = clamp(x, width * 0.02 - padding + fw / 2, cols + padding - width * 0.02 - fw / 2)
+    const top = clamp(y, height * 0.03 - padding + fh / 2, rows + padding - height * 0.03 - fh / 2)
+    return (
+      <svg viewBox={box} preserveAspectRatio="none" aria-hidden>
+        <defs>
+          <pattern
+            id={pattern}
+            width={cols / Math.ceil(cols / cluster)}
+            height={rows / Math.ceil(rows / cluster)}
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect x=".17" y=".15" width=".66" height=".7" rx=".09" fill={large ? '#d1c6b4' : '#c4bba9'} />
+          </pattern>
+        </defs>
+        <rect width={cols} height={rows} fill={'url(#' + pattern + ')'} />
+        {large && (
+          <path
+            d={`M${view.x + w / 2} ${view.y + h / 2} L${left} ${top}`}
+            fill="none"
+            stroke="#896332"
+            strokeDasharray="2 4"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+        <rect
+          className="wall-sight"
+          x={left - fw / 2}
+          y={top - fh / 2}
+          width={fw}
+          height={fh}
+          vectorEffect="non-scaling-stroke"
+        />
+        {large && (
+          <ellipse
+            cx={left}
+            cy={top}
+            rx={width * 0.013}
+            ry={height * 0.023}
+            fill="#945917"
+            stroke="#fffefa"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+    )
+  }
+  return (
+    <div className="wall-locator">
+      <button
+        className="wall-map"
+        aria-label="定位画布，点按或拖动跳转"
+        aria-description={`第${index + 1}张，${date}。方向键平移，加减键缩放，回车定位中央。`}
+        title="拖动预览，松开定位"
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || pointer.current) return
+          e.currentTarget.focus({ preventScroll: true })
+          e.currentTarget.setPointerCapture(e.pointerId)
+          const rect = e.currentTarget.getBoundingClientRect()
+          pointer.current = { id: e.pointerId, rect }
+          preview(locate(e, rect))
+        }}
+        onPointerMove={(e) => {
+          if (pointer.current?.id === e.pointerId) preview(locate(e, pointer.current.rect))
+        }}
+        onPointerUp={(e) => {
+          if (pointer.current?.id !== e.pointerId) return
+          // A fast release can be one or more cells past the last move.
+          land(locate(e, pointer.current.rect))
+        }}
+        onPointerCancel={interrupt}
+        onLostPointerCapture={interrupt}
+        onBlur={cancel}
+        onKeyDown={(e) => {
+          if (!pointer.current) return
+          cancel()
+          if (e.key === 'Escape') e.preventDefault()
+        }}
+        onClick={(e) => {
+          if (!e.detail) land({ x: (cols - w) / 2, y: (rows - h) / 2 })
+        }}
+      >
+        {chart(false)}
+      </button>
+      {aim && (
+        <output className="wall-sample" aria-hidden>
+          {chart(true)}
+          <span>
+            <time dateTime={date}>{date.replaceAll('-', ' . ')}</time>
+            <b>
+              {index + 1} / {photos.length}
+            </b>
+          </span>
+        </output>
+      )}
+    </div>
+  )
+}
+
 export default function PhotoWall({ photos, open }: GalleryProps) {
   const wall = useRef<HTMLDivElement>(null)
   const plane = useRef<HTMLDivElement>(null)
@@ -219,7 +390,7 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   const fingers = useRef(new Map<number, Point>())
   const moved = useRef(false)
   const [size, resize] = useState({ width: 0, height: 0 })
-  const [view, show] = useState<View>(() => ({
+  const [view, show] = useState<View & { located?: string }>(() => ({
     x: history.state?.wallX ?? 0,
     y: history.state?.wallY ?? 0,
     zoom: history.state?.wallZoom ?? 1,
@@ -228,7 +399,8 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
   }))
   const current = useRef(view)
   const { width, height } = size
-  const { rows, cols, row, center } = useMemo(() => wallLayout(photos.length), [photos.length])
+  const layout = useMemo(() => wallLayout(photos.length), [photos.length])
+  const { rows, cols, row, center } = layout
   const pitch = Math.min(
     width < 720 ? clamp(width / 2, 164, 288) : clamp(width * 0.25, 284, 550),
     Math.max(164, height * 0.98),
@@ -244,10 +416,12 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
       y: axis(v.y, rows, span.y, v.span?.y),
     }
   }
-  function update(v: View, save = false) {
+  function update(v: View, save = false, located?: string) {
     flight.current?.cancel()
     current.current = bounded(v)
-    show(current.current)
+    // A pencil mark indicates the landing without snapping the view to a
+    // date or changing the saved centre on rotation.
+    show(located === undefined ? current.current : { ...current.current, located })
     if (save) remember(current.current)
   }
   useLayoutEffect(() => {
@@ -486,24 +660,12 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
           y={pt.y}
           visible={pt.x > x && pt.x < x + w && pt.y > y && pt.y < y + h}
           marked={photo.id === view.target}
+          located={photo.id === view.located}
           inspect={inspect}
         />,
       )
     }
   }
-  function locate(e: PointerEvent<HTMLButtonElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    update({
-      x: ((e.clientX - rect.left) / rect.width) * (cols + 2 * padding) - padding - w / 2,
-      y: ((e.clientY - rect.top) / rect.height) * (rows + 2 * padding) - padding - h / 2,
-      zoom,
-    })
-  }
-  const mapWidth = cols + 2 * padding,
-    mapHeight = rows + 2 * padding
-  // At thousands of photos a single card is smaller than a pixel on the map.
-  const cluster = Math.max(1, Math.ceil(cols / 12), Math.ceil(rows / 8))
-  const tiny = w < mapWidth * 0.1 || h < mapHeight * 0.12
   return (
     <>
       <div
@@ -530,65 +692,14 @@ export default function PhotoWall({ photos, open }: GalleryProps) {
       </div>
       <div className="wall-tools">
         <div className="wall-atlas">
-          <button
-            className="wall-map"
-            aria-label="定位画布，点按或拖动跳转"
-            title="点按或拖动跳转"
-            onPointerDown={(e) => {
-              if (!e.button) {
-                e.currentTarget.setPointerCapture(e.pointerId)
-                locate(e)
-              }
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) locate(e)
-            }}
-            onLostPointerCapture={() => remember(current.current)}
-            onClick={(e) => {
-              if (!e.detail) update({ x: (cols - w) / 2, y: (rows - h) / 2, zoom }, true)
-            }}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox={[-padding, -padding, mapWidth, mapHeight].join(' ')}
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <pattern
-                  id="wall-marks"
-                  width={cluster}
-                  height={cluster}
-                  viewBox="0 0 1 1"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <rect x=".17" y=".15" width=".66" height=".7" rx=".09" fill="#c4bba9" />
-                </pattern>
-              </defs>
-              <rect width={cols} height={rows} fill="url(#wall-marks)" />
-              {tiny ? (
-                <ellipse
-                  cx={x + w / 2}
-                  cy={y + h / 2}
-                  rx={mapWidth * 0.053}
-                  ry={mapHeight * 0.08}
-                  fill="#dc932c"
-                  stroke="#fffefa"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ) : (
-                <rect
-                  x={x}
-                  y={y}
-                  width={w}
-                  height={h}
-                  vectorEffect="non-scaling-stroke"
-                  stroke="#9d7437"
-                  fill="#ecc36566"
-                  strokeWidth="1.5"
-                />
-              )}
-            </svg>
-          </button>
+          <WallMap
+            photos={photos}
+            layout={layout}
+            view={fitted}
+            w={w}
+            h={h}
+            place={(point, id) => update({ ...point, zoom }, true, id)}
+          />
           <div className="wall-route">
             <DateJump photos={photos} target={view.target} jump={jump} />
             <span className="wall-mobile-hint">拖动 · 双指缩放</span>

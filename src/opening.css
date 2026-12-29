@@ -401,6 +401,40 @@
     max-width: calc(90vw - 202px);
   }
 }
+@media (max-width: 440px) {
+  /* The dial can grow with the reader's font settings. Reserve its actual
+     width before laying out the caption and the full-frame button. */
+  .cover-tools {
+    display: flex;
+    align-items: flex-end;
+    padding-inline: 5%;
+    column-gap: 3px;
+  }
+  .cover-tools .switch,
+  .cover-tools .frame-info {
+    position: relative;
+    inset-inline: auto;
+  }
+  .cover-tools .switch,
+  .cover-tools .frame-info svg {
+    flex: none;
+  }
+  .cover-tools .frame-info {
+    margin-left: auto;
+    min-width: 0;
+  }
+  .hero .frame-info small,
+  .hero .frame-info .frame-date {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* ch follows the width of the rendered digits even with a minimum
+     browser font size. Spend the extra spacing before wrapping the date. */
+  .hero .frame-info small {
+    letter-spacing: clamp(-0.065em, 1em - 1.5ch, 0.13em);
+    word-spacing: clamp(-0.5ch, 1em - 1.5ch, 0px);
+  }
+}
 @media (max-height: 450px) and (orientation: landscape) {
   .negative-strip {
     bottom: calc(100% + 12px);

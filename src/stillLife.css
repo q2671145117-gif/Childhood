@@ -10,7 +10,8 @@
   top: 0;
   left: -6%;
   bottom: auto;
-  mask-image: none;
+  /* The second branch turns this edge into the light above the calendar. */
+  mask-image: linear-gradient(transparent, #000 6%);
   width: min(54%, 1100px);
   height: auto;
   opacity: 0.24;

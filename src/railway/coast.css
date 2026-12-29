@@ -1,0 +1,641 @@
+/* The horizon, lower edge of the mountain range and far water share a
+   single line. Only their lateral rates change with depth. */
+.coast {
+  --sunset: 27%;
+  --orbit: 44%;
+  --horizon: 61.6%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 76% 79% at var(--sunset) var(--horizon),
+      #ffb36c 1%,
+      #ffd291 19%,
+      #ffe3bf8a 42%,
+      transparent 73%
+    ),
+    linear-gradient(#4183ad, #9dcad6 31%, #ffe7c8 57%, #f2aea0 67%);
+}
+.coast > * {
+  position: absolute;
+}
+.coast-dusk {
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.55s ease;
+  background:
+    radial-gradient(ellipse 63% 69% at var(--sunset) 69%, #fdab7c 0%, #896889 36%, transparent 83%),
+    linear-gradient(#08162f, #203e62 31%, #9b6583 62%);
+}
+.train[data-night] .coast-dusk {
+  opacity: 1;
+}
+.coast-stars {
+  inset: 0 0 41%;
+  opacity: 0;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(#000 30%, transparent);
+}
+[data-night] .coast-stars {
+  opacity: 1;
+  background: url('./art/sky.webp') center top/max(100%, 175cqh) auto no-repeat;
+}
+.coast-stars i {
+  position: absolute;
+  top: 13%;
+  left: 45%;
+  width: 16cqh;
+  height: 1.5px;
+  opacity: 0;
+  rotate: -19deg;
+  background: linear-gradient(90deg, #fff8c0 1%, #ffe4aa7d 16%, transparent);
+}
+.coast-stars i:before {
+  content: '';
+  position: absolute;
+  inset: -1px auto -1px -1px;
+  background: #fffce7;
+  width: 4px;
+  box-shadow: 0 0 10px 3px #ffed9c75;
+  border-radius: 50%;
+}
+.coast-travel,
+.coast-drift {
+  left: 0;
+  width: max(200cqw, var(--wrap));
+  background-repeat: repeat-x;
+  background-size: 50% 100%;
+}
+.coast-clouds {
+  --wrap: 554cqh;
+  top: -2%;
+  height: 65%;
+  background-image: url('./art/clouds.webp');
+}
+[data-night] .coast-clouds {
+  filter: brightness(0.58) hue-rotate(279deg);
+  opacity: 0.56;
+}
+.coast-hills {
+  --wrap: 470cqh;
+  bottom: calc(100% - var(--horizon));
+  height: 26%;
+  background-image: url('./art/hills.webp');
+}
+.coast-sun,
+.coast-moon {
+  width: 13.5cqh;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: var(--sunset);
+  top: var(--orbit);
+  translate: -50% -50%;
+  background: #fffde2;
+  box-shadow:
+    0 0 2cqh #fff4aa,
+    0 0 6cqh 1.5cqh #ffd368de,
+    0 0 14cqh 4cqh #ffbc5391;
+}
+.coast-sun,
+.coast-moon {
+  transition:
+    transform 1.4s cubic-bezier(0.3, 0.65, 0.29, 1),
+    opacity 0.89s ease;
+}
+[data-night] .coast-sun {
+  transform: translateY(19cqh);
+  opacity: 0;
+}
+.coast-moon {
+  transform: translateY(16cqh);
+  opacity: 0;
+  background: radial-gradient(circle at 36% 37%, #fffdf2 27%, #ffefce);
+  width: 9cqh;
+  box-shadow:
+    0 0 2cqh #a7d9ff95,
+    0 0 5cqh 2cqh #a7b6ff51,
+    0 0 14cqh 6cqh #c489e52e;
+}
+[data-night] .coast-moon {
+  transform: none;
+  opacity: 1;
+  transition-delay: 0.45s;
+}
+.coast-glow {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 36% 38% at var(--sunset) var(--orbit),
+      #ffda64d6 5%,
+      #ffab5360 43%,
+      #ffb56512 79%,
+      transparent
+    ),
+    radial-gradient(ellipse 45% 21% at var(--sunset) 59%, #ffb369a1 4%, transparent);
+  mix-blend-mode: screen;
+}
+[data-night] .coast-glow {
+  opacity: 0.19;
+}
+.coast-sea {
+  inset: var(--horizon) 0 0;
+  background:
+    radial-gradient(ellipse 29% 140% at var(--sunset) 0, #ffe1a1 1%, #ffbb6c94 46%, transparent 96%),
+    linear-gradient(#80b2c4 1%, #3b839a 25%, #28677b 63%, #193a5b);
+}
+.coast-sea:before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.32s ease;
+  background:
+    radial-gradient(ellipse 34% 98% at var(--sunset) 0, #c19489 1%, #99557391 46%, transparent 94%),
+    linear-gradient(#497096, #284269 37%, #192c4b 76%);
+}
+[data-night] .coast-sea:before {
+  opacity: 1;
+}
+.coast-water {
+  --wrap: 365cqh;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  opacity: 0.84;
+  background-image: url('./art/water.webp');
+  mix-blend-mode: overlay;
+}
+[data-night] .coast-water {
+  opacity: 0.32;
+}
+.coast-reflection {
+  position: absolute;
+  width: 65cqh;
+  height: 93%;
+  translate: -50% 0;
+  left: var(--sunset);
+  top: 0;
+  background: url('./art/glitter.webp') center/100% 100% no-repeat;
+}
+[data-night] .coast-reflection {
+  opacity: 0.52;
+}
+.coast-bay {
+  --wrap: 646cqh;
+  top: calc(var(--horizon) - 16%);
+  height: 39%;
+}
+.coast-bay:before,
+.coast-village {
+  position: absolute;
+  content: '';
+  inset: 0;
+  transition:
+    filter 1.18s,
+    opacity 1.35s;
+  background: url('./art/bay.webp') 0 0/50% 100% repeat-x;
+}
+.coast-village {
+  opacity: 0;
+  background-image: none;
+}
+[data-night] .coast-village {
+  opacity: 1;
+  background-image: url('./art/lanterns.webp');
+}
+.coast-bay i {
+  position: absolute;
+  top: 26.4%;
+  left: 6.0833%;
+  height: 33%;
+  width: 9.2%;
+  transform-origin: left;
+  translate: 0 -50%;
+  background: linear-gradient(90deg, #fffabcbd, #fff3a142, transparent);
+  clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
+  opacity: 0;
+}
+.coast-bay i + i {
+  left: 56.0833%;
+}
+
+.coast-gulls {
+  left: calc(var(--sunset) + 8%);
+  top: 30%;
+  width: clamp(58px, 23cqh, 172px);
+  color: #40343b;
+}
+.coast-gulls path {
+  transform-origin: 25px 7px;
+}
+[data-night] .coast-gulls {
+  opacity: 0.5;
+}
+.coast-poles {
+  --wrap: 505cqh;
+  height: 100%;
+  top: 0;
+  display: flex;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+:is([data-running], [data-bare]) .coast-poles {
+  opacity: 0.79;
+}
+.coast-poles svg {
+  width: 50%;
+  height: 100%;
+  flex: none;
+}
+.coast-flowers {
+  --wrap: 414cqh;
+  bottom: -1%;
+  height: 20%;
+}
+[data-night] .coast-flowers {
+  filter: brightness(0.31) hue-rotate(113deg);
+}
+.coast-glass {
+  inset: 0;
+  background:
+    linear-gradient(
+      116deg,
+      transparent 9%,
+      #fffde71c 10%,
+      #fffddd12 14%,
+      transparent 14.8% 15.4%,
+      #ffffe612 15.9%,
+      transparent 17% 50%,
+      #fffde710 58%,
+      transparent 59% 78%,
+      #fffde71f 79%,
+      #fffdef11 90%,
+      transparent
+    ),
+    linear-gradient(#0e2b394a, transparent 14% 88%, #34272457);
+  box-shadow:
+    inset 0 3cqh 6cqh #15182238,
+    inset 0 0.6cqh 1.35cqh #251e1e63;
+}
+.coast-film {
+  inset: 0;
+  mask-image: linear-gradient(#000, transparent 65%);
+}
+.coast-film .film-light {
+  opacity: 0;
+}
+.coast-film .film-light[data-playing] {
+  opacity: 0.68;
+}
+.coast-clouds,
+.coast-sea,
+.coast-bay,
+.coast-flowers,
+.coast-hills,
+.coast-glow,
+.coast-water,
+.coast-stars {
+  transition:
+    filter 1s,
+    opacity 1.15s,
+    box-shadow 1s,
+    width 1s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coast-clouds {
+    animation: coast-roll 268s linear infinite;
+  }
+  .coast-hills {
+    animation: coast-roll 165s linear infinite;
+  }
+  .coast-bay {
+    animation: coast-roll 58s linear infinite;
+  }
+  .coast-water {
+    animation: coast-roll 98s linear infinite;
+  }
+  .coast-poles {
+    animation: coast-roll 5.25s linear infinite;
+  }
+  [data-night] .coast-stars i {
+    animation: coast-meteor 9.7s 1.1s ease-in-out infinite;
+  }
+  [data-night] .coast-bay i {
+    animation: coast-beam 6.4s ease-in-out infinite;
+  }
+  .coast-flowers {
+    animation: coast-roll 3.8s linear infinite;
+  }
+  .coast-gulls {
+    animation: coast-flight 27s ease-in-out alternate infinite;
+  }
+  .coast-gulls path {
+    animation: coast-beat 1.9s ease-in-out alternate infinite;
+  }
+  .coast-reflection {
+    animation: coast-dazzle 3.8s ease-in-out alternate infinite;
+  }
+  [data-rest] .coast * {
+    animation-play-state: paused;
+  }
+}
+@keyframes coast-meteor {
+  0% {
+    opacity: 0;
+    transform: translateX(23cqh);
+  }
+  3% {
+    opacity: 1;
+  }
+  13%,
+  100% {
+    opacity: 0;
+    transform: translateX(-41cqh) scaleX(0.28);
+  }
+}
+@keyframes coast-beam {
+  0%,
+  100% {
+    transform: rotate(-5deg) scaleX(1);
+    opacity: 0.43;
+  }
+  24%,
+  75% {
+    transform: rotate(-4deg) scaleX(0.04);
+    opacity: 0.84;
+  }
+  50% {
+    transform: rotate(4deg) scaleX(-1);
+    opacity: 0.35;
+  }
+}
+@keyframes coast-roll {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes coast-flight {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-5deg);
+  }
+  48% {
+    transform: translate3d(-9cqw, -7cqh, 0) rotate(3deg);
+  }
+  100% {
+    transform: translate3d(-21cqw, 4cqh, 0) rotate(-11deg);
+  }
+}
+@keyframes coast-beat {
+  0%,
+  66% {
+    transform: scaleY(0.94);
+  }
+  86% {
+    transform: scaleY(-0.21);
+  }
+  100% {
+    transform: scaleY(0.66);
+  }
+}
+@keyframes coast-dazzle {
+  from {
+    transform: scaleX(0.72);
+    opacity: 0.58;
+  }
+  to {
+    transform: scaleX(1.2);
+    opacity: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coast-poles {
+    display: none;
+  }
+}
+@media (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+  .coast {
+    --sunset: 72%;
+    --orbit: 55%;
+    --horizon: 68%;
+  }
+  .coast-bay {
+    animation-delay: -2.05s;
+    top: calc(var(--horizon) - 15.2%);
+    height: 34%;
+    --wrap: 566cqh;
+  }
+  .coast-hills {
+    height: 19%;
+  }
+  .coast-clouds {
+    top: 7%;
+  }
+  .coast-sun {
+    width: 9cqh;
+  }
+  .coast-gulls {
+    width: 15cqh;
+    left: 42%;
+    top: 51%;
+  }
+  .coast-reflection {
+    height: 93%;
+    width: 42cqh;
+  }
+
+  .coast-flowers {
+    height: 17%;
+    --wrap: 360cqh;
+  }
+}
+.coast-flowers > div {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.84s,
+    visibility 0.84s;
+}
+.coast-flowers > div[data-lit] {
+  opacity: 1;
+  visibility: visible;
+}
+.coast-flowers img {
+  flex: none;
+  width: 50%;
+  height: 100%;
+}
+.coast[data-season='spring'] .coast-hills {
+  filter: hue-rotate(-13deg) saturate(0.91);
+}
+.coast[data-season='summer'] .coast-hills {
+  filter: hue-rotate(319deg) saturate(0.73);
+}
+.coast[data-season='autumn'] .coast-hills {
+  filter: sepia(0.43) saturate(1.6);
+}
+.coast[data-season='winter'] .coast-hills {
+  filter: brightness(1.3) hue-rotate(6deg) saturate(0.38);
+}
+.coast[data-season='autumn'] .coast-bay::before {
+  filter: sepia(0.33) saturate(1.47);
+}
+.coast[data-season='winter'] .coast-bay::before {
+  filter: brightness(1.06) saturate(0.58);
+}
+[data-night] .coast[data-season] .coast-hills {
+  filter: brightness(0.43) hue-rotate(11deg);
+}
+[data-night] .coast[data-season] .coast-bay:before {
+  filter: brightness(0.41) saturate(0.72) hue-rotate(12deg);
+}
+[data-night] .coast[data-season='winter'] .coast-flowers {
+  filter: brightness(0.61) hue-rotate(14deg);
+}
+.coast::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(#386795, #7bb8cc 34%, #dce6f4 54%, #e4a990 71%);
+  transition: opacity 1.1s;
+}
+.coast[data-season='winter']::before {
+  opacity: 0.88;
+}
+.coast[data-season='summer']::before {
+  opacity: 0.51;
+}
+.coast-weather {
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.87;
+  mask-image: linear-gradient(transparent, #000 13% 91%, transparent);
+}
+.coast-weather i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(0.47cqh * var(--z));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 2px #fff6d280,
+    0 0 1.4cqh #ffeabe;
+  background: #fffce8;
+}
+[data-season='spring'] .coast-weather i {
+  width: calc(1.13cqh * var(--z));
+  height: calc(1.83cqh * var(--z));
+  border-radius: 52% 38% 65% 50% / 52% 46% 74% 50%;
+  clip-path: polygon(0 0, 29% 0, 47% 20%, 65% 0, 100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(105deg, #fff5f1 10%, #ffc2d1 58%, #e399a4);
+}
+[data-season='autumn'] .coast-weather i {
+  background: linear-gradient(98deg, #ffcb67, #ce6525 43%, #ffe481 45%, #a63b1d 68%);
+  border-radius: 0;
+  width: calc(2.28cqh * var(--z));
+  clip-path: polygon(
+    52% 0,
+    66% 40%,
+    89% 21%,
+    79% 54%,
+    100% 55%,
+    66% 78%,
+    49% 74%,
+    43% 100%,
+    39% 98%,
+    43% 73%,
+    0 50%,
+    25% 48%,
+    14% 14%,
+    37% 37%
+  );
+}
+[data-season='winter'] .coast-weather i {
+  width: calc(0.75cqh * var(--z));
+  box-shadow:
+    0.2cqh -0.4cqh 1cqh #fff8fc,
+    6cqh -14cqh 0.3cqh #fff8f7,
+    3.3cqh 13.2cqh 2px #fff7f48f,
+    -8cqh 37cqh 3px #fff8fc;
+}
+.coast-weather i:nth-child(4n) {
+  filter: blur(1.5px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coast-weather i {
+    top: 0;
+    animation: coast-leaf var(--speed) var(--delay) linear infinite;
+  }
+  [data-season='summer'] .coast-weather i {
+    animation-name: coast-mote;
+    top: var(--y);
+  }
+  [data-season='winter'] .coast-weather i {
+    animation-name: coast-flake;
+  }
+  [data-rest] .coast-weather i {
+    animation-play-state: paused;
+  }
+}
+@keyframes coast-leaf {
+  0% {
+    transform: translate3d(4cqw, -6cqh, 0) rotate(23deg);
+    opacity: 0;
+  }
+  23% {
+    transform: translate3d(-10cqw, 16cqh, 0) rotate(-125deg) scaleX(0.68);
+    opacity: 0.93;
+  }
+  52% {
+    transform: translate3d(-16cqw, 54cqh, 0) rotate(-220deg) scaleX(0.35);
+  }
+  76% {
+    transform: translate3d(-24cqw, 71cqh, 0) rotate(-350deg);
+    opacity: 0.77;
+  }
+  100% {
+    transform: translate3d(-27cqw, 103cqh, 0) rotate(-487deg);
+    opacity: 0;
+  }
+}
+@keyframes coast-flake {
+  0% {
+    transform: translate3d(3cqw, -31cqh, 0);
+    opacity: 0;
+  }
+  17% {
+    opacity: 1;
+  }
+  83% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-31cqw, 125cqh, 0);
+    opacity: 0;
+  }
+}
+@keyframes coast-mote {
+  0% {
+    opacity: 0;
+    transform: translate3d(5cqw, 14cqh, 0);
+  }
+  25%,
+  64% {
+    opacity: 1;
+  }
+  54% {
+    opacity: 0.24;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-24cqw, -13cqh, 0);
+  }
+}

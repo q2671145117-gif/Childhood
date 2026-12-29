@@ -165,6 +165,33 @@ async function exercise(width, height) {
 
     await button('封面与文案').click()
     assert.equal(await loaded(dialog.locator('.adm-covers > div').first()), first[0])
+    // Rehearse private covers with the same two authenticated thumbnail
+    // subscriptions even though both formats are visible at once.
+    await button('封面试映').click()
+    const trial = page.locator('.cover-trial')
+    async function proof(index) {
+      await trial.locator('.trial-stage[aria-busy="false"]').waitFor()
+      assert.equal(await trial.locator('.trial-bar strong').textContent(), '样片 ' + index)
+      assert.equal(await trial.locator('.trial-bar small').textContent(), '私密草稿')
+      const urls = await trial
+        .locator('.trial-pair[data-show] img')
+        .evaluateAll((list) => list.map((img) => img.src))
+      assert.deepEqual(urls, [first[index], first[index]])
+      const event = await page.evaluate(() => JSON.stringify([history.state, location.href]))
+      assert.doesNotMatch(event, /sample-|blob:|样片/)
+    }
+    await proof(0)
+    await button('下一张封面').click()
+    await proof(1)
+    await button('手机').click()
+    await proof(1)
+    await button('设为首张').click()
+    await trial.waitFor({ state: 'detached' })
+    const front = dialog.locator('.adm-covers > div').first()
+    assert.equal(await loaded(front), first[1])
+    await button('撤销').click()
+    assert.equal(await loaded(front), first[0])
+    assert(images.every(([, kind]) => kind === 'thumb'))
     await button('添加封面').click()
     assert.equal(await loaded(dialog.locator('.adm-item').first()), first[2])
     await button('选择 样片 2').click()

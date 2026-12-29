@@ -1,5 +1,5 @@
 import { deadline } from './network'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowUpFromLine,
@@ -10,6 +10,7 @@ import {
   Images,
   LoaderCircle,
   Pencil,
+  PanelsTopLeft,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
 import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './store'
 import type { Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
 import AdminImage from './AdminImage'
+import { useTrial } from './coverTrial/useTrial'
 import Transfer from './Transfer'
 import FilmStudio from './FilmStudio'
 import './admin.css'
@@ -827,6 +829,7 @@ function Catalogue({
   selecting?: boolean
 }) {
   const { cloud } = useLibrary()
+  const catalogue = useId()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [date, setDate] = useState('')
@@ -953,28 +956,32 @@ function Catalogue({
         {pager}
       </div>
       <div className="adm-grid">
-        {shown.map((p) => (
+        {shown.map((p, index) => (
           <div className={'adm-item' + (checked.includes(p.id) ? ' chosen' : '')} key={p.id}>
             <button
               type="button"
               aria-label={(selecting ? '选择' : p.deleted ? '恢复' : '编辑') + ' ' + p.title}
+              aria-describedby={catalogue + index}
               onClick={() => onOpen(p)}
             >
-              <AdminImage photo={p} loading="lazy" alt={p.title} />
+              <AdminImage photo={p} loading="lazy" alt="" />
+              <strong>{p.title}</strong>
+            </button>
+            <div id={catalogue + index}>
               {cloud && !p.deleted && (
                 <span className={'adm-state' + (p.published ? ' live' : '')}>{statusOf(p)}</span>
               )}
-              <strong>{p.title}</strong>
               <small>
                 <time dateTime={p.date}>{p.date.replaceAll('-', '.')}</time>
                 {categories[p.category]}
                 {p.child && ' · ' + p.child}
               </small>
-            </button>
+            </div>
             {!selecting && (
               <label>
                 <input
                   aria-label={'选中 ' + p.title}
+                  aria-describedby={catalogue + index}
                   type="checkbox"
                   checked={checked.includes(p.id)}
                   onChange={(e) =>
@@ -999,7 +1006,13 @@ function Catalogue({
 
 function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]; settings: Settings }) {
   const { cloud, settingsAvailable, settingsPending, settingsPublished } = useLibrary()
-  const [covers, setCovers] = useState(settings.covers)
+  const [covers, order] = useState(settings.covers)
+  const [lifted, mark] = useState(0)
+  const front = useRef<HTMLButtonElement>(null)
+  function setCovers(next: string[]) {
+    mark(0)
+    order(next)
+  }
   const [intro, setIntro] = useState(settings.intro)
   const [letter, setLetter] = useState(settings.letter)
   const [select, setSelect] = useState<number | null>(null)
@@ -1023,6 +1036,14 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
     ordered.splice(target, 0, ordered.splice(index, 1)[0])
     setCovers(ordered)
   }
+  const trial = useTrial(covers, byId, (index) => {
+    move(index, 0)
+    mark(index)
+    requestAnimationFrame(() => {
+      front.current?.focus({ preventScroll: true })
+      front.current?.closest('.adm-body')?.scrollTo(0, 0)
+    })
+  })
   if (confirm) {
     const publishing = confirm === 'publish'
     return (
@@ -1093,6 +1114,7 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
               ? () => {
                   setIntro(intro.trim())
                   setLetter(letter.trim())
+                  mark(0)
                   setSaved(true)
                   return true
                 }
@@ -1110,22 +1132,77 @@ function SiteEditor({ photos, settings, ...form }: FormProps & { photos: Photo[]
           )}
           <div className="adm-between">
             <b>首页封面 · {covers.length} 张</b>
-            <button
-              type="button"
-              className="adm-btn"
-              disabled={!choices.length}
-              onClick={() => setSelect(covers.length)}
-            >
-              <Plus />
-              添加封面
-            </button>
+            <div className="adm-inline">
+              {!!covers.length && (
+                <button
+                  type="button"
+                  className="adm-btn adm-try"
+                  aria-haspopup="dialog"
+                  aria-busy={trial.busy || undefined}
+                  onClick={(event) => trial.open(event.currentTarget)}
+                >
+                  {trial.busy ? (
+                    <LoaderCircle aria-hidden className="adm-spinner" />
+                  ) : (
+                    <PanelsTopLeft aria-hidden />
+                  )}
+                  封面试映
+                </button>
+              )}
+              <button
+                type="button"
+                className="adm-btn"
+                disabled={!choices.length}
+                onClick={() => setSelect(covers.length)}
+              >
+                <Plus />
+                添加封面
+              </button>
+            </div>
           </div>
+          {trial.error && (
+            <p className="adm-note" role="alert">
+              试映暂时打不开，请检查网络后重试。编辑内容还在。
+            </p>
+          )}
+          {trial.room}
+          {lifted > 0 && (
+            <div className="adm-first">
+              <span role="status">
+                第 {lifted + 1} 张已移到最前，{cloud ? '请保存草稿' : '请保存修改'}。
+              </span>
+              <button
+                type="button"
+                className="adm-btn"
+                onClick={() => {
+                  move(0, lifted)
+                  requestAnimationFrame(() => front.current?.focus({ preventScroll: true }))
+                }}
+              >
+                撤销
+              </button>
+            </div>
+          )}
           <div className="adm-covers">
             {covers.map((id, i) => {
               const p = byId.get(id)
               return (
                 <div key={id}>
-                  {p ? <AdminImage photo={p} alt={p.title} /> : <span>照片已不可用</span>}
+                  {p ? (
+                    <button
+                      type="button"
+                      className="adm-negative"
+                      ref={i === 0 ? front : undefined}
+                      aria-label={'试映第' + (i + 1) + '张，' + p.title}
+                      aria-haspopup="dialog"
+                      onClick={(event) => trial.open(event.currentTarget, i)}
+                    >
+                      <AdminImage photo={p} alt="" />
+                      <span aria-hidden>{String(i + 1).padStart(2, '0')}</span>
+                    </button>
+                  ) : (
+                    <span>照片已不可用</span>
+                  )}
                   {cloud && p && <span className="adm-note">{statusOf(p)}</span>}
                   <div className="adm-between">
                     <button
@@ -1611,7 +1688,7 @@ export default function Admin() {
   }
 
   return (
-    <div className="admin">
+    <main className="admin">
       <div className="adm-shell">
         <div className="adm-between adm-top">
           <a href="#/">
@@ -1738,7 +1815,7 @@ export default function Admin() {
           </div>
         )}
         {notice && (
-          <div role="status">
+          <div role="status" className="adm-toast">
             <Check />
             {notice}
           </div>
@@ -1817,6 +1894,6 @@ export default function Admin() {
           </form>
         </Sheet>
       )}
-    </div>
+    </main>
   )
 }

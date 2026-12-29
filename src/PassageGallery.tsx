@@ -4,7 +4,8 @@ import { ArrowUpRight, Play, Pause, Scan } from 'lucide-react'
 import type { GalleryProps } from './types'
 import { FrameSteps, ordinal } from './ExhibitTools'
 import { GalleryPrint } from './GalleryPrint'
-import { interrupted, mod, quiet, useTrack } from './useTrack'
+import { interrupted, mod, quiet } from './useTrack'
+import { usePassageTrack } from './usePassageTrack'
 import './passageGallery.css'
 
 // A pair of receding arcs, measured in screen space. A continuous Catmull-Rom
@@ -97,15 +98,9 @@ function Currents({ photos, open }: GalleryProps) {
   const [playing, play] = useState(false)
   const vertical = w < h * 1.2
   const count = photos.length
-  const { index, target, position, step, jump, gestures, dragging } = useTrack({
-    count,
-    initial: mod(history.state?.position || 0, count),
-    distance: () => (vertical ? h * 0.34 : w * 0.33),
-    duration: 960,
-    vertical,
-    onManual: () => play(false),
-    remember: (position) => history.replaceState({ ...history.state, position }, ''),
-  })
+  const { index, target, position, step, jump, gestures, dragging } = usePassageTrack(count, vertical, () =>
+    play(false),
+  )
   const selected = photos[index]
   useLayoutEffect(() => {
     const node = stage.current!
@@ -113,7 +108,15 @@ function Currents({ photos, open }: GalleryProps) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
-    return () => observer.disconnect()
+    // At page zoom, let the browser pan magnified content with one finger.
+    const viewport = window.visualViewport
+    const zoom = () => (node.style.touchAction = (viewport?.scale ?? 1) > 1.01 ? 'auto' : '')
+    zoom()
+    viewport?.addEventListener('resize', zoom)
+    return () => {
+      observer.disconnect()
+      viewport?.removeEventListener('resize', zoom)
+    }
   }, [])
   useEffect(() => {
     if (!playing || count <= 1) return
@@ -163,7 +166,7 @@ function Currents({ photos, open }: GalleryProps) {
           className="passage-print"
           tabIndex={first ? 0 : -1}
           aria-current={first ? 'true' : undefined}
-          aria-label={first ? '查看原幅 ' + p.title : '前往第 ' + (k + 1) + ' 张 · ' + p.title}
+          aria-label={first ? '查看原幅 ' + p.title : '前往第 ' + ordinal(k + 1) + ' 张 · ' + p.title}
           onClick={() => {
             play(false)
             if (first) open(photos, index)
@@ -206,15 +209,11 @@ function Currents({ photos, open }: GalleryProps) {
         ref={stage}
         data-axis={vertical ? 'y' : 'x'}
         role="region"
-        aria-label={
-          vertical ? '穿行，上下滑动换片，轻点中央查看原幅' : '穿行，拖动、滚轮或方向键换片，点击中央查看原幅'
-        }
+        aria-label="穿行，左右或上下滑动、滚轮或方向键换片，轻点中央查看原幅"
         {...gestures}
         onPointerMove={(e) => {
           gestures.onPointerMove(e)
-          if (dragging && e.buttons && !e.currentTarget.hasPointerCapture(e.pointerId) && e.isPrimary)
-            e.currentTarget.setPointerCapture(e.pointerId)
-          if (dragging || quiet() || e.pointerType !== 'mouse') return
+          if (e.pointerType !== 'mouse' || e.buttons || dragging || quiet()) return
           const r = e.currentTarget.getBoundingClientRect()
           e.currentTarget.style.setProperty('--drift-x', ((e.clientX - r.x) / w - 0.5) * -21 + 'px')
           e.currentTarget.style.setProperty('--drift-y', ((e.clientY - r.y) / h - 0.5) * -17 + 'px')

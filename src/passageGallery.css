@@ -79,13 +79,10 @@
   min-height: 0;
   flex: 1;
   cursor: grab;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-.passage-stage[data-axis='y'] {
-  touch-action: pan-x pinch-zoom;
 }
 .passage-stage:active {
   cursor: grabbing;
@@ -259,8 +256,8 @@
 @media (max-width: 700px) and (orientation: portrait) {
   .passage-foot {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 8px;
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    gap: 0 6px;
     margin-top: 0;
     margin-bottom: max(2svh, env(safe-area-inset-bottom));
   }
@@ -274,16 +271,42 @@
   }
   .passage-foot .frame-steps {
     justify-self: start;
+    max-width: 100%;
   }
   .passage-play {
     font-size: 12px;
     gap: 3px;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .passage-play svg,
+  .passage-foot .frame-steps button {
+    flex: none;
   }
   .passage-mount i {
     font-size: 11px;
   }
   .passage-print[aria-current] .passage-mount:before {
     inset: -5px;
+  }
+}
+/* Give longer frame numbers room on the ruler before wrapping the play label. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .passage-foot .frame-steps > div {
+    display: grid;
+    grid-template-columns: auto minmax(44px, 65px) auto;
+  }
+  .passage-foot .frame-steps input {
+    width: 100%;
+  }
+}
+@media (max-width: 350px) {
+  .passage-foot .frame-steps,
+  .passage-foot .frame-steps > div {
+    gap: 4px;
+  }
+  .passage-play {
+    gap: 0;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {

@@ -151,13 +151,14 @@ body:has(.mine.dimmed) .top {
   }
 }
 .reel {
+  --foot-space: max(2.4vh, env(safe-area-inset-bottom));
   position: relative;
   isolation: isolate;
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: max(2.4vh, env(safe-area-inset-bottom));
+  padding-bottom: var(--foot-space);
 }
 .rail {
   position: relative;
@@ -320,7 +321,7 @@ body:has(.mine.dimmed) .top {
     font-size: clamp(21px, 6vw, 30px);
   }
   .rail {
-    --limit: 83vw;
+    --limit: 84vw;
   }
   .reel {
     justify-content: center;
@@ -338,12 +339,48 @@ body:has(.mine.dimmed) .top {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  .rail {
-    max-height: clamp(29svh, calc(var(--limit) / var(--lead)), 56svh);
-    transition: max-height 0.85s cubic-bezier(0.23, 0.76, 0.21, 1);
+  .gallery.mine:has(.reel) {
+    min-height: 440px;
   }
   .reel {
-    justify-content: center;
+    --control-inset: max(5vw, 50% - 184px);
+  }
+  /* Centre the caption with its print. Keep the arrows beside the ruler
+     so the next tap still turns the page after a tall print slides in. */
+  .rail {
+    margin-top: auto;
+    max-height: clamp(29svh, calc(var(--limit) / var(--lead)), 60svh);
+    transition: max-height 0.85s cubic-bezier(0.23, 0.76, 0.21, 1);
+  }
+  .reel .reel-foot {
+    margin-bottom: auto;
+  }
+  .reel-foot > div {
+    width: min(86vw, 440px);
+  }
+  .reel-foot button {
+    position: absolute;
+    bottom: var(--foot-space);
+    width: 44px;
+    height: 44px;
+  }
+  .reel-foot button:first-child {
+    left: var(--control-inset);
+  }
+  .reel-foot button:last-child {
+    right: var(--control-inset);
+  }
+  .reel .ticks {
+    margin-inline: calc(var(--control-inset) + 56px);
+    margin-top: 1svh;
+    flex: none;
+    height: 44px;
+    gap: min(2.5vw, 14px);
+  }
+  .reel .ticks input {
+    flex: auto;
+    height: 44px;
+    min-width: 0;
   }
   .exposure svg {
     width: 19px;
@@ -359,7 +396,7 @@ body:has(.mine.dimmed) .top {
     margin: 8px 0;
   }
   .reel {
-    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    --foot-space: max(4px, env(safe-area-inset-bottom));
   }
 }
 .scene-links .gallery-lamp {
@@ -414,6 +451,10 @@ body:has(.mine.dimmed) .top {
     padding-top: var(--compact-header, 54px);
     min-height: 320px;
   }
+  /* The line scales with its remaining height, even with the browser bars open. */
+  .gallery.children.airing {
+    min-height: 265px;
+  }
   .gallery .gallery-head {
     margin-block: 0 4px;
     gap: 2.2vw;
@@ -434,6 +475,9 @@ body:has(.mine.dimmed) .top {
 @media (max-height: 500px) and (orientation: landscape) {
   .gallery.mine {
     min-height: 300px;
+  }
+  .gallery.mine:has(.reel) {
+    min-height: 260px;
   }
   .gallery.mine:not(.dimmed) {
     padding-top: var(--compact-header, 54px);

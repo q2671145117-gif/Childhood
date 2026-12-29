@@ -16,11 +16,13 @@ import './fonts/labels.css'
 import './style.css'
 import { Camera } from './Marks'
 import { Header } from './Header'
+import { ViewerWait } from './ViewerWait'
 import { routes } from './chapters'
 import { useLibrary, refreshPublic } from './store'
 import { usesCopy } from './roomPlan'
 import {
   Home,
+  Atlas,
   Gallery,
   Archive,
   Growth,
@@ -33,8 +35,8 @@ import {
   anticipateViewer,
 } from './rooms'
 import type { GalleryProps, Photo } from './types'
-import { tray } from './selection'
-import { Presentation } from './scene'
+import { tray, useSelectedPhotos } from './selection'
+import { Presentation, galleryPosition } from './scene'
 import { href, usePage } from './passage'
 
 // Avoid suspending a fresh lazy component for another paint delay when the
@@ -51,8 +53,44 @@ const decode = (token = '') => {
 }
 history.scrollRestoration = 'manual'
 // A viewer history entry holds no picture data. Discard a stale marker on reload.
-if (history.state?.light) history.replaceState({ ...history.state, light: false }, '')
-type Light = { list: Photo[]; index: number; autoplay?: boolean; pickedAt?: number }
+if (
+  history.state?.chapters ||
+  history.state?.light ||
+  history.state?.short ||
+  history.state?.prism ||
+  history.state?.compare ||
+  history.state?.postcard ||
+  history.state?.letterpress ||
+  history.state?.reply ||
+  history.state?.meadow ||
+  history.state?.rehearsal
+)
+  history.replaceState(
+    {
+      ...history.state,
+      chapters: undefined,
+      light: false,
+      short: undefined,
+      prism: undefined,
+      compare: undefined,
+      postcard: undefined,
+      letterpress: undefined,
+      reply: undefined,
+      meadow: undefined,
+      sixTickets: undefined,
+      rehearsal: undefined,
+    },
+    '',
+  )
+type Light = { list: Photo[]; index: number; fromTray?: boolean; autoplay?: boolean; pickedAt?: number }
+function followPicks(light: Light, list: Photo[]): Light | null {
+  if (!list.length) return null
+  const id = light.list[light.index].id
+  const index = list.findIndex((p) => p.id === id)
+  // A moved print keeps its place on screen. Removing it reveals the next
+  // print in the same slot, or the preceding one at the end of the roll.
+  return { ...light, list, index: index < 0 ? Math.min(light.index, list.length - 1) : index }
+}
 function savePosition() {
   if (!history.state?.light && (history.state?.y ?? 0) !== scrollY)
     history.replaceState({ ...history.state, y: scrollY }, '')
@@ -66,16 +104,23 @@ function RoutePosition({ path, page }: { path: string; page: string }) {
         ? '照片管理'
         : /^#\/dates\/.+\/duet$/.test(path)
           ? '同一天，两种目光'
-          : page === 'find'
-            ? '找照片'
-            : page === 'screening'
-              ? '我的放映室'
-              : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
+          : path === '#/dates/train'
+            ? '时光列车'
+            : page === 'find'
+              ? '找照片'
+              : page === 'map'
+                ? '童年漫游图'
+                : page === 'screening'
+                  ? '我的放映室'
+                  : routes.find((r) => r[0] === page)?.[1] || '首页') + ' · 小小的镜头 | Childhood in Light'
     const y = history.state?.y || 0
     window.scrollTo(0, y)
     // A menu link remains mounted across visits. Put keyboard control back on
     // the room as soon as it is ready, so the first arrow turns a photograph.
-    if (document.activeElement?.closest('.top') && !document.querySelector('.top.expanded')) {
+    if (
+      document.activeElement?.closest('.top') &&
+      !document.querySelector('.top.expanded, .top [data-open]')
+    ) {
       document.querySelector('main')?.focus({ preventScroll: true })
     }
     // Long scroll sequences can exhaust WebKit's History API rate limit.
@@ -125,6 +170,8 @@ const Exhibition = memo(function Exhibition({
       kids={page === 'kids'}
       selection={props.selection}
     />
+  ) : page === 'map' ? (
+    <Atlas />
   ) : page === 'find' ? (
     <Find {...props} />
   ) : page === 'screening' ? (
@@ -164,28 +211,26 @@ function Unavailable({ message, again }: { message: string; again: () => void })
 }
 // A visitor might still have the previous edition open after a Pages
 // deployment. Offer an explicit refresh if a deferred module has expired.
-class PageBoundary extends Component<{ children: ReactNode; overlay?: boolean }, { failed: boolean }> {
+class PageBoundary extends Component<{ children: ReactNode; preview?: Photo }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
   }
   render() {
-    return this.state.failed ? (
-      <div className={this.props.overlay ? 'viewer-wait' : undefined}>
-        <Unavailable message="这个页面暂时没有载入，请重新加载。" again={() => location.reload()} />
-      </div>
-    ) : (
-      this.props.children
-    )
+    if (!this.state.failed) return this.props.children
+    const { preview } = this.props
+    if (preview) return <ViewerWait key={preview.id} photo={preview} />
+    return <Unavailable message="这个页面暂时没有载入，请重新加载。" again={() => location.reload()} />
   }
 }
 
 function App() {
   const library = useLibrary()
   const { photos, settings, ready, cloud, warning } = library
+  const catalogue = ready && !warning ? photos : undefined
   useLayoutEffect(() => {
-    if (ready) tray.catalog(warning ? [] : photos)
-  }, [ready, warning, photos])
+    tray.catalog(catalogue)
+  }, [catalogue])
   const { path, present } = usePage()
   const [, page = ''] = path.split('/')
   const [entered, enter] = useState(false)
@@ -194,7 +239,11 @@ function App() {
   }, [])
   const copy = usesCopy(path)
   const waiting = !ready || (!entered && path === landing) || (copy && library.waitingForCopy)
-  const [view, setView] = useState<Light | null>(null)
+  const [opened, setView] = useState<Light | null>(null)
+  const picks = useSelectedPhotos(opened?.fromTray ? catalogue : undefined)
+  // Resolve the live order before rendering, including on browser Forward.
+  // A regular gallery keeps its own list even when every print is starred.
+  const view = opened?.fromTray && catalogue && opened.list !== picks ? followPicks(opened, picks) : opened
   const last = useRef<Light | null>(null)
   const returning = useRef(false)
   useEffect(anticipateViewer, [])
@@ -203,7 +252,7 @@ function App() {
     savePosition()
     history.pushState({ ...history.state, light: true }, '', location.href)
     returning.current = false
-    last.current = { list, index }
+    last.current = { list, index, fromTray: mode === 'tray' }
     // Playback is a gesture, not a history preference. Forward opens still.
     setView({ ...last.current, autoplay: mode === 'play', pickedAt: performance.now() })
   }, [])
@@ -221,8 +270,9 @@ function App() {
   }, [])
   useLayoutEffect(() => {
     if (!cloud || !last.current) return
-    if (!last.current.list.some((p) => p.cloud)) return
-    const visible = new Map(photos.map((p) => [p.id, p]))
+    if (catalogue && last.current.fromTray && history.state?.light) return
+    if (catalogue && !last.current.list.some((p) => p.cloud)) return
+    const visible = new Map(catalogue?.map((p) => [p.id, p]))
     const updated = last.current.list.flatMap((p) => visible.get(p.id) ?? [])
     if (updated.length !== last.current.list.length) {
       last.current = null
@@ -231,7 +281,18 @@ function App() {
       last.current = { ...last.current, list: updated }
     }
     setView(history.state?.light ? last.current : null)
-  }, [cloud, photos])
+  }, [cloud, catalogue])
+  useLayoutEffect(() => {
+    if (opened === view) return
+    last.current = view && { list: view.list, index: view.index, fromTray: true }
+    setView(view)
+    if (!view && history.state?.light) {
+      // The final pick was removed. Release the one viewer entry and
+      // prevent Forward from reviving a now-empty preview.
+      history.replaceState({ ...history.state, light: false }, '')
+      history.back()
+    }
+  }, [opened, view])
   if (page === 'admin')
     return (
       <PageBoundary>
@@ -255,9 +316,9 @@ function App() {
         photos={photos}
       />
       <main key={path} tabIndex={-1}>
-        {waiting ? (
+        {waiting && page !== 'map' ? (
           <Waiting path={path} />
-        ) : warning ? (
+        ) : warning && page !== 'map' ? (
           <Unavailable message={warning} again={() => void refreshPublic()} />
         ) : (
           <PageBoundary>
@@ -278,8 +339,9 @@ function App() {
       </main>
       {!waiting &&
         !warning &&
-        !['teacher', 'kids', 'find', 'screening'].includes(page) &&
-        path !== '#/dates' && (
+        !['teacher', 'kids', 'find', 'screening', 'map'].includes(page) &&
+        path !== '#/dates' &&
+        path !== '#/dates/train' && (
           <footer>
             <a
               href="#/"
@@ -299,36 +361,53 @@ function App() {
             <a href="#/admin">照片管理</a>
           </footer>
         )}
-      {view && (
-        <PageBoundary overlay>
-          <Suspense
-            fallback={
-              <div className="viewer-wait" role="status" aria-label="正在打开原幅">
-                <Camera />
-              </div>
-            }
-          >
+      {view && catalogue && (
+        <PageBoundary preview={view.list[view.index]}>
+          <Suspense fallback={<ViewerWait />}>
             <Viewer
               {...view}
+              restoreSlide={page === 'screening'}
               returning={() => returning.current && !!last.current}
               onClose={() => history.back()}
-              onDay={(date: string) => {
+              onDay={(print) => {
+                // Follow the public day's ordering, not the order of a search
+                // result or the visitor's tray. No photo ID goes into history.
+                const dayPick = photos
+                  .filter((p) => p.date === print.date)
+                  .findIndex((p) => p.id === print.id)
+                if (dayPick < 0) return
                 last.current = null
                 setView(null)
-                present('#/dates/' + date, { light: false })
+                present('#/dates/' + print.date, { light: false, dayCategory: undefined, dayPick })
               }}
+              onPassage={
+                page !== 'teacher' && page !== 'kids' && !warning
+                  ? (photo) => {
+                      const position = galleryPosition(photos, photo)
+                      if (position < 0) return
+                      last.current = null
+                      setView(null)
+                      present('#/' + photo.category + '/passage', {
+                        light: false,
+                        position,
+                        author: '',
+                        dimmed: false,
+                      })
+                    }
+                  : undefined
+              }
               onScreening={
                 page !== 'screening'
-                  ? () => {
+                  ? (fromPick) => {
                       // Replace just the viewer. Back lands on the original spread.
                       last.current = null
                       setView(null)
-                      present('#/screening', { light: false })
+                      present('#/screening', { light: false, fromPick })
                     }
                   : undefined
               }
               onIndex={(index) => {
-                last.current = { list: view.list, index }
+                last.current = { list: view.list, index, fromTray: view.fromTray }
                 setView(last.current)
               }}
             />

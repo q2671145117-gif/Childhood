@@ -40,6 +40,8 @@ main .opening-wait[data-room='#/screening'] {
   mix-blend-mode: overlay;
 }
 .screen-head {
+  container: projection / inline-size;
+  line-height: 1;
   flex: none;
   display: flex;
   align-items: center;
@@ -49,6 +51,7 @@ main .opening-wait[data-room='#/screening'] {
   transition: opacity 0.36s 0.15s;
 }
 .screen-head h1 {
+  white-space: nowrap;
   margin-right: auto;
   display: flex;
   align-items: baseline;
@@ -64,12 +67,21 @@ main .opening-wait[data-room='#/screening'] {
 }
 .screen-head > span {
   color: #e1dccebf;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  white-space: nowrap;
+  line-height: 1.2;
   font-size: clamp(12px, 0.92vw, 17px);
   letter-spacing: 0.11em;
+}
+.screen-head > span > i {
+  font-style: normal;
 }
 .screen-head a,
 .screen-head button,
 .order-tools button {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -637,6 +649,8 @@ main .opening-wait[data-room='#/screening'] {
   opacity: 1;
 }
 .slide-face {
+  container: mount / inline-size;
+  line-height: 1;
   position: absolute;
   inset: 0;
   display: flex;
@@ -694,7 +708,7 @@ main .opening-wait[data-room='#/screening'] {
   width: auto;
   height: auto;
   max-width: 85%;
-  max-height: 68%;
+  max-height: min(68%, calc(90% - 16px));
   outline: 1.5px solid #3a2b1c;
   filter: saturate(0.92);
 }
@@ -707,12 +721,45 @@ main .opening-wait[data-room='#/screening'] {
   font-style: normal;
   color: #6c3422;
 }
-.slide-face > span:not(.slide-grip) {
+.slide-face > .mount-date {
+  max-width: 94%;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
   position: absolute;
   bottom: 4.5%;
   font: 500 max(7px, 0.87em)/1.08 var(--ui);
   letter-spacing: 0.108em;
   font-variant-numeric: tabular-nums;
+}
+/* At a browser minimum font size, 1em can stay at the specified size
+   even when the actual line is much taller. Keep the ink off the print.
+   Each button still names the full day. */
+@container mount (width < 10lh) {
+  .slide-face img {
+    max-height: calc(88% - 2lh);
+  }
+  .slide-face i {
+    font-size: 1em;
+  }
+}
+@container mount (width < 7lh) {
+  .mount-date span {
+    display: none;
+  }
+}
+@container mount (width < 5.8lh) {
+  .slide-face .mount-date {
+    display: none;
+  }
+  .slide-face img {
+    max-height: min(62%, calc(89% - 1lh));
+    position: relative;
+    top: calc(0.5lh - 1%);
+  }
+  .slide-face i {
+    top: 1%;
+  }
 }
 [data-sort='false'] .card-mount:not([aria-current]) .slide-face {
   opacity: 0.86;
@@ -859,7 +906,11 @@ main .opening-wait[data-room='#/screening'] {
 .order-tools > button:disabled {
   opacity: 0.45;
 }
-.order-tools > button:last-child {
+.order-tools .order-cancel {
+  /* A second press at the original Clear position must be harmless. */
+  min-width: 4.4em;
+}
+.order-tools > .order-clear {
   color: #ffbe9e;
 }
 .screen-empty {
@@ -1199,7 +1250,7 @@ main .opening-wait[data-room='#/screening'] {
     --shelf: clamp(83px, 24svh, 122px);
     --bench: 6px;
     --lamp: min(max(110px, 19vw), 38svh);
-    min-height: 302px;
+    min-height: 265px;
   }
   .screen-head {
     margin-block: 0;
@@ -1212,13 +1263,9 @@ main .opening-wait[data-room='#/screening'] {
   }
   .screen-head a,
   .screen-head button,
-  .screen-head span {
+  .screen-head > span {
     font-size: 12px;
     min-height: 34px;
-  }
-  .screen-head span {
-    display: flex;
-    align-items: center;
   }
   .lamp-caption {
     white-space: nowrap;
@@ -1271,6 +1318,49 @@ main .opening-wait[data-room='#/screening'] {
 @media (max-height: 500px) and (orientation: landscape) {
   .screening {
     padding-top: var(--compact-header);
+  }
+}
+@media (width < 740px) and (aspect-ratio > 0.91) {
+  .screening[data-dark='false'] .lamp-controls {
+    width: max(138px, var(--lamp));
+  }
+  .lamp-switch .slide-lamp {
+    width: var(--lamp);
+  }
+  .lamp-caption {
+    gap: 0.4em;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .lamp-options {
+    gap: 0.55em;
+  }
+  .lamp-options label {
+    min-width: 4.3em;
+  }
+  .lamp-options svg:first-child {
+    display: none;
+  }
+  .screen-window {
+    right: calc(var(--stage-edge) + max(146px, var(--lamp) * 1.1));
+  }
+}
+@media (max-height: 315px) and (orientation: landscape) {
+  .screening {
+    --shelf: 76px;
+  }
+  .screen-stage {
+    container: stage / size;
+  }
+  .screening[data-dark='false'] .lamp-controls {
+    gap: 0;
+  }
+  .screening[data-dark='false'] .lamp-switch {
+    gap: 0;
+  }
+  .lamp-switch .slide-lamp {
+    /* The controls need 68px above the lens, even with enlarged type. */
+    width: clamp(46px, 167cqh - 111px, var(--lamp));
   }
 }
 
@@ -1379,4 +1469,162 @@ main .opening-wait[data-room='#/screening'] {
 .screening:is([data-still], .previous-room *, body:has(dialog[open], .top.expanded, .viewer-wait) *)
   :is(.wall-beam i, .lamp-halo, .leader-star svg, .lamp-time) {
   animation-play-state: paused;
+}
+
+/* Keep the pair of prints on one tool rail at narrow widths. */
+@media (max-width: 740px) {
+  .screen-head:has(.compare-key) {
+    gap: 2.9vw;
+  }
+  .screen-head:has(.compare-key) :is(button, a) {
+    letter-spacing: 0.015em;
+    gap: 4px;
+  }
+  .screen-head:has(.compare-key) button {
+    min-width: 38px;
+  }
+}
+@media (max-width: 350px) {
+  .screen-head:has(.compare-key) {
+    gap: 1.5vw;
+  }
+}
+@container projection (width < 20lh) {
+  .screen-head:has(.compare-key) svg {
+    display: none;
+  }
+}
+@media (aspect-ratio > 0.91) {
+  @container projection (width < 34lh) {
+    .screen-head svg {
+      display: none;
+    }
+    .screen-head > span {
+      flex-direction: column;
+      gap: 0;
+    }
+    .screen-head > span > i {
+      display: none;
+    }
+  }
+}
+@media (max-width: 485px) and (aspect-ratio > 0.91) {
+  .screen-head:has(.compare-key) {
+    position: relative;
+    margin-bottom: 24px;
+  }
+  .screen-head:has(.compare-key) > span {
+    position: absolute;
+    top: 100%;
+    min-height: 0;
+    flex-direction: row;
+    gap: 0.75em;
+  }
+  .screen-head:has(.compare-key) > span i {
+    display: block;
+  }
+}
+/* The meadow is loaded by choice. Keep every control reachable next to the lens. */
+.screening[data-dark='false'] .meadow-key {
+  color: var(--brass);
+}
+.meadow-key > svg {
+  transition: transform 0.45s cubic-bezier(0.2, 0.89, 0.2, 1.3);
+}
+.meadow-key:is(:hover, :focus-visible) svg {
+  transform: rotate(22deg) scale(1.14);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meadow-key[aria-busy] svg {
+    animation: leader-turn 3s linear infinite;
+  }
+}
+@media (max-width: 1080px) {
+  .screening[data-dark='false'] .lamp-options {
+    gap: min(1.4vw, 13px);
+  }
+  .screening[data-dark='false'] .lamp-options label {
+    min-width: 4.5em;
+  }
+}
+@media (max-width: 954px) and (aspect-ratio > .91),
+  (max-height: 630px) and (orientation: landscape),
+  (max-width: 410px) {
+  .screening[data-dark='false'] .lamp-options > :not(.meadow-key) svg:first-child {
+    display: none;
+  }
+  .screening[data-dark='false'] .lamp-options {
+    gap: max(8px, 1.3vw);
+  }
+  .screening[data-dark='false'] .lamp-options :is(label, button) {
+    min-width: 37px;
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 360px), (max-width: 680px) and (orientation: landscape) {
+  .screening[data-dark='false'] .meadow-key svg {
+    display: none;
+  }
+}
+/* Darkroom controls stay reachable after the header is put away. */
+.screening[data-dark='true'] .lamp-options {
+  gap: min(1.1vw, 16px);
+}
+.lamp-audio {
+  display: contents;
+}
+.lamp-audio .sound-fault {
+  bottom: calc(100% + 10px);
+  top: auto;
+  right: -46px;
+}
+.lamp-audio .cil-sound > svg {
+  width: 22px;
+  height: 21px;
+}
+.lamp-audio .cil-sound[aria-pressed='true'] {
+  color: #ffdc8e;
+}
+.lamp-options .lamp-full {
+  width: 44px;
+  height: 44px;
+}
+.lamp-options .lamp-full svg {
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 520px) {
+  .screening[data-dark='true'] .lamp-controls {
+    gap: 0;
+  }
+  .screening[data-dark='true'] .lamp-options {
+    gap: 0;
+    font-size: 13px;
+  }
+  .screening[data-dark='true'] .lamp-options :is(label, button) {
+    min-height: 44px;
+  }
+  .screening[data-dark='true'] .lamp-options label {
+    min-width: 4.5em;
+    margin: 0 2px;
+    gap: 0.26em;
+  }
+  .screening[data-dark='true'] .lamp-options > :is(label, button:not(.lamp-full)) svg:first-child {
+    display: none;
+  }
+  .screening[data-dark='true'] .lamp-options > button:last-child {
+    min-width: 44px;
+    padding-inline: 0.34em;
+  }
+  .screening[data-meadow][data-dark='true'] .lamp-controls {
+    padding: 0.1em 10px 0.1em 4px;
+  }
+}
+@media (max-width: 360px) {
+  .screening[data-dark='true'] .lamp-controls:has(.lamp-full) :is(button:not(:last-child), .cil-sound) {
+    width: clamp(32px, 11.45vw, 41px);
+  }
+  .screening[data-dark='true'] .lamp-options > button:last-child {
+    padding-inline: 0.12em;
+  }
 }

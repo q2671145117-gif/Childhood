@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="920" height="104" viewBox="0 0 920 104">
+  <defs>
+    <linearGradient id="roof" x2="0" y2="1">
+      <stop stop-color="#ffefba"/>
+      <stop offset=".32" stop-color="#8e887d"/>
+      <stop offset="1" stop-color="#484d52"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".28" y2="1">
+      <stop stop-color="#172e3b"/>
+      <stop offset=".67" stop-color="#4c7676"/>
+      <stop offset="1" stop-color="#dab278"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#c5a574"/>
+      <stop offset=".17" stop-color="#f6dc9d"/>
+      <stop offset=".53" stop-color="#fbe8bb"/>
+      <stop offset=".56" stop-color="#a73521"/>
+      <stop offset=".62" stop-color="#e26334"/>
+      <stop offset=".91" stop-color="#b73a23"/>
+      <stop offset="1" stop-color="#872e23"/>
+    </linearGradient>
+    <g id="window">
+      <rect width="22" height="23" rx="2" fill="url(#glass)" stroke="#796852" stroke-width="2"/>
+      <path d="M2 2H12L4 14H2Z" fill="#d8eff4" fill-opacity=".26"/>
+      <path d="M1 20V1H21" stroke="#fef0c9" fill="none"/>
+    </g>
+    <g id="wheel">
+      <rect y="-14" x="-20" width="40" height="13" rx="5" fill="#2f3330"/>
+      <g fill="#1b282a" stroke="#594b39" stroke-width="3">
+        <circle cx="-10" cy="-1" r="6"/>
+        <circle cx="10" cy="-1" r="6"/>
+      </g>
+    </g>
+    <g id="coach">
+      <use xlink:href="#wheel" x="44" y="96"/>
+      <use xlink:href="#wheel" x="262" y="96"/>
+      <path d="M18 75H289V92H253V90H55V93H19ZM0 54H306V82H0Z" fill="#232827"/>
+      <path d="M5 81V26Q5 16 17 16H289Q301 16 301 29V81Z" fill="url(#enamel)" stroke="#7a3425"/>
+      <path d="M5 26Q5 14 20 14H285Q300 14 301 26Z" fill="url(#roof)"/>
+      <path d="M29 14V11H72V14M231 14V10H275V14M112 13V7H197V13" stroke="#685d4d" stroke-width="4" fill="none"/>
+      <path d="M6 61H300M6 66H300" stroke="#f9bb5c" stroke-width="1.6"/>
+      <path d="M16 79V30H43V79ZM264 79V30H291V79Z" stroke="#83503c" fill="none"/>
+      <use xlink:href="#window" x="18" y="33"/>
+      <use xlink:href="#window" x="266" y="33"/>
+      <use xlink:href="#window" x="52" y="32"/>
+      <use xlink:href="#window" x="79" y="32"/>
+      <use xlink:href="#window" x="106" y="32"/>
+      <use xlink:href="#window" x="133" y="32"/>
+      <use xlink:href="#window" x="160" y="32"/>
+      <use xlink:href="#window" x="187" y="32"/>
+      <use xlink:href="#window" x="214" y="32"/>
+      <use xlink:href="#window" x="241" y="32" transform="translate(12 0) scale(.94 1)"/>
+      <path d="M7 79H300" stroke="#63301c" stroke-width="2"/>
+    </g>
+  </defs>
+  <use xlink:href="#coach"/>
+  <use xlink:href="#coach" x="308"/>
+  <use xlink:href="#coach" x="616"/>
+  <path d="M899 20Q916 21 918 58V79H893V26Z" fill="#c7371f"/>
+  <path d="M894 32H909L915 55H894Z" fill="url(#glass)" stroke="#ffe9b5" stroke-width="2"/>
+  <path d="M903 28L909 30L916 52L917 73L918 76" fill="none" stroke="#ffe4b3" stroke-width="3"/>
+  <circle cx="912" cy="65" r="4.5" fill="#fff4bf"/>
+</svg>

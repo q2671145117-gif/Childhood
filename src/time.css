@@ -582,6 +582,19 @@
     mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
   }
 }
+/* On a phone turned sideways, the ruler intersects the date and counter.
+   Feather the engraving only, leaving the entire arc available to scrub. */
+@media (orientation: landscape) and (max-height: 610px) {
+  .dial-ruler {
+    --clearing: min(24vw, 5vw + 148px);
+    mask-image: linear-gradient(
+      90deg,
+      transparent var(--clearing),
+      black calc(var(--clearing) + 8vw) calc(92% - var(--clearing)),
+      transparent calc(100% - var(--clearing))
+    );
+  }
+}
 
 /* One short, woven marker ties the stamped edition to the calendar.
    The lens and the day number remain clickable beneath it. */
@@ -644,4 +657,25 @@
   rotate: -21deg;
   box-shadow: inset -2px 1px #af362490;
   pointer-events: none;
+}
+
+/* The four date views stay on one line, even on a pocket-size calendar. */
+@media (max-width: 1050px) {
+  .time-head h1 em {
+    display: none;
+  }
+}
+@media (max-width: 389px) {
+  .time-head .scene-links {
+    gap: 1.2vw;
+  }
+  .time-head .scene-links a {
+    font-size: 13px;
+    letter-spacing: 0.03em;
+  }
+  .time-head h1,
+  .ar .time-head h1 {
+    font-size: clamp(17px, 6.1vw, 22px);
+    letter-spacing: 0.08em;
+  }
 }

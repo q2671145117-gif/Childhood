@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import { dateModes } from './chapters'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import type { Photo } from './types'
 import './archive.css'
@@ -63,9 +64,11 @@ export function More({ load }: { load: () => void }) {
   )
 }
 
+export const isDateIndex = (path: unknown) => dateModes.some((mode) => mode.path === path)
+
 export function Back({ isDate = false, compact = false }: { isDate?: boolean; compact?: boolean }) {
   const origin = isDate && history.state?.dateParent
-  const back = ['#/dates', '#/dates/calendar', '#/dates/year'].includes(origin)
+  const back = isDateIndex(origin)
   return (
     <a
       className="ar-back"

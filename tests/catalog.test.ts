@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { sameCatalogue } from '../src/cloud/sameCatalogue.ts'
 import {
   fetchCatalog,
   fetchPublicArchive,
@@ -293,4 +294,47 @@ test('同源展示图保持响应式尺寸与鉴权，区域提示不接受外�
     ).photos,
     [],
   )
+})
+test('a refresh compares projected details, rights, order, albums and even a late change of credit', () => {
+  const original = projectPublicArchive(catalog, archive)
+  assert.equal(sameCatalogue(original, projectPublicArchive(structuredClone(catalog), archive)), true)
+  const change = (diff: object) =>
+    sameCatalogue(original, projectPublicArchive({ ...catalog, ...diff }, archive))
+  assert.equal(change({ photos: [childPhoto, photo] }), false)
+  assert.equal(change({ photos: [photo] }), false)
+  assert.equal(change({ photos: [photo, { ...childPhoto, downloadAllowed: false }] }), false)
+  assert.equal(change({ photos: [photo, { ...childPhoto, story: '后来' }] }), false)
+  assert.equal(change({ photos: [photo, { ...childPhoto, subjectIds: ['A', 'C'] }] }), false)
+  assert.equal(change({ photos: [photo, { ...childPhoto, crop: { x: 0, y: 0 } }] }), false)
+  assert.equal(change({ photos: [photo, { ...childPhoto, revokedAt: publication.publishedAt }] }), false)
+  assert.equal(change({ albums: [{ ...album, title: '新相册' }] }), false)
+  assert.equal(
+    change({ children: children.map((c) => (c.id === 'C' ? { ...c, searchable: false } : c)) }),
+    false,
+  )
+  assert.equal(change({ children: [{ ...photographer, entries: [] }, ...children.slice(1)] }), false)
+})
+
+test('equal response bytes do not override the expiry of a photo or a public journal entry', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T00:00:00Z') })
+  const input = {
+    ...catalog,
+    photos: [photo, { ...childPhoto, expiresAt: '2026-01-01T00:00:04Z' }],
+    children: [
+      {
+        ...photographer,
+        entries: [{ date, visibility: 'public', text: '春日', expires_at: '2026-01-01T00:00:02Z' }],
+      },
+    ],
+  }
+  const read = () => projectPublicArchive(input, archive)
+  const first = read()
+  t.mock.timers.tick(2000)
+  const second = read()
+  assert.equal(sameCatalogue(first, second), false)
+  assert.equal(second.people[0].entries?.length, 0)
+  t.mock.timers.tick(2000)
+  const third = read()
+  assert.equal(sameCatalogue(second, third), false)
+  assert.equal(third.photos.length, 1)
 })

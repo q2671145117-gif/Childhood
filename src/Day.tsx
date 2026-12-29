@@ -1,5 +1,8 @@
 import { Proof } from './Proof'
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Presentation } from './scene'
+import { daySelection, followsScreenLink } from './sheetVisits'
+import { Star } from './Star'
 import { ChevronLeft, ChevronRight, Grid3X3, LayoutGrid, Play, Scan, ChevronDown } from 'lucide-react'
 import { Back, Empty } from './archiveTools'
 import type { GalleryProps, Photo } from './types'
@@ -41,10 +44,7 @@ const Nearby = memo(function Nearby({
 }) {
   const cover = dateCover(photos)
   return (
-    <a
-      href={'#/dates/' + date}
-      aria-label={(earlier ? '上一辑，' : '下一辑，') + date + '，' + photos.length + ' 张'}
-    >
+    <a href={'#/dates/' + date}>
       {earlier && <ChevronLeft size={18} />}
       <span className="day-postcard">
         <Proof photo={cover} src={cover.thumb} loading="lazy" decoding="async" alt="" />
@@ -71,6 +71,19 @@ export default function Day({ photos, open, selection, dates, groups }: Props) {
     () => (active ? photos.filter((p) => p.category === active) : photos),
     [photos, active],
   )
+  const present = useContext(Presentation)
+  const dense = roll.length > 4 && compact
+  const near = roll[position] ?? roll[0]
+  useEffect(() => {
+    if (!near) return
+    const enter = (event: MouseEvent) => {
+      if (!followsScreenLink(event, '#/dates/' + selection)) return
+      event.preventDefault()
+      present('#/screening', { fromPick: daySelection(near, active, dense) }, true)
+    }
+    document.addEventListener('click', enter, true)
+    return () => document.removeEventListener('click', enter, true)
+  }, [near, selection, active, dense, present])
   if (!photos.length) return <Empty detail isDate />
   const album = photos[0].album
   const caption = typeof album?.title === 'string' && album.title !== selection ? album.title.trim() : ''
@@ -79,7 +92,7 @@ export default function Day({ photos, open, selection, dates, groups }: Props) {
   const previous = dates[index + 1],
     next = dates[index - 1]
   const many = roll.length > 1
-  const dense = roll.length > 4 && compact
+  const action = !many ? '查看原幅' : active ? `放映这 ${roll.length} 张` : '放映这一天'
   return (
     <section className="ar ar-detail">
       <div className="ar-bar">
@@ -108,7 +121,17 @@ export default function Day({ photos, open, selection, dates, groups }: Props) {
         <div>
           <span>{dayLabel(selection)}</span>
           <i aria-hidden />
-          <span>{photos.length} 张照片</span>
+          <span role="status" className="day-total">
+            {active && (
+              <>
+                <span className="nonvisual">当前 </span>
+                <b key={active}>{roll.length}</b>
+                <span aria-hidden> / </span>
+                <span className="nonvisual"> 张，共 </span>
+              </>
+            )}
+            {photos.length} 张照片
+          </span>
           <em aria-hidden>{months[Number(selection.slice(5, 7)) - 1]}</em>
         </div>
       </header>
@@ -145,12 +168,26 @@ export default function Day({ photos, open, selection, dates, groups }: Props) {
         <button
           className="day-play"
           onClick={() => open(roll, 0, many ? 'play' : undefined)}
-          title={many ? '放映这一天' : '查看原幅'}
-          aria-label={many ? '放映这一天' : '查看原幅'}
+          title={action}
+          aria-label={action}
         >
           {many ? <Play fill="currentColor" /> : <Scan />}
-          <span>{many ? '放映这一天' : '查看原幅'}</span>
+          <span>{action}</span>
         </button>
+        <a
+          className="day-pick"
+          title="从这一天的照片中选片"
+          aria-label="选片"
+          href="#/find/pick"
+          onClick={(event) => {
+            if (event.button || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
+            event.preventDefault()
+            present('#/find/pick', { sheetVisit: daySelection(near, active, dense), sheetDense: dense }, true)
+          }}
+        >
+          <Star lit={false} />
+          <span>选片</span>
+        </a>
         {roll.length > 4 && (
           <button
             className="day-density"

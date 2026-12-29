@@ -252,7 +252,7 @@
     display: grid;
     align-items: stretch;
     justify-content: center;
-    grid-template-rows: repeat(6, minmax(70px, 1fr)) max(44px, 7svh);
+    grid-template-rows: repeat(6, minmax(min-content, 1fr)) max(44px, 7svh);
     grid-template-columns: min(88vw, 485px);
     padding: min(2svh, 17px) 0 max(1svh, env(safe-area-inset-bottom));
     gap: 0;
@@ -269,6 +269,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    min-height: 70px;
     padding-left: calc(var(--film) + var(--field-gap));
     counter-increment: chapter;
   }
@@ -310,6 +311,8 @@
   }
   .quick-links {
     position: relative;
+    /* Wrap whole labels before a larger minimum font pushes them into the next filmstrip. */
+    flex-wrap: wrap;
     margin-left: -0.59em;
     font: 400 clamp(13px, 1.63svh, 17px)/1.2 var(--ui);
     letter-spacing: 0.04em;
@@ -346,7 +349,9 @@
   .quick-links a {
     display: grid;
     place-items: center;
-    flex: 0 1 46px;
+    flex: 1 1 0;
+    min-width: min-content;
+    max-width: 46px;
     min-height: clamp(38px, 6svh, 44px);
     padding: 0 0.2em;
     color: #656257;
@@ -543,7 +548,7 @@
     --field-gap: 2.5vw;
     --text-size: clamp(17px, 2.4vw, 21px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(70px, 1fr)) 44px;
+    grid-template-rows: repeat(3, minmax(min-content, 1fr)) 44px;
     grid-auto-flow: column;
     padding: min(1svh, 6px) max(4vw, env(safe-area-inset-right)) max(1svh, env(safe-area-inset-bottom))
       max(4vw, env(safe-area-inset-left));

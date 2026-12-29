@@ -72,5 +72,13 @@ export function FirstPicture({
       if (target.current === image) target.current = null
     }
   }, [image, target, alt, source])
-  return image ? <template ref={anchor} /> : <picture>{children}</picture>
+  // In WebKit a detached img can request its landscape file before React
+  // adds the portrait <source>. Supply the demo URL inside the picture.
+  const frame = useRef<HTMLPictureElement>(null)
+  useLayoutEffect(() => {
+    if (photo.cloud) return
+    const img = frame.current?.querySelector('img')
+    if (img && img.getAttribute('src') !== photo.src) img.src = photo.src
+  }, [photo.cloud, photo.src])
+  return image ? <template ref={anchor} /> : <picture ref={frame}>{children}</picture>
 }

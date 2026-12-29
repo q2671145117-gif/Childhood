@@ -1,6 +1,5 @@
 import { Proof } from './Proof'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { afterOpeningFrame, useHomeMotion } from './useHomeMotion'
 import { Sunlight } from './Sunlight'
 import { SummerSeeds } from './SummerSeeds'
 import { memoryRoll } from './homeSequence'
@@ -9,8 +8,7 @@ import type { GalleryProps, Photo } from './types'
 import './storyAlbum.css'
 
 function Flight({ trip }: { trip: number }) {
-  const gsap = useHomeMotion()
-  const replay = useRef<gsap.core.Tween | null>(null)
+  const replay = useRef<(() => void) | null>(null)
   const flight = useRef<SVGSVGElement>(null)
   const trail = 'M0 101 C127 165 295 103 271 45 C246 -12 171 53 239 91 S437 148 603 17'
   useLayoutEffect(() => {
@@ -23,37 +21,69 @@ function Flight({ trip }: { trip: number }) {
       const { x, y } = path.getPointAtLength(distance)
       const ahead = path.getPointAtLength(distance + 1)
       const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI
-      plane.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')')
+      // Bank the folded wings during the tight loop.
+      const bank = 1 - 0.36 * Math.sin(Math.PI * Math.max(0, Math.min(1, (progress - 0.24) / 0.45))) ** 2
+      plane.setAttribute(
+        'transform',
+        'translate(' + x + ' ' + y + ') rotate(' + angle + ') scale(1 ' + bank + ')',
+      )
       path.setAttribute('stroke-dashoffset', String(1 - progress))
     }
-    move(0.995)
-    if (!gsap) return
-    return afterOpeningFrame(() => {
-      const match = gsap.matchMedia()
-      match.add('(prefers-reduced-motion: no-preference)', () => {
-        const state = { progress: 0.01 }
-        move(state.progress)
-        replay.current = gsap.to(state, {
-          progress: 0.995,
-          duration: 1.32,
-          ease: 'sine.inOut',
-          onUpdate: () => move(state.progress),
-          scrollTrigger: {
-            trigger: svg,
-            start: 'center 98%',
-            toggleActions: 'play none none reverse',
-          },
-        })
-        return () => {
-          replay.current = null
-          move(0.995)
-        }
-      })
-      return () => match.revert()
-    })
-  }, [gsap])
+    // Fly from the first gesture, even while the scroll engine is downloading.
+    // Only the time spent tracing the path needs animation frames.
+    const reduced = matchMedia('(prefers-reduced-motion:reduce)')
+    let time = 0,
+      target = 0,
+      frame = 0,
+      previous = 0
+    const paint = () => move(0.01 + 0.985 * (1 - Math.cos(time * Math.PI)) * 0.5)
+    const tick = (now: number) => {
+      const step = Math.max(0, now - previous) / 1320
+      time = target ? Math.min(1, time + step) : Math.max(0, time - step)
+      previous = now
+      paint()
+      frame = time === target ? 0 : requestAnimationFrame(tick)
+    }
+    const fly = (to: number, restart = false) => {
+      target = to
+      if (reduced.matches || restart) {
+        cancelAnimationFrame(frame)
+        frame = 0
+        time = reduced.matches ? 1 : 0
+        paint()
+      }
+      if (!frame && !reduced.matches && time !== target) {
+        previous = performance.now()
+        frame = requestAnimationFrame(tick)
+      }
+    }
+    const preference = () => fly(target)
+    replay.current = () => fly(1, true)
+    if (reduced.matches) time = 1
+    paint()
+    // Crossing the lower edge in reverse takes the plane back to its start.
+    let cancelled = false
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (cancelled) return
+        const entry = entries[entries.length - 1]
+        const rect = entry.boundingClientRect
+        fly(rect.top + rect.height / 2 <= (entry.rootBounds?.bottom ?? innerHeight) ? 1 : 0)
+      },
+      { threshold: [0, 0.5, 1] },
+    )
+    observer.observe(svg)
+    reduced.addEventListener('change', preference)
+    return () => {
+      cancelled = true
+      replay.current = null
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      reduced.removeEventListener('change', preference)
+    }
+  }, [])
   useLayoutEffect(() => {
-    if (trip) replay.current?.restart()
+    if (trip) replay.current?.()
   }, [trip])
   return (
     <svg className="flight" viewBox="-34 -24 690 178" ref={flight} aria-hidden="true" fill="none">

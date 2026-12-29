@@ -1,10 +1,17 @@
 import { lazy, Suspense, useRef } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { useApproach } from './useApproach'
+import ChapterSketch from './ChapterSketch'
 import type { Photo } from './types'
 import './desk.css'
 
-const DeskObject = lazy(() => import('./DeskObjects'))
+// A failed decorative chunk must not take the cover and its links with it.
+// The small ink drawings are already on the page, in the chapter menu.
+const DeskObject = lazy<typeof import('./DeskObjects').default>(() =>
+  import('./DeskObjects').catch(() => ({
+    default: ({ room }) => (room === 'light' ? <></> : <ChapterSketch path={room} />),
+  })),
+)
 const places = [
   ['teacher', '我的镜头', 'Through my eyes'],
   ['kids', '小小摄影师', 'Little artists'],
@@ -41,6 +48,13 @@ export function HomeLinks({ photos }: { photos: Photo[] }) {
           </a>
         ))}
       </div>
+      <a href="#/map" className="folding-map">
+        <ChapterSketch path="map" />
+        <span>
+          童年漫游图
+          <ArrowUpRight aria-hidden size={14} />
+        </span>
+      </a>
       <button
         className="return-plane"
         aria-label="回到开场"

@@ -50,6 +50,8 @@ async function exercise(browser, server, cloud, width, clips) {
   const errors = []
   if (mobile) await page.addInitScript(() => Object.defineProperty(AbortSignal, 'any', { value: undefined }))
   const uploaded = new Map()
+  let offline = false
+  let slowRead
   let staleReply = false
   let reads = 0
   let previews = 0
@@ -113,8 +115,12 @@ async function exercise(browser, server, cloud, width, clips) {
       if (path === '/rest/v1/rpc/childhood_site_read')
         return reply({ version: '1', draft: null, published: false, pending: false })
       if (path === '/rest/v1/cms_items') return reply([])
-      if (path === '/rest/v1/rpc/childhood_film_read') return reply(state)
+      if (path === '/rest/v1/rpc/childhood_film_read') {
+        if (slowRead) return slowRead.then(() => reply(state))
+        return reply(state)
+      }
       if (path === '/functions/v1/childhood-film/upload') {
+        if (offline) return route.abort('internetdisconnected')
         if (
           req.headers()['x-film-version'] !== state.version ||
           req.headers()['content-type'] !== 'video/webm'
@@ -152,6 +158,9 @@ async function exercise(browser, server, cloud, width, clips) {
   const publish = button('发布背景')
   const consent = dialog.getByRole('checkbox')
   const player = dialog.locator('video')
+  const damaged = { name: 'invalid.mp4', mimeType: 'video/mp4', buffer: Buffer.from('invalid') }
+  const focused = (target) => target.evaluate((el) => el === document.activeElement)
+  const activate = (target) => (mobile ? target.tap() : target.press('Enter'))
   const review = async () =>
     page.evaluate(async () => {
       const { readPublicFilm } = await import('/src/film.ts')
@@ -177,6 +186,7 @@ async function exercise(browser, server, cloud, width, clips) {
     await page.goto(app + '#/admin')
     await button('背景视频').click()
     await button('选择背景视频').waitFor()
+    assert(await focused(button('选择背景视频')))
     await fit('empty')
     assert.equal(await review(), null)
     await picker.evaluate((input) => {
@@ -186,12 +196,25 @@ async function exercise(browser, server, cloud, width, clips) {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await dialog.getByRole('alert').filter({ hasText: '超过 15 MB' }).waitFor()
-    await picker.setInputFiles({ name: 'invalid.mp4', mimeType: 'video/mp4', buffer: Buffer.from('invalid') })
-    await dialog.getByRole('alert').waitFor()
+    await picker.setInputFiles(damaged)
+    await dialog.getByText('读取失败').waitFor()
+    assert(await submit.isDisabled())
+    await picker.setInputFiles(clips.audio)
+    await dialog.getByRole('alert').filter({ hasText: '未找到视频画面' }).waitFor()
     assert(await submit.isDisabled())
     await picker.setInputFiles(clips.long)
     await dialog.getByText(/超过 30 秒/).waitFor()
     assert(await submit.isDisabled())
+    if (cloud) {
+      // Chromium plays VP9 in MP4, but this service accepts VP9 only in
+      // WebM. The editor must catch that before sending even one byte.
+      await picker.setInputFiles(clips.other)
+      await dialog.getByRole('alert').filter({ hasText: '无法直接上传' }).waitFor()
+      assert(await player.evaluate((v) => v.readyState >= 2))
+      assert(await submit.isDisabled())
+      await button('本机剪辑').waitFor()
+      assert.equal(uploaded.size, 0)
+    }
     await picker.setInputFiles(clips.first)
     await dialog.locator('button.adm-primary:enabled').waitFor()
     assert(await player.evaluate((v) => v.muted && v.duration <= 30))
@@ -202,6 +225,18 @@ async function exercise(browser, server, cloud, width, clips) {
     await button('暂停预览').click()
     assert(await player.evaluate((v) => v.paused))
     assert.equal(uploaded.size, 0)
+    if (cloud) {
+      const source = await player.getAttribute('src')
+      offline = true
+      await submit.click()
+      await dialog.getByRole('alert').filter({ hasText: '刷新' }).waitFor()
+      offline = false
+      await button('刷新视频').click()
+      await dialog.getByText(/已刷新，本机选片/).waitFor()
+      assert.equal(await player.getAttribute('src'), source)
+      assert.equal(uploaded.size, 0)
+      assert(await submit.isEnabled())
+    }
     await submit.click()
     await dialog.locator('input[type=checkbox]:enabled').waitFor()
     assert(await publish.isDisabled())
@@ -212,6 +247,7 @@ async function exercise(browser, server, cloud, width, clips) {
     }
     await button('关闭').click()
     await page.waitForFunction(() => window.urls.size === 0)
+    assert(await focused(button('背景视频')))
     await page.reload()
     await button('背景视频').click()
     await dialog.locator('input[type=checkbox]:enabled').waitFor()
@@ -247,8 +283,157 @@ async function exercise(browser, server, cloud, width, clips) {
     await dialog.getByText('背景视频已发布。').waitFor()
     const shown = { mode: 'all', intensity, publicUrl: cloud }
     assert.deepEqual(await review(), shown)
+    // A second tab saves a private draft while this tab is trimming a
+    // different file. No refresh may forget the clip or silently overwrite it.
+    await picker.setInputFiles(clips.long)
+    await button('本机剪辑').waitFor()
+    await player.evaluate(async (v) => {
+      v.currentTime = 14.5
+      await v.play()
+    })
+    await button('本机剪辑').click()
+    const start = dialog.getByLabel('开始秒数')
+    assert(Number(await start.inputValue()) >= 14.4, 'begin the edit around the moving playhead')
+    await start.fill('9.4')
+    await start.press('Enter')
+    assert(await focused(start))
+    if (cloud) {
+      // Stop a blocked refresh, not the edit underneath it. A late response
+      // must not close the cut or apply anything after cancellation.
+      const gate = Promise.withResolvers()
+      slowRead = gate.promise
+      const waiting = page.waitForRequest('**/rest/v1/rpc/childhood_film_read')
+      try {
+        await button('刷新视频').click()
+        await waiting
+        assert(await focused(button('取消读取')))
+        if (mobile) await button('取消读取').tap()
+        else await page.keyboard.press('Escape')
+        await dialog.getByText(/已停止读取/).waitFor()
+        await dialog.locator('[aria-label="预览位置"]:focus').waitFor()
+      } finally {
+        slowRead = undefined
+        gate.resolve()
+      }
+      assert.equal(await start.inputValue(), '9.4')
+      assert(await button('刷新视频').isEnabled())
+    } else {
+      const end = dialog.getByLabel('结束秒数')
+      const original = [await player.getAttribute('src'), await start.inputValue(), await end.inputValue()]
+      const kept = async () => {
+        assert.deepEqual(
+          [await player.getAttribute('src'), await start.inputValue(), await end.inputValue()],
+          original,
+        )
+        assert.equal(await page.evaluate(() => window.urls.size), 1)
+      }
+      await picker.setInputFiles(damaged)
+      await dialog.getByRole('alert').filter({ hasText: '当前选片未变' }).waitFor()
+      await kept()
+      // A phone picker can supply metadata long before the first picture.
+      // Cancel while only the replacement is stalled. The old player stays put.
+      await player.evaluate((v) => {
+        const hold = (event) => {
+          if (!event.target.inert || event.target.src === v.src) return
+          document.removeEventListener('loadeddata', hold, true)
+          event.stopImmediatePropagation()
+          window.pendingReader = event.target
+        }
+        document.addEventListener('loadeddata', hold, true)
+      })
+      await picker.setInputFiles(clips.second)
+      await page.waitForFunction(() => !!window.pendingReader)
+      assert(await focused(button('取消读取')))
+      if (mobile) await button('取消读取').tap()
+      else await page.keyboard.press('Escape')
+      await page.waitForFunction(
+        () => !window.pendingReader.isConnected && !window.pendingReader.hasAttribute('src'),
+      )
+      await kept()
+      assert(await player.evaluate((v) => Math.abs(v.currentTime - 9.4) < 0.01))
+
+      // A policy refusal is recoverable and must not discard a cut.
+      await player.evaluate((v) => {
+        v.play = async () => {
+          delete v.play
+          throw new DOMException('temporary', 'NotAllowedError')
+        }
+      })
+      await activate(button(mobile ? '看接缝' : '静音试播'))
+      const retry = dialog.getByText(/暂时无法试播/)
+      await retry.waitFor()
+      await kept()
+      await activate(button('静音试播'))
+      await retry.waitFor({ state: 'detached' })
+      await activate(button('暂停预览'))
+      await kept()
+    }
+    await button('刷新视频').click()
+    await dialog.getByText(/已刷新，本机选片/).waitFor()
+    assert.equal(await start.inputValue(), '9.4')
+    await button('返回原片').click()
+    if (!cloud) {
+      // A rejected promise can settle after the same video element has
+      // already been reused for a new file.
+      await player.evaluate((v) => {
+        v.play = () => {
+          delete v.play
+          return new Promise((_, reject) => {
+            window.rejectOld = () => reject(new DOMException('previous file', 'NotAllowedError'))
+          })
+        }
+      })
+      await activate(button('静音试播'))
+      await picker.setInputFiles(clips.first)
+      await page.waitForFunction(() => document.querySelector('dialog video')?.duration === 2)
+      await button('本机剪辑').click()
+      await page.evaluate(() => window.rejectOld())
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      assert.equal(await start.inputValue(), '0.0')
+      assert.equal(await dialog.getByText(/无法试播|无法播放/).count(), 0)
+      await button('返回原片').click()
+    }
+    await button('取消选择').click()
     await picker.setInputFiles(clips.second)
+    await dialog.locator('button.adm-primary:enabled').waitFor()
+    await button('首页').click()
+    const newDraft = crypto.randomUUID() + '.webm'
+    if (cloud) {
+      uploaded.set(newDraft, uploaded.get(state.draft))
+      state = { ...state, draft: newDraft, version: crypto.randomUUID() }
+    } else {
+      await page.evaluate(async (name) => {
+        const db = await (await import('/src/film.ts')).localFilmDB()
+        const draft = await db.get('draft', 'film')
+        await db.put('draft', { version: crypto.randomUUID(), clip: { ...draft.clip, name } }, 'film')
+        db.close()
+      }, newDraft)
+    }
+    const localSrc = await player.getAttribute('src')
     await submit.click()
+    await dialog.getByRole('alert').filter({ hasText: '刷新' }).waitFor()
+    await button('刷新视频').click()
+    await button('核对新草稿').waitFor()
+    assert.equal(await player.getAttribute('src'), localSrc)
+    assert.equal(await button('首页').getAttribute('aria-pressed'), 'true')
+    assert.equal(await submit.count(), 0)
+    await button('核对新草稿').click()
+    const verified = button('已核对，返回选片')
+    await page.waitForFunction(() => document.querySelector('dialog video')?.duration === 2)
+    await fit('review')
+    assert(await dialog.locator('.film-options').evaluate((el) => getComputedStyle(el).position !== 'fixed'))
+    await button('暂不替换').click()
+    await page.waitForFunction(() => document.querySelector('dialog video')?.duration === 3)
+    assert.equal(await button('替换草稿').count(), 0)
+    await button('核对新草稿').click()
+    await verified.click()
+    await page.waitForFunction(() => document.querySelector('dialog video')?.duration === 3)
+    assert.deepEqual(await review(), shown)
+    if (cloud) {
+      assert.equal(uploaded.size, 2)
+      assert.equal(previews, 2, 're-inspection should not need another private download')
+    }
+    await button('替换草稿').click()
     await dialog.locator('input[type=checkbox]:enabled').waitFor()
     await fit('replace')
     assert.deepEqual(await review(), shown)
@@ -272,7 +457,7 @@ async function exercise(browser, server, cloud, width, clips) {
       await button('背景视频').click()
       await button('选择背景视频').waitFor()
     } else {
-      assert.equal(uploaded.size, 3)
+      assert.equal(uploaded.size, 4)
       state.live = { name: state.draft, mode: 'all', intensity }
       await page.goto(app + '#/')
       await button('播放背景视频').waitFor()
@@ -310,7 +495,37 @@ async function exercise(browser, server, cloud, width, clips) {
 
 let browser
 try {
-  const clips = { first: sample(2), second: sample(3), long: sample(31) }
+  const clips = {
+    first: sample(2),
+    second: sample(3),
+    long: sample(31),
+    other: join(dir, 'vp9.mp4'),
+    audio: join(dir, 'audio.mp4'),
+  }
+  execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', [
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=duration=1',
+    '-c:a',
+    'aac',
+    clips.audio,
+  ])
+  execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', [
+    '-loglevel',
+    'error',
+    '-i',
+    clips.first,
+    '-c:v',
+    'libvpx-vp9',
+    '-threads',
+    '1',
+    '-deadline',
+    'realtime',
+    clips.other,
+  ])
   browser = await chromium.launch({
     executablePath:
       process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
@@ -319,7 +534,8 @@ try {
     const server = await createServer({
       mode: 'test',
       define: { __CHILDHOOD_CLOUD__: JSON.stringify(cloud ? config : null) },
-      cacheDir: 'node_modules/.vite-film-studio',
+      envDir: false,
+      cacheDir: join(dir, 'cache-' + cloud),
       server: { host: '127.0.0.1', port: 0, hmr: false },
       logLevel: 'error',
     })

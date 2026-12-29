@@ -4,7 +4,8 @@ import * as local from './local'
 import { cloud } from './cloud/environment'
 import { readExhibition, discardOpening } from './cloud/arrival'
 import { emptySettings } from './cloud/settings'
-import { inStudio } from './roomPlan'
+import { sameCatalogue } from './cloud/sameCatalogue'
+import { inStudio, separateEntry } from './roomPlan'
 import type { Studio } from './cloud/studio'
 import type { Change, Person, Photo, Progress, Settings, Upload, UploadReport } from './types'
 export type { Upload } from './types'
@@ -58,21 +59,18 @@ export const useLibrary = exhibition.useState
 export const useAdminLibrary = administration.useState
 
 // Never read a private preview or IndexedDB as a substitute for the live catalog.
-// Photo objects share references to people and albums. Compare each journal once.
-function fingerprint({ photos, people }: Pick<Library, 'photos' | 'people'>) {
-  return JSON.stringify([
-    people,
-    photos.map((p) => p.metadata),
-    [...new Map(photos.map((p) => [p.date, p.album])).values()],
-  ])
-}
 let revision = 0
-// A direct studio visit has a separate authorized data source. Start the
-// public catalogue on the first visit outside it, even on Back or Forward.
+// A direct map or studio visit needs no public data. Continue refreshing
+// a previously open exhibition while on the map to catch revocations.
+const deferCatalogue = () =>
+  inStudio() || (!exhibition.get().ready && separateEntry.test(location.hash.replace(/^#\//, '')))
 let deferred = false
+function unavailable() {
+  exhibition.set({ ...empty, ready: true, warning: '暂时无法读取公开摄影档案，请检查网络后重试。' })
+}
 export async function refreshPublic() {
   if (!cloud) return
-  if (inStudio()) {
+  if (deferCatalogue()) {
     // Defer refreshes from writes, timers and network events until the
     // public site is actually opened. The private studio loads independently.
     if (!deferred) {
@@ -95,7 +93,7 @@ export async function refreshPublic() {
     // An unchanged one keeps every open room and strip in place.
     const previous = exhibition.get()
     const current = previous.ready && !previous.warning
-    const changed = !current || fingerprint({ photos, people }) !== fingerprint(previous)
+    const changed = !current || !sameCatalogue({ photos, people }, previous)
     const ids = new Set(photos.map((p) => p.id))
     const approved = (settings: Settings) => ({
       ...settings,
@@ -119,8 +117,7 @@ export async function refreshPublic() {
     if (library.waitingForCopy || JSON.stringify(settings) !== JSON.stringify(library.settings))
       exhibition.set({ ...library, settings, waitingForCopy: false })
   } catch {
-    if (request === revision)
-      exhibition.set({ ...empty, ready: true, warning: '暂时无法读取公开摄影档案，请检查网络后重试。' })
+    if (request === revision) unavailable()
   }
 }
 
@@ -134,7 +131,7 @@ if (!cloud) {
 } else {
   void refreshPublic()
   const resume = () => {
-    if (inStudio() || !deferred) return
+    if (!deferred || deferCatalogue()) return
     deferred = false
     void refreshPublic()
   }
@@ -146,6 +143,13 @@ if (!cloud) {
   document.addEventListener('visibilitychange', reload)
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) reload()
+  })
+  window.addEventListener('offline', () => {
+    if (deferCatalogue()) return void refreshPublic()
+    // A read started before disconnection cannot restore the exhibition.
+    ++revision
+    discardOpening()
+    unavailable()
   })
   window.addEventListener('online', reload)
   window.setInterval(reload, 120000)

@@ -1159,3 +1159,9 @@
     margin-top: 12px;
   }
 }
+/* Keep the slider fixed when a single leaf opens to a pair of folios. */
+.book-scale[data-pairs] .frame-steps strong {
+  width: calc(var(--folios) * 1.28em + 0.86em);
+  text-align: end;
+  white-space: nowrap;
+}

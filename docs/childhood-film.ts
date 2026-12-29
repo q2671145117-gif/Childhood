@@ -4,50 +4,13 @@
 
 import { Client, GetObject, PutObject, StaticCredentialsProvider } from 'npm:@alicloud/oss-v2@0.1.0'
 
-type Options = {
-  origin: string
-  serverKey: string
-  publicKey: string
-  oss: {
-    destination: string
-    put: (key: string, bytes: Uint8Array, type: string) => Promise<Response>
-    get: (key: string, range?: string) => Promise<Response>
-  } | null
-}
-
-const limit = 15 * 1024 * 1024
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const prefix = 'cms-media/childhood-films/'
-const headers = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, range, x-film-version',
-  'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Range, Content-Length',
-  'Cache-Control': 'private, no-store, max-age=0',
-  'CDN-Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff',
-}
-class Failure extends Error {
+// Pure, bounded container inspection shared with the local video editor.
+export class Failure extends Error {
   readonly status: number
   constructor(status: number) {
     super('背景视频操作失败')
     this.status = status
   }
-}
-
-async function bodyBytes(req: Request) {
-  const size = Number(req.headers.get('content-length'))
-  if (!Number.isSafeInteger(size) || size < 0 || !req.body) throw new Failure(400)
-  if (size > limit) throw new Failure(413)
-  const data = new Uint8Array(size || limit)
-  let length = 0
-  for await (const chunk of req.body) {
-    if (length + chunk.length > data.length) throw new Failure(413)
-    data.set(chunk, length)
-    length += chunk.length
-  }
-  if (!length || (size && length !== size)) throw new Failure(400)
-  return data.subarray(0, length)
 }
 
 // Inspect box boundaries and video track metadata, not filenames or byte
@@ -56,7 +19,7 @@ type Span = { start: number; end: number }
 function valid(value: unknown): asserts value {
   if (!value) throw new Failure(415)
 }
-function inspectVideo(data: Uint8Array, type: string) {
+export function inspectVideo(data: Uint8Array, type: string) {
   const view = new DataView(data.buffer, data.byteOffset, data.length)
   const file = { start: 0, end: data.length }
   const ascii = (start: number, size: number) => String.fromCharCode(...data.subarray(start, start + size))
@@ -219,6 +182,45 @@ function inspectVideo(data: Uint8Array, type: string) {
     }
   }
   valid(hasFrame)
+}
+
+type Options = {
+  origin: string
+  serverKey: string
+  publicKey: string
+  oss: {
+    destination: string
+    put: (key: string, bytes: Uint8Array, type: string) => Promise<Response>
+    get: (key: string, range?: string) => Promise<Response>
+  } | null
+}
+
+const limit = 15 * 1024 * 1024
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const prefix = 'cms-media/childhood-films/'
+const headers = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, range, x-film-version',
+  'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Range, Content-Length',
+  'Cache-Control': 'private, no-store, max-age=0',
+  'CDN-Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+}
+
+async function bodyBytes(req: Request) {
+  const size = Number(req.headers.get('content-length'))
+  if (!Number.isSafeInteger(size) || size < 0 || !req.body) throw new Failure(400)
+  if (size > limit) throw new Failure(413)
+  const data = new Uint8Array(size || limit)
+  let length = 0
+  for await (const chunk of req.body) {
+    if (length + chunk.length > data.length) throw new Failure(413)
+    data.set(chunk, length)
+    length += chunk.length
+  }
+  if (!length || (size && length !== size)) throw new Failure(400)
+  return data.subarray(0, length)
 }
 
 // Reject multipart or unsatisfiable ranges instead of asking OSS to fall

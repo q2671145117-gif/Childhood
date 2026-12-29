@@ -90,8 +90,8 @@ try {
     await page.locator('.top').waitFor()
     assert.equal(await screen.getAttribute('data-dark'), 'false')
     assert.equal(await page.locator('.card-mount[aria-current]').getAttribute('data-slide'), '1')
-    await page.locator('.screen-head button').click()
-    await page.locator('.screen-head button').click()
+    await button('整理').click()
+    await button('完成').click()
     await shown('h2')
     assert.equal(await timer.inputValue(), '3')
 

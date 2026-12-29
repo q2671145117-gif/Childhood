@@ -518,3 +518,23 @@
     justify-content: center;
   }
 }
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
+  .annual-line {
+    margin-bottom: 16px;
+    gap: 1.8vw;
+  }
+  .annual-months {
+    display: grid;
+    grid-template-columns: minmax(40px, 1fr) repeat(6, minmax(0, 1fr));
+    gap: 0;
+  }
+  .annual-months button {
+    height: 37px;
+    min-width: 0;
+  }
+  .annual-months button:first-child {
+    grid-row: span 2;
+    align-self: center;
+  }
+}

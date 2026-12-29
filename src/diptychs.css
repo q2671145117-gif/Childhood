@@ -385,6 +385,7 @@
 }
 @media (max-height: 654px), (prefers-reduced-motion: reduce) {
   .duets {
+    scroll-margin-top: var(--stage-top);
     height: auto;
   }
   .duet {
@@ -537,8 +538,7 @@
 }
 .duet-heading em,
 .duet-heading h2 {
-  position: relative;
-  top: calc(var(--arrival) * 6svh);
+  translate: 0 calc(var(--arrival) * 6svh);
 }
 .counterturn {
   position: absolute;

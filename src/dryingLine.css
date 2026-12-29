@@ -117,7 +117,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--stationery-grain);
+  background: var(--line-grain, var(--stationery-grain));
   opacity: 0.26;
   border-radius: inherit;
 }
@@ -415,6 +415,17 @@
   }
   .sun-date time {
     font-size: 14px;
+  }
+}
+@media (max-height: 320px) and (orientation: landscape) {
+  /* A large minimum font needs a full caption line on the smallest prints.
+     Allow extra clearance above the controls as the base line grows past 24px. */
+  .sun-line {
+    margin-bottom: max(0px, 2lh - 48px);
+  }
+  .line-legend {
+    min-height: min-content;
+    line-height: 1.1;
   }
 }
 @media (max-width: 630px) and (orientation: landscape) {

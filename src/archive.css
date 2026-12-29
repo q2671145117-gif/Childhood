@@ -391,6 +391,17 @@
 .ar-frame .ar-skim {
   animation: ar-wipe 0.38s cubic-bezier(0.1, 0.6, 0.15, 1);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .ar-frame img[data-negative]:not(.ar-skim) {
+    animation: ar-reveal 0.54s cubic-bezier(0.21, 0.65, 0.26, 1) backwards;
+  }
+}
+@keyframes ar-reveal {
+  from {
+    opacity: 0.65;
+    filter: blur(3px);
+  }
+}
 .ar-meter {
   position: absolute;
   bottom: 16px;
@@ -409,6 +420,9 @@
 }
 .ar-meter .active {
   background: white;
+}
+.ar-preview:focus-visible .ar-meter {
+  opacity: 1;
 }
 @media (any-pointer: coarse) {
   .ar-meter {

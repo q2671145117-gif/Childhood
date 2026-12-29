@@ -1,0 +1,642 @@
+/* One aperture, loose brass rings and a paper print on the green felt. */
+.postcard {
+  --tab: clamp(62px, 9svh, 102px);
+  --air: clamp(17px, 4.3vw, 100px);
+  --brass: #ffda8a;
+  --bed: #15352f;
+  --front: #fff7e9;
+  max-height: none;
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  inset: 0;
+  position: fixed;
+  margin: 0;
+  border: 0;
+  padding: env(safe-area-inset-top) max(var(--air), env(safe-area-inset-right))
+    max(14px, 3.2svh, env(safe-area-inset-bottom)) max(var(--air), env(safe-area-inset-left));
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 100% at 65% 24%, #e4e9911e, transparent 89%),
+    radial-gradient(ellipse 49% 105% at 0 5%, #90704950, transparent 85%),
+    radial-gradient(ellipse 75% 138% at 45% 43%, var(--bed) 32%, #0c191b 97%);
+  color: var(--front);
+  font: 400 clamp(14px, 1.04vw, 21px)/1.4 var(--ui);
+  letter-spacing: 0.08em;
+  color-scheme: dark;
+  user-select: none;
+  overscroll-behavior: contain;
+}
+.postcard[open] {
+  display: grid;
+  grid-template-rows: var(--tab) minmax(0, 1fr) auto;
+  row-gap: min(1.65svh, 22px);
+  animation: card-room-in 0.5s ease-out;
+}
+.postcard::backdrop {
+  background: #0d1a1d;
+}
+.postcard::before,
+.postcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.postcard::before {
+  opacity: 0.26;
+  background: var(--stationery-grain);
+}
+.postcard::after {
+  background: linear-gradient(
+    123deg,
+    #f8d28c0c,
+    transparent 17% 46%,
+    #eace8b0c 50%,
+    transparent 54%,
+    #eace8b09 55% 63%,
+    transparent 67%
+  );
+  animation: card-rays 25s ease-in-out alternate infinite;
+  transform-origin: top;
+}
+.postcard[data-evening] {
+  --bed: #1b3242;
+}
+.postcard button {
+  touch-action: manipulation;
+}
+.postcard button:focus-visible,
+.postcard a:focus-visible {
+  outline: 2px solid #ffd881;
+  outline-offset: 5px;
+}
+.postcard > header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.card-time {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2vw, 44px);
+  justify-self: end;
+}
+.postcard > header time {
+  font: 500 1.3em/1.25 var(--roman);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
+}
+.postcard header button,
+.card-keys button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 0.65em;
+  min-height: 44px;
+  min-width: 44px;
+  transition:
+    color 0.35s,
+    background-color 0.35s;
+}
+.postcard header button {
+  justify-self: start;
+}
+.postcard button:not(.post-save):is(:hover, :focus-visible) {
+  color: var(--brass);
+}
+.postcard header h2 {
+  font: 400 clamp(20px, 1.77vw, 38px)/1.25 var(--serif);
+  letter-spacing: 0.17em;
+  padding-left: 0.17em;
+}
+.postcard svg {
+  width: 1.36em;
+  height: 1.36em;
+  stroke-width: 1.4;
+}
+.postcard header svg {
+  transition: translate 0.35s;
+}
+.postcard header button:first-child:hover svg {
+  translate: -4px 0;
+}
+.postcard header .card-motion-key {
+  color: var(--brass);
+  gap: 0.4em;
+}
+.postcard header .card-motion-key:is(:hover, :focus-visible) {
+  color: var(--front);
+}
+.card-motion-key svg {
+  width: 1.62em;
+  height: 1.62em;
+}
+.card-motion-key:disabled {
+  opacity: 0.62;
+}
+.card-moving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 840px) {
+  .postcard[data-printed] header time {
+    display: none;
+  }
+  .postcard header .card-motion-key {
+    font-size: 13px;
+    letter-spacing: 0.025em;
+  }
+}
+.card-bed {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.card-stage {
+  position: relative;
+  width: min(96cqw, calc(96cqh * var(--frame)));
+  aspect-ratio: var(--frame);
+}
+.postcard:not([data-printed]) .card-stage {
+  background: #071212;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px #0f1815,
+    0 0 0 3px #d3ae6966,
+    0 0 0 clamp(6px, 1.4cqh, 13px) #0b1617,
+    0 0 0 clamp(7px, calc(1.4cqh + 1px), 14px) #968258,
+    0 6px 22px #05080599;
+}
+.postcard:not([data-printed]) .card-stage:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 20px #0003;
+}
+.card-lens,
+.card-lens canvas,
+.card-gate,
+.card-paper,
+.card-paper canvas:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.card-lens {
+  cursor: grab;
+  touch-action: none;
+  animation: card-room-in 0.35s both;
+}
+.card-lens:active {
+  cursor: grabbing;
+}
+.card-lens canvas,
+.card-paper canvas {
+  pointer-events: none;
+}
+.card-reticle,
+.card-guides {
+  --bar: linear-gradient(#fffdf1, #fffdf1);
+  --tick: clamp(14px, 3.55cqh, 46px);
+  position: absolute;
+  inset: 5.8%;
+  pointer-events: none;
+  background:
+    var(--bar) 0 0 / var(--tick) 1.5px,
+    var(--bar) 0 0/1.5px var(--tick),
+    var(--bar) 100% 0 / var(--tick) 1.5px,
+    var(--bar) 100% 0/1.5px var(--tick),
+    var(--bar) 0 100% / var(--tick) 1.5px,
+    var(--bar) 0 100%/1.5px var(--tick),
+    var(--bar) 100% 100% / var(--tick) 1.5px,
+    var(--bar) 100% 100%/1.5px var(--tick);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #12182078);
+  opacity: 0.8;
+}
+.card-reticle {
+  --bar: linear-gradient(#ffec95, #ffec95);
+  --tick: 12px;
+  inset: auto;
+  width: 56px;
+  height: 56px;
+  translate: -50% -50%;
+  opacity: 0;
+  z-index: 1;
+}
+.card-guides::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 21px;
+  height: 21px;
+  translate: -50% -50%;
+  background:
+    var(--bar) center/100% 1px no-repeat,
+    var(--bar) center/1px 100% no-repeat;
+  transition: opacity 0.3s;
+}
+.card-guides::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    var(--bar) 31.15% 0 / 1px 100%,
+    var(--bar) 68.85% 0 / 1px 100%,
+    var(--bar) 0 31.15% / 100% 1px,
+    var(--bar) 0 68.85% / 100% 1px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.card-lens:active .card-guides::before {
+  opacity: 0.56;
+}
+.card-lens:active .card-guides::after {
+  opacity: 0;
+}
+.card-gate {
+  pointer-events: none;
+}
+.card-gate:before,
+.card-gate:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #141814;
+  transform: translateY(-100%);
+}
+.card-gate:after {
+  transform: translateY(100%);
+}
+[data-pressed] .card-gate:before,
+[data-pressed] .card-gate:after {
+  animation: card-shut 0.153s cubic-bezier(0.24, 0.47, 0.35, 1) forwards;
+}
+[data-pressed] .card-gate:after {
+  animation-name: card-shut-below;
+}
+.post-fault {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2em;
+  align-items: center;
+  justify-content: center;
+}
+.post-fault button {
+  min-height: 44px;
+  color: var(--brass);
+}
+.card-paper {
+  background: #fffaeb;
+  box-shadow:
+    1px 0 1px #d6c5a6,
+    0 2px 0 #95947c,
+    0 4px 6px #1318116b,
+    0 18px 46px -10px #080a0680;
+  cursor: crosshair;
+  animation: card-develop 0.8s cubic-bezier(0.14, 0.76, 0.27, 1) both;
+}
+.card-paper:disabled {
+  opacity: 1;
+}
+.card-paper canvas[hidden] {
+  display: none;
+}
+.post-mark {
+  position: absolute;
+  translate: -50% -50%;
+  height: auto;
+}
+.post-mark:not([data-placed]) {
+  animation: mark-pressed 0.39s 0.525s cubic-bezier(0.14, 0.74, 0.16, 1) both;
+}
+.postcard > footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.46svh, 28px);
+  align-items: center;
+  margin-top: clamp(4px, 1.01svh, 20px);
+  padding: 0;
+  font: inherit;
+}
+.card-cue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  text-align: center;
+  font-size: max(0.91em, 12px);
+  line-height: 1.54;
+  color: #fbf6e2bf;
+  letter-spacing: 0.09em;
+}
+@media (hover: none), (max-width: 680px), (max-height: 550px) {
+  .card-arrows {
+    display: none;
+  }
+}
+.card-cue a {
+  color: var(--brass);
+}
+.post-span {
+  width: min(340px, 68vw);
+  height: 29px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.post-span::before,
+.post-span::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 2.5%);
+  opacity: 0.57;
+  height: 6px;
+  pointer-events: none;
+}
+.post-span::after {
+  background-size: 100% 100%;
+  background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 25%);
+  height: 13px;
+}
+.post-span input {
+  position: relative;
+  appearance: none;
+  width: 100%;
+  height: 38px;
+  margin: 0;
+  cursor: ew-resize;
+  background: transparent;
+  color: var(--brass);
+  touch-action: none;
+  z-index: 1;
+}
+.post-span input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  border-radius: 2px;
+  background: linear-gradient(#ffe7a5, #f4bf63);
+  border: 2px solid #553d21;
+}
+.post-span input::-moz-range-thumb {
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(#ffe7a5, #f4bf63);
+  border: 2px solid #553d21;
+}
+.card-keys {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  width: min(454px, 100%);
+  grid-template-columns: 1fr auto 1fr;
+  gap: 3vw;
+}
+.card-keys svg {
+  color: var(--brass);
+}
+.postcard[data-portrait]:not([data-printed]) .card-keys > button:first-child svg {
+  rotate: 90deg;
+}
+.postcard .post-shutter {
+  width: clamp(62px, 8.9svh, 90px);
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 50%;
+  padding: 8px;
+  background:
+    radial-gradient(circle, #4e4832 63%, transparent 65%),
+    conic-gradient(from 90deg, #fcdfa9, #a7884c 20%, #f6dc9f, #967539 55%, #ffe8b6 79%, #90774b, #ffe2ac);
+  box-shadow:
+    0 2px 0 2px #1b1b15,
+    0 3px 0 3px #e3c58763,
+    0 5px 14px #0007;
+}
+.post-shutter span {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: inherit;
+  background: radial-gradient(at 39% 29%, #fff5d1 2%, #fad591 61%, #bf9559);
+  box-shadow:
+    inset 1px 2px 3px #fff2c5,
+    0 1px 0 #a47f48,
+    0 2px 0 #967646,
+    0 3px 5px #372a1d99;
+  transition: transform 0.22s;
+}
+.post-shutter:enabled:hover span {
+  transform: scale(1.04);
+}
+.post-shutter:enabled:active span {
+  transform: translateY(2px) scale(0.94);
+}
+.post-save {
+  color: #362c22;
+  background: linear-gradient(#ffe7b2, #f1c478);
+  border-radius: 50px;
+  padding: 0 1.5em;
+  height: clamp(46px, 5.6vh, 61px);
+  box-shadow: 0 4px 12px #19130c44;
+}
+.card-progress {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.card-progress::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -6px;
+  height: 2px;
+  background:
+    linear-gradient(var(--brass) 0 0) left center / var(--done) 100% no-repeat,
+    #fff2;
+}
+.card-keys button:disabled {
+  opacity: 0.45;
+}
+.post-save[data-cancel] {
+  color: var(--front);
+  background: #14251f42;
+  border: 1px solid #fff6;
+  box-shadow: none;
+}
+.post-save svg {
+  color: inherit;
+}
+.post-save:hover {
+  filter: brightness(1.06);
+}
+@keyframes card-room-in {
+  from {
+    opacity: 0.1;
+  }
+}
+@keyframes card-rays {
+  to {
+    transform: skew(12deg);
+  }
+}
+@keyframes card-shut {
+  to {
+    transform: translateY(-49%);
+  }
+}
+@keyframes card-shut-below {
+  to {
+    transform: translateY(49%);
+  }
+}
+@keyframes card-develop {
+  from {
+    opacity: 0.3;
+    transform: perspective(1300px) translateY(25%) rotateX(32deg) rotate(-4deg);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(1300px) translateY(-1%) rotateX(-3deg) rotate(1deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mark-pressed {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-8deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.91);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (max-width: 680px) {
+  .postcard {
+    --air: max(16px, 5.5vw);
+  }
+  .postcard > header time {
+    font-size: 14px;
+    letter-spacing: 0;
+    word-spacing: -0.08em;
+  }
+  .postcard header h2 {
+    font-size: 18px;
+  }
+  .postcard > header {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .postcard > header button span {
+    display: none;
+  }
+  .postcard > header button {
+    margin-left: -9px;
+  }
+  .card-keys {
+    gap: 2vw;
+  }
+  .card-keys button:not(.post-save, .post-shutter) {
+    flex-direction: column;
+    gap: 0.3em;
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .postcard header h2 {
+    font-size: 16px;
+    letter-spacing: 0.08em;
+  }
+  .postcard > header time {
+    font-size: 13px;
+  }
+  .post-save {
+    padding-inline: 1em;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .postcard[open] {
+    grid-template-columns: minmax(0, 1fr) clamp(128px, 24vw, 220px);
+    column-gap: 24px;
+    --tab: clamp(44px, 9.9svh, 54px);
+    --air: max(16px, 3.5vw);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-rows: var(--tab) minmax(0, 1fr);
+  }
+  .postcard > header {
+    grid-column: span 2;
+  }
+  .postcard > footer {
+    justify-content: center;
+    gap: 0;
+    margin-top: 0;
+  }
+  .postcard > header h2 {
+    font-size: 17px;
+  }
+  .postcard .card-cue {
+    font-size: 12px;
+    letter-spacing: 0;
+    width: 100%;
+  }
+  .post-span {
+    width: 90%;
+  }
+  .postcard:not([data-printed]) .card-cue > span {
+    display: none;
+  }
+  .card-keys {
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 0.6vh;
+  }
+  .card-keys button:not(.post-save, .post-shutter) {
+    flex-direction: row;
+    gap: 0.62em;
+  }
+  .card-progress {
+    display: block;
+    margin-bottom: 9px;
+  }
+  .card-keys .post-save {
+    padding-inline: 1em;
+  }
+}
+
+/* WebKit can still hit-test the first tilted frame of an ultra-short
+   animation. Reduced motion should put the sheet flat immediately. */
+@media (prefers-reduced-motion: reduce) {
+  .postcard[open],
+  .postcard::after,
+  .card-lens,
+  .card-paper,
+  .post-mark:not([data-placed]),
+  .card-gate::before,
+  .card-gate::after {
+    animation: none;
+  }
+}

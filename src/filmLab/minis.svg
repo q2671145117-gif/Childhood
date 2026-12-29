@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#4e99cd"/><stop offset=".75" stop-color="#c1e8ea"/><stop offset="1" stop-color="#ffeda3"/>
+    </linearGradient>
+    <linearGradient id="dawn" x2=".22" y2="1">
+      <stop stop-color="#b4a4be"/><stop offset=".38" stop-color="#ffa684"/><stop offset="1" stop-color="#ffdf88"/>
+    </linearGradient>
+    <linearGradient id="night" x2=".38" y2="1">
+      <stop stop-color="#19375e"/><stop offset=".56" stop-color="#255781"/><stop offset="1" stop-color="#41a7ad"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#60b9cb"/><stop offset=".68" stop-color="#137c94"/><stop offset="1" stop-color="#1d5067"/>
+    </linearGradient>
+    <linearGradient id="glow" x2="1" y2=".08">
+      <stop stop-color="#ffea99" stop-opacity="0"/><stop offset="1" stop-color="#fff4b0"/>
+    </linearGradient>
+    <path id="cloud" d="M0 20Q1 10 14 12C17 4 22 7 24 7C27-5 50 0 48 8Q58 5 62 15Q75 12 79 20Z" fill="#fff9eb"/>
+    <g id="isle">
+      <path d="M0 77Q35 46 91 72T160 61V120H0Z" fill="#649d82"/>
+      <path d="M0 98Q86 48 160 84V120H0Z" fill="#9fc864"/>
+      <path d="M0 63Q27 81 109 111L134 120H0Z" fill="#397768"/>
+      <path d="M0 83Q30 113 160 89V120H0Z" fill="#f4bd4d"/>
+      <path stroke="#fcdf7c" stroke-width="3" stroke-dasharray="9 2 3 4" d="M0 93l80 13m0 5 79-9m-130 9 60 4" />
+      <path stroke="#fffcda" stroke-width="3.5" stroke-dasharray="3 11 5 4" d="M1 96l80 13m0-7 79-8m-130 9 60-3" />
+    </g>
+    <g id="light">
+      <path fill="#fbf0d4" d="M-6 0H7L12 48H-13Z"/>
+      <path fill="#db5944" d="M-7 9H8L10 21H-9ZM-9 29H10L11 39H-12ZM-10-1L0-10 11-1Z"/>
+      <path fill="#316063" d="M0 0H8L12 48H2Z" opacity=".3"/>
+      <path fill="#fff4a3" stroke="#814039" d="M-6 0H6V8H-6Z"/>
+      <path stroke="#874d3b" stroke-width="2" d="M-10 8H10M0-7V-15"/>
+    </g>
+    <path id="birds" stroke="#203f4b" stroke-width="1.4" fill="none" d="M0 9q6-1 7 4t7-6M19 4q5 0 6 3 2-4 7-4m-14 11q3-1 5 3 2-4 6-4"/>
+    <g id="sparks" stroke="#ffe88d" stroke-width="1.8">
+      <path d="M18 49h3M6 21h2M112 17h2M51 52h2M132 42h2M123 9h2M71 10h2M52 23h1M20 34h2M150 19h2M80 66h2M38 11h2M100 37h2"/>
+      <path d="M83 27h8m-4-4v8m-63 33h6m-3-3v6"/>
+    </g>
+    <path id="ridge" d="M0 76L23 67 34 73 47 68 53 71 81 58 89 61 121 41 136 48 143 44 160 56V98H0Z" />
+    <g id="bloom">
+      <path d="M0 0Q-6 31-4 84" fill="none" stroke="#36674f" stroke-width="5"/>
+      <path fill="#427f43" d="M-3 52Q-27 50-37 22Q-10 22-3 52M-4 67Q5 35 38 35Q23 64-4 67"/>
+      <g fill="#ef9d28">
+        <ellipse rx="8" ry="28"/><ellipse rx="28" ry="8"/>
+        <ellipse rx="8" ry="28" transform="rotate(-45)"/><ellipse rx="8" ry="28" transform="rotate(45)"/>
+      </g>
+      <g fill="#fdd038" transform="rotate(21)">
+        <ellipse rx="8" ry="25"/><ellipse rx="25" ry="8"/>
+        <ellipse rx="8" ry="25" transform="rotate(-45)"/><ellipse rx="8" ry="25" transform="rotate(45)"/>
+      </g>
+      <circle r="14" fill="#813f23"/><circle r="8" fill="#61372c"/>
+    </g>
+  </defs>
+  <rect width="160" height="120" fill="url(#sky)"/>
+  <use href="#cloud" x="13" y="18"/><use href="#cloud" x="80" y="37"/>
+  <path fill="#6986a1" d="M0 45L28 51 57 72H0Z"/>
+  <path d="M0 69H160V120H0Z" fill="url(#sea)"/>
+  <use href="#light" x="108" y="29"/>
+  <path fill="#417962" d="M44 75Q107 55 160 76L160 92Z"/>
+  <path stroke="#fff8d7" stroke-width="2.2" stroke-dasharray="7 3 17 5" d="M8 83h39m21 0h49M4 95h84m-14 12h68"/>
+  <use href="#birds" x="53" y="38"/>
+  <g transform="translate(160)">
+    <rect width="160" height="120" fill="url(#dawn)"/>
+    <circle cx="101" cy="48" r="23" fill="#fffbbb"/>
+    <use href="#ridge" fill="#cc7472"/>
+    <path d="M0 75h160v45H0Z" fill="#a44357"/>
+    <path d="M0 76h160M99 84h30m-57 9h33m-8 6h28m-62 8h41m-14 7h26" stroke="#ffa374" stroke-width="4"/>
+    <path d="M85 78h31M89 83h26M81 87h33m-21 6h15m-20 10h18" stroke="#fff3aa" stroke-width="2"/>
+    <use href="#birds" x="24" y="25"/>
+    <path fill="#fef6c8" d="M18 78 36 82 45 59 57 83 79 72 62 94H33Z"/>
+    <path fill="#c34537" d="M18 78L47 87 79 72 45 93Z"/>
+  </g>
+  <g transform="translate(320)">
+    <rect width="160" height="120" fill="url(#sky)"/>
+    <use href="#cloud" x="8" y="33"/><use href="#isle"/>
+    <path fill="none" stroke="#5e5650" d="M106 52Q85 60 98 64T72 76"/>
+    <path fill="#ffb11a" d="M77 19 102 10 127 24 105 54Z"/>
+    <path fill="#f15f28" d="M77 19L105 54 102 10Z"/>
+    <path stroke="#fff0aa" d="M77 19L127 24M102 10L105 54"/>
+    <path fill="#cf473c" d="M86 55L103 63V55L87 64Z"/>
+  </g>
+  <g transform="translate(0 120)">
+    <rect width="160" height="120" fill="url(#night)"/>
+    <circle cx="38" cy="30" r="17" fill="#fff4c0"/>
+    <use href="#sparks"/>
+    <use href="#ridge" fill="#244468"/>
+    <path d="M0 90L160 67V120H0Z" fill="#34848e"/>
+    <path fill="#ffe59f" d="M33 85l6-1 9 33H26Z"/>
+    <path fill="#162e53" d="M48 120L160 88V120Z"/>
+    <path fill="url(#glow)" d="M20 42v44l95-28Z"/>
+    <use href="#light" x="115" y="54"/>
+  </g>
+  <g transform="translate(160 120)">
+    <rect width="160" height="120" fill="#7fb3c6"/>
+    <use href="#cloud" x="6" y="18"/><use href="#cloud" x="70" y="34"/>
+    <circle cx="115" cy="28" r="14" fill="#ffe983"/>
+    <use href="#isle"/>
+    <path d="M0 85L160 65" stroke="#304f53" stroke-width="4"/>
+    <g transform="translate(40 63) rotate(-7)">
+      <rect width="82" height="15" rx="7" fill="#ce492c"/>
+      <path stroke="#fde7a1" stroke-width="6" stroke-dasharray="6 4" d="M5 6H80"/>
+    </g>
+  </g>
+  <g transform="translate(320 120)">
+    <rect width="160" height="120" fill="#d9e9df"/>
+    <use href="#ridge" fill="#a0c1b8"/>
+    <path fill="#55807d" d="M0 46l40 48H0Zm120 40 16-56 11 31 7-18 6 10v47Z"/>
+    <path fill="#965e45" d="M51 77 77 47 108 77V102H51Z"/>
+    <path fill="#e05541" stroke="#fffef5" stroke-width="5" d="M42 77 77 43 118 77Z"/>
+    <path stroke="#fff4ac" stroke-width="12" d="M58 88h14m15-1h14"/>
+    <path fill="#fffefa" d="M0 91q42 16 84 7t76-14v36H0Z"/>
+    <use href="#sparks"/>
+  </g>
+  <g transform="translate(480)">
+    <rect width="160" height="120" fill="url(#sky)"/>
+    <use href="#cloud" x="26" y="33"/>
+    <use href="#cloud" x="79" y="57"/>
+    <use href="#isle"/>
+    <use href="#bloom" transform="translate(135 65) rotate(4) scale(.76)"/>
+    <use href="#bloom" transform="translate(22 62) rotate(-9) scale(.98)"/>
+    <use href="#bloom" transform="translate(81 44) rotate(7) scale(1.41)"/>
+  </g>
+  <g transform="translate(480 120)">
+    <rect width="160" height="120" fill="url(#night)"/>
+    <use href="#sparks"/><use href="#sparks" transform="translate(28 51) scale(.6)"/>
+    <path d="M56 72C24-2 113-4 83 72Z" fill="#bc473b"/>
+    <path d="M62 70C45 4 96 0 76 70Z" fill="#f2b84f"/>
+    <path d="M66 71C64 5 80 8 73 71Z" fill="#ffdf86"/>
+    <path fill="#ad5533" d="M63 75H76L75 83H65Z"/>
+    <path fill="#558a84" d="M0 94 31 81 62 97 123 74 160 93V120H0Z"/>
+    <path fill="#255167" d="M0 103Q69 105 121 87L142 94 160 93V120H0Z"/>
+    <path fill="#19395d" d="M0 98Q69 95 143 120H0Z"/>
+  </g>
+</svg>

@@ -92,7 +92,7 @@
 }
 .worktable a span svg {
   display: inline-block;
-  margin-right: -1.2em;
+  margin-right: -1.1em;
   margin-left: 0.28em;
   vertical-align: -0.02em;
   height: 0.82em;
@@ -104,6 +104,17 @@
   font-size: var(--span);
   isolation: isolate;
   perspective: 75cqw;
+}
+.desk-object > .chapter-sketch {
+  width: 90%;
+  height: 100%;
+  margin: auto;
+  display: block;
+  rotate: -3deg;
+  filter: drop-shadow(0 0.032em 0.026em #62452633);
+}
+.worktable a:nth-child(even) .chapter-sketch {
+  rotate: 4deg;
 }
 .table-teacher .desk-object {
   aspect-ratio: 376/231;
@@ -147,6 +158,10 @@
 @media (max-width: 760px) {
   .worktable {
     height: calc(134vw + 136px);
+  }
+  .worktable a,
+  .folding-map {
+    scroll-margin-top: calc(82px + env(safe-area-inset-top));
   }
   .table-teacher {
     --span: 38%;
@@ -208,6 +223,10 @@
   #root:has(.indexes) > footer a:first-child {
     font-size: 22px;
   }
+  #root:has(.indexes) > footer small {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 .return-plane {
   position: absolute;
@@ -235,26 +254,22 @@
 @media (max-width: 760px) {
   .return-plane {
     right: 16%;
-    bottom: 6%;
+    bottom: 4%;
   }
   .return-plane svg {
     width: 5.7em;
   }
 }
-@media (max-width: 360px) {
-  .worktable {
-    height: calc(141vw + 142px);
-  }
-  .return-plane {
-    right: 13%;
-    bottom: 6%;
-  }
-}
 .worktable a:is(:hover, :focus-within) {
   z-index: 2;
 }
-.worktable .desk-object {
+/* The film and rotated prints extend beyond their links. Only the clear
+   space around the pressed flowers should pass taps to the caption above. */
+.worktable .tucked-blooms {
   pointer-events: none;
+}
+.worktable .tucked-blooms .herbarium > * {
+  pointer-events: visiblePainted;
 }
 .indexes[data-resting] .west-window .branch-shade {
   animation-play-state: paused;
@@ -263,5 +278,78 @@
   .return-plane:hover svg,
   .return-plane:hover g {
     transform: none;
+  }
+}
+
+.folding-map {
+  position: absolute;
+  left: max(7.4%, 50% - 960px);
+  bottom: 9.4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  color: #435e54;
+  letter-spacing: 0.11em;
+  font: 400 clamp(13px, 1.15vw, 19px)/1.7 var(--serif);
+}
+.folding-map .chapter-sketch {
+  width: 5.8em;
+  rotate: -6deg;
+  filter: drop-shadow(2px 4px 2px #4a360f25);
+  transition: transform 0.65s cubic-bezier(0.22, 0.77, 0.2, 1);
+}
+.folding-map span svg {
+  margin-left: 3px;
+  vertical-align: -0.12em;
+}
+.folding-map:is(:hover, :focus-visible) .chapter-sketch {
+  transform: perspective(160px) translateY(-5px) rotateX(18deg) rotate(7deg);
+}
+@media (max-width: 760px) {
+  .folding-map {
+    flex-direction: row;
+    left: 50%;
+    translate: -50% 0;
+    top: 3%;
+    gap: 0.6em;
+    width: max-content;
+    bottom: auto;
+    font-size: clamp(14px, 3.7vw, 19px);
+  }
+  .folding-map .chapter-sketch {
+    width: 3.75em;
+  }
+}
+
+/* Keep the map below the fixed header when the table and footer nearly
+   fit. Preserve room for the captions and allow scrolling on short phones. */
+@media (max-width: 360px),
+  (max-width: 760px) and (orientation: portrait) and (max-height: calc(134vw + 306px)) {
+  .worktable {
+    height: clamp(max(570px, 124vw + 124px), 100svh - 170px, 134vw + 136px);
+  }
+  .folding-map {
+    left: 56%;
+  }
+  .table-kids {
+    --top: 15.5%;
+  }
+  .table-growth {
+    --top: 52%;
+    --caption: 4.5cqw;
+  }
+  .table-future {
+    --top: 72%;
+  }
+  .return-plane {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    right: 7%;
+    min-height: 44px;
+  }
+  .return-plane svg {
+    width: 15vw;
   }
 }

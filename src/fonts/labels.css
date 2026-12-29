@@ -6,9 +6,7 @@
   font-weight: 400 700;
   font-display: swap;
   src: url('./caveat-labels.woff2') format('woff2-variations');
-  unicode-range:
-    U+20-23, U+25-29, U+2B-3B, U+3D, U+3F-5A, U+5F, U+61-7A, U+A0, U+B0, U+B7, U+D7, U+2013-2014, U+2018-2019,
-    U+201C-201D, U+2022, U+2026, U+2212;
+  unicode-range: U+20, U+2C-39, U+41, U+43-48, U+4A-51, U+53-55, U+5A, U+61-7A, U+B7, U+2013;
 }
 @font-face {
   font-family: 'Cormorant Numerals';
@@ -17,6 +15,6 @@
   font-display: swap;
   src: url('./cormorant-garamond-labels.woff2') format('woff2-variations');
   unicode-range:
-    U+20-23, U+25-29, U+2B-3B, U+3D, U+3F-5A, U+5F, U+61-7A, U+A0, U+B0, U+B7, U+D7, U+2013-2014, U+2018-2019,
-    U+201C-201D, U+2022, U+2026, U+2212;
+    U+20, U+25, U+2B-3A, U+41-43, U+4C, U+4E, U+64-65, U+67-69, U+6C, U+6E-6F, U+74-76, U+B7, U+D7,
+    U+2013-2014, U+2022;
 }

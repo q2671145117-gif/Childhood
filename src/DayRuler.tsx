@@ -48,7 +48,6 @@ export function DayRuler({ photos, position, jump }: Props) {
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return
             pointer.current = e.pointerId
-            e.currentTarget.setPointerCapture(e.pointerId)
             setDrag(index)
           }}
           onChange={(e) => {

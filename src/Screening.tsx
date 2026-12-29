@@ -1,6 +1,11 @@
+import { useLazyDialog } from './useLazyDialog'
+import { pickup } from './sheetVisits'
+import { CompareButton } from './compare/CompareButton'
 import { Proof } from './Proof'
+import { soundOutlet } from './Sound'
+import { useFullView } from './useFullView'
 import { cue } from './cue'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +14,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Maximize,
+  Minimize,
+  Sparkles,
+  Lamp,
   Moon,
   Sun,
   Play,
@@ -22,18 +31,27 @@ import {
 } from 'lucide-react'
 import type { GalleryProps } from './types'
 import { Exposure, Beam } from './Exposure'
-import { tray, useSelection, useCurrentSlide } from './selection'
+import { tray, useSelectedPhotos, useCurrentSlide } from './selection'
 import { Star } from './Star'
 import { Lantern } from './Lantern'
 import { Mounts } from './Mounts'
 import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
-import { sceneStyle } from './scene'
+import { Presentation, sceneStyle } from './scene'
 import './screening.css'
 
 const intervals = [3, 6.5, 10, 15]
 
+function useMeadow(reset: () => void) {
+  return useLazyDialog<object, { print: string; active: boolean }>(
+    'meadow',
+    () => import('./meadow/Meadow'),
+    () => ({}),
+    reset,
+  )
+}
 type StageProps = GalleryProps & {
+  meadow: ReturnType<typeof useMeadow>
   index: number
   choose: (n: number) => void
   playing: boolean
@@ -41,6 +59,7 @@ type StageProps = GalleryProps & {
   advance: () => void
   seconds: number
   setSeconds: (seconds: number) => void
+  full: ReturnType<typeof useFullView>
   dark: boolean
   setDark: (dark: boolean) => void
 }
@@ -52,11 +71,31 @@ function Projection({
   playing,
   play,
   advance,
+  meadow,
   seconds,
   setSeconds,
+  full,
   dark,
   setDark,
 }: StageProps) {
+  const outside = meadow.shown
+  const [lastNight, remember] = useState(outside)
+  const landscape = outside ?? lastNight
+  useLayoutEffect(() => {
+    if (outside) {
+      remember(outside)
+      return
+    }
+    if (!lastNight) return
+    if (document.activeElement?.closest('.meadow-land') || document.activeElement === document.body)
+      meadow.entry.current?.focus({ preventScroll: true })
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      remember(undefined)
+      return
+    }
+    const timer = window.setTimeout(() => remember(undefined), 580)
+    return () => clearTimeout(timer)
+  }, [outside, lastNight, meadow.entry])
   const wanted = photos[index]
   const many = photos.length > 1
   const lampLabel = many ? (playing ? '暂停放映' : '开始放映') : '查看原幅'
@@ -140,6 +179,7 @@ function Projection({
       <div className="screen-colour" aria-hidden>
         <Proof photo={current} src={current.thumb} alt="" key={current.id} />
       </div>
+      {landscape && <landscape.Show active={!!outside} print={exposed} close={meadow.close} />}
       {displayed >= 0 && !dark && <Beam id={current.id} />}
       <div className="screen-window" style={sceneStyle({ '--slide-format': current.width / current.height })}>
         <button
@@ -152,7 +192,7 @@ function Projection({
           onClick={(e) => {
             if ((moved.current && e.detail) || displayed < 0) return
             play(false)
-            open(photos, displayed)
+            open(photos, displayed, 'tray')
           }}
         >
           {shots.map((p) => (
@@ -202,10 +242,10 @@ function Projection({
         )}
         <button
           className="lamp-switch"
-          aria-label={lampLabel}
+          aria-label={dark ? lampLabel : undefined}
           aria-pressed={many ? playing : undefined}
           disabled={many && issue === wanted.id}
-          onClick={() => (many ? play(!playing) : open(photos, index))}
+          onClick={() => (many ? play(!playing) : open(photos, index, 'tray'))}
         >
           <span className="lamp-caption">
             <span>
@@ -250,17 +290,70 @@ function Projection({
               </select>
             </label>
           )}
-          <button
-            aria-keyshortcuts="L"
-            title={dark ? '开灯，回到片盘（L / Esc）' : '熄灯，收起片盘（L）'}
-            onClick={() => setDark(!dark)}
-          >
-            {dark ? <Sun /> : <Moon />}
-            {dark ? '开灯' : '熄灯'}
-          </button>
+          {dark && <span className="lamp-audio" ref={soundOutlet} />}
+          {dark && document.fullscreenEnabled && (
+            <button
+              className="lamp-full"
+              aria-keyshortcuts="F"
+              aria-label={full.screen ? '退出全屏' : '全屏放映'}
+              title={(full.screen ? '退出全屏' : '全屏放映') + '（F）'}
+              onClick={full.toggleScreen}
+            >
+              {full.screen ? <Minimize /> : <Maximize />}
+            </button>
+          )}
+          {!outside && (
+            <button
+              aria-keyshortcuts="L"
+              title={dark ? '开灯，回到片盘（L / Esc）' : '熄灯，收起片盘（L）'}
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun /> : <Moon />}
+              {dark ? '开灯' : '熄灯'}
+            </button>
+          )}
+          {(!dark || outside) && (
+            <button
+              ref={meadow.entry}
+              className="meadow-key"
+              aria-keyshortcuts="O"
+              aria-label={
+                outside ? '回室内' : meadow.failed ? '夜景未载入，重试' : meadow.busy ? '布景中' : '露天电影'
+              }
+              aria-busy={meadow.busy || undefined}
+              title={
+                outside
+                  ? '回放映室（O / Esc）'
+                  : meadow.failed
+                    ? '夜景未载入，点按重试'
+                    : '在夏夜的草地上放映（O）'
+              }
+              onClick={outside ? meadow.close : meadow.open}
+            >
+              {outside ? <Lamp /> : <Sparkles />}
+              {outside ? '回室内' : meadow.failed ? '重试' : meadow.busy ? '布景中' : '露天'}
+            </button>
+          )}
         </div>
       </div>
     </div>
+  )
+}
+
+function Continue({ empty = false }: { empty?: boolean }) {
+  const present = useContext(Presentation)
+  const [resume] = useState(pickup)
+  return (
+    <a
+      href={resume?.path ?? '#/find/pick'}
+      onClick={(e) => {
+        if (!resume || e.button || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+        e.preventDefault()
+        present(resume.path, resume.fork(), true)
+      }}
+    >
+      {empty ? '去选照片' : '继续选片'} <ArrowUpRight />
+    </a>
   )
 }
 
@@ -279,9 +372,7 @@ function EmptyScreen() {
         </span>
         <p>看原幅时，点亮星星</p>
         <p>把喜欢的照片，放在一起看。</p>
-        <a href="#/find">
-          去选照片 <ArrowUpRight />
-        </a>
+        <Continue empty />
       </div>
       <Lantern turn={0} />
     </div>
@@ -290,17 +381,36 @@ function EmptyScreen() {
 
 export default function Screening({ photos: catalog, open }: GalleryProps) {
   const room = useRef<HTMLElement>(null)
-  const ids = useSelection()
-  const photos = useMemo(() => {
-    const visible = new Map(catalog.map((p) => [p.id, p]))
-    return ids.flatMap((id) => visible.get(id) ?? [])
-  }, [catalog, ids])
+  const photos = useSelectedPhotos(catalog)
   const id = useCurrentSlide()
   const [sorting, sort] = useState(false)
   const [playing, play] = useState(false)
   const [seconds, setSeconds] = useState(6.5)
-  const [dark, setDark] = useState(false)
+  const [lightsOut, blackout] = useState(false)
+  const meadow = useMeadow(() => {
+    sort(false)
+    blackout(false)
+    ask(false)
+  })
+  const outdoors = !!meadow.shown && !!photos.length
+  const dark = lightsOut || outdoors
+  const full = useFullView(dark && !!photos.length)
+  const setDark = (value: boolean) => {
+    if (outdoors && !value) meadow.close()
+    blackout(value)
+  }
   const [confirm, ask] = useState(false)
+  const returnToClear = useRef(false)
+  function cancelClear() {
+    returnToClear.current = true
+    ask(false)
+  }
+  useLayoutEffect(() => {
+    if (!confirm && returnToClear.current) {
+      returnToClear.current = false
+      room.current?.querySelector<HTMLButtonElement>('.order-clear')?.focus({ preventScroll: true })
+    }
+  }, [confirm])
   const count = photos.length,
     many = count > 1
   const index = Math.max(
@@ -335,10 +445,13 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
       document.removeEventListener('visibilitychange', rest)
     }
   }, [])
+  useLayoutEffect(() => {
+    if (!count && meadow.shown) meadow.forget()
+  }, [count, meadow.shown])
   useEffect(() => {
+    ask(false)
     if (!count) {
       sort(false)
-      ask(false)
       setDark(false)
     }
     if (!many) play(false)
@@ -356,11 +469,19 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
         (e.target as Element)?.closest?.('.top, input, select, textarea, [contenteditable]')
       )
         return
-      if (e.key.toLowerCase() === 'l' && !editing) {
+      if (e.key.toLowerCase() === 'o' && !editing && !lightsOut) {
+        if (!e.repeat) {
+          if (outdoors) meadow.close()
+          else void meadow.open()
+        }
+      } else if (e.key.toLowerCase() === 'l' && !editing) {
         if (!e.repeat) setDark(!dark)
+      } else if (e.key.toLowerCase() === 'f' && dark && document.fullscreenEnabled) {
+        if (!e.repeat) void full.toggleScreen()
       } else if (e.key === 'Escape') {
-        if (dark) setDark(false)
-        else if (confirm) ask(false)
+        if (dark && full.screen) void full.toggleScreen()
+        else if (dark) setDark(false)
+        else if (confirm) cancelClear()
         else {
           sort(false)
           play(false)
@@ -379,14 +500,33 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
     return () => window.removeEventListener('keydown', key)
   })
   return (
-    <section ref={room} className="screening" data-sorting={editing} data-playing={playing} data-dark={dark}>
+    <section
+      ref={room}
+      className="screening"
+      data-sorting={editing}
+      data-playing={playing}
+      data-dark={dark}
+      data-meadow={outdoors || undefined}
+    >
       <header className="screen-head" inert={dark} aria-hidden={dark}>
         <h1>
           我的放映室<em>Little cinema</em>
         </h1>
         {!!count && (
           <>
-            <span aria-live="polite">已选 {count} 张　·　刷新后清空</span>
+            <span aria-live="polite">
+              已选 {count} 张<i aria-hidden>·</i>
+              <span>刷新后清空</span>
+            </span>
+            {many && !editing && (
+              <CompareButton
+                left={photos}
+                right={photos}
+                a={index}
+                b={(index + 1) % count}
+                pause={() => play(false)}
+              />
+            )}
             <button
               aria-pressed={editing}
               onClick={() => {
@@ -398,10 +538,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
               {editing ? <Check /> : <GalleryHorizontalEnd />}
               {editing ? '完成' : '整理'}
             </button>
-            <a href="#/find">
-              继续选片
-              <ArrowUpRight />
-            </a>
+            <Continue />
           </>
         )}
       </header>
@@ -411,7 +548,20 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
         <>
           {!editing && (
             <Projection
-              {...{ photos, index, open, choose, playing, play, seconds, setSeconds, dark, setDark }}
+              {...{
+                photos,
+                index,
+                open,
+                choose,
+                playing,
+                play,
+                seconds,
+                setSeconds,
+                dark,
+                setDark,
+                meadow,
+                full,
+              }}
               advance={() => tray.select((index + 1) % count)}
             />
           )}
@@ -433,14 +583,18 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
               {confirm ? (
                 <>
                   <span>清空本次选片？</span>
-                  <button onClick={() => ask(false)}>取消</button>
                   <button
+                    key="confirm-clear"
+                    className="order-clear"
                     onClick={() => {
                       ask(false)
                       tray.clear()
                     }}
                   >
                     确认清空
+                  </button>
+                  <button key="cancel-clear" className="order-cancel" autoFocus onClick={cancelClear}>
+                    取消
                   </button>
                 </>
               ) : (
@@ -469,7 +623,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
                     <MinusCircle />
                     移出
                   </button>
-                  <button onClick={() => ask(true)}>
+                  <button className="order-clear" onClick={() => ask(true)}>
                     <Trash2 />
                     清空
                   </button>

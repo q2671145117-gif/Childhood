@@ -20,6 +20,9 @@
   font: 400 clamp(14px, 0.98vw, 20px) var(--ui);
   letter-spacing: 0.08em;
 }
+.sheet-options {
+  display: contents;
+}
 .index-tools svg {
   stroke-width: 1.4;
   width: 1.3em;
@@ -161,7 +164,7 @@
 .contact-line button:is(:hover, :focus-visible) img {
   filter: brightness(0.87);
 }
-.contact-line button > span {
+.contact-line button > span:not(.nonvisual) {
   display: flex;
   align-items: center;
   gap: 0.85em;
@@ -236,7 +239,7 @@
   }
 }
 .contact-line button[aria-current] i {
-  color: #a96d13;
+  color: #945c0c;
 }
 .contact-line button[aria-current]::after {
   content: '';
@@ -283,7 +286,7 @@
   .index-tools button {
     margin-right: -8px;
   }
-  .contact-line button > span {
+  .contact-line button > span:not(.nonvisual) {
     font-size: 13px;
     gap: 0.5em;
   }
@@ -309,4 +312,14 @@
   .index-tools button {
     width: 36px;
   }
+}
+.sheet-type-size {
+  visibility: hidden;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 12px/1 var(--ui);
 }

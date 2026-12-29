@@ -45,14 +45,14 @@ export function anticipateViewer() {
 }
 
 export const Home = room(() => {
-  // The full-resolution exposure and iris run independently of the scroll
-  // timeline. Only restoration needs the latter in place on the first paint.
-  const timeline = prepareHomeMotion()?.catch(() => undefined)
-  const page = import('./Home').then((m) => m.Home)
-  return history.state?.y || scrollY ? Promise.all([page, timeline]).then(([component]) => component) : page
+  // Warm the scroll engine for restoration, but never keep someone on
+  // the shutter while it loads. The cover can fold on its own.
+  if (history.state?.y || scrollY) void prepareHomeMotion()?.catch(() => undefined)
+  return import('./Home').then((m) => m.Home)
 })
 export const Gallery = room(() => import('./Gallery').then((m) => m.Gallery))
 export const Archive = room(() => import('./Archive').then((m) => m.Archive))
+export const Atlas = room(() => import('./atlas/Atlas').then((m) => m.default))
 export const Growth = room(() => import('./Growth').then((m) => m.default))
 export const Future = room(() => import('./Future').then((m) => m.default))
 export const Screening = room(() => import('./Screening').then((m) => m.default))
@@ -65,6 +65,7 @@ export const ColorStudy = room(() => import('./ColorStudy').then((m) => m.defaul
 export const PhotoWall = room(() => import('./PhotoWall').then((m) => m.default))
 export const Spreads = room(() => import('./Spreads').then((m) => m.default))
 export const Contact = room(() => import('./Contact').then((m) => m.default))
+export const Train = room(() => import('./Train').then((m) => m.default))
 export const Orbit = room(() => import('./Orbit').then((m) => m.default))
 export const LightTable = room(() => import('./LightTable').then((m) => m.default))
 export const Day = room(() => import('./Day').then((m) => m.default))
@@ -74,6 +75,7 @@ export const Annual = room(() => import('./Annual').then((m) => m.default))
 // In particular, a shared link to a print should not need the home timeline.
 const rooms = {
   Home,
+  Atlas,
   Gallery,
   Archive,
   Growth,
@@ -89,6 +91,7 @@ const rooms = {
   PhotoWall,
   ColorStudy,
   Orbit,
+  Train,
   Annual,
   LightTable,
   Day,

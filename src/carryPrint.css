@@ -25,3 +25,16 @@
   z-index: 31;
   transform-origin: 50% 50%;
 }
+.previous-room
+  .time-room
+  :is(.orbit, .dial-day time, .orbit-samples button, .dial-print[aria-current] .dial-paper::after) {
+  animation: none;
+}
+.previous-room .ar-frame:has([data-match]) > *,
+.previous-room .dial-paper:has([data-match]) {
+  opacity: 0;
+}
+.previous-room:has(.time-room) + .travelling-print {
+  outline: 2px solid #fff2d6;
+  box-shadow: 0 16px 36px -10px #201e2440;
+}

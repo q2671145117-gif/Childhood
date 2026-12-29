@@ -69,16 +69,56 @@ export const carryPrint: Carry = (prior, change) => {
   const origin = matchPrint(history.state?.wallTarget, true)
   const room = prior.querySelector<HTMLElement>('.gallery')
   if (!origin || !room) return false
+  return transfer(prior, change, room, origin, () => matchPrint(origin.dataset.printSource, false))
+}
+
+// The calendar and dial can both have several previews in the DOM. Start
+// on the selected link and the decoded frame, never on a pending exposure.
+export function carrySample(link: HTMLAnchorElement): Carry {
+  return (prior, change) => {
+    const room = link.closest<HTMLElement>('.time-room, .ar-dates')
+    const origin = link.querySelector<HTMLImageElement>('img[data-print-source]')
+    if (!room || !origin || !prior.contains(room)) return false
+    return transfer(prior, change, room, origin, () => {
+      const photo = document.querySelector<HTMLImageElement>(
+        'main .day-row [data-located] img[data-print-source]',
+      )
+      return photo && photo.dataset.printSource === origin.dataset.printSource ? photo : undefined
+    })
+  }
+}
+
+function transfer(
+  prior: HTMLElement,
+  change: () => void,
+  room: HTMLElement,
+  origin: HTMLImageElement,
+  destination: () => HTMLImageElement | undefined,
+) {
   const root = document.documentElement
   const shot = sheet(root, origin)
   if (!shot) return false
   const { copy, start, frame } = shot
   const top = room.getBoundingClientRect().top
+  const side = room.querySelector<HTMLElement>('.ar-side')
+  const sideTop = side?.getBoundingClientRect().top
+  // The calendar's hover magnification is clipped by the paper. Give
+  // the departing copy the same four margins on its first animation frame.
+  const paper = origin.closest('.ar-frame')?.getBoundingClientRect()
+  if (paper) {
+    const img = origin.getBoundingClientRect()
+    const w = frame.width * start.scale,
+      h = frame.height * start.scale
+    start.edges[0] += Math.max(0, paper.top - img.top) / h
+    start.edges[1] += Math.max(0, img.right - paper.right) / w
+    start.edges[2] += Math.max(0, img.bottom - paper.bottom) / h
+    start.edges[3] += Math.max(0, paper.left - img.left) / w
+  }
   const index = room.querySelector('.index-viewport')
   const y = index?.scrollTop || 0
   root.dataset.match = 'start'
   change()
-  const arrival = matchPrint(origin.dataset.printSource, false)
+  const arrival = destination()
   if (!arrival || !arrival.offsetHeight || prior.isConnected) {
     delete root.dataset.match
     return true
@@ -96,8 +136,19 @@ export const carryPrint: Carry = (prior, change) => {
   previous.append(room)
   document.body.append(previous, copy)
   if (index) index.scrollTop = y
+  // A sticky month selector loses its scroll ancestor inside a fixed layer.
+  if (side && sideTop !== undefined)
+    side.style.translate = '0 ' + (sideTop - side.getBoundingClientRect().top) + 'px'
+  // Pass through warm, unprinted paper on the way to a day.
+  // Stagger the two fades so the date and the sticky toolbar never
+  // sit on top of one another at the same time.
+  const album = room.matches('.time-room, .ar-dates')
+  const ink = album
+    ? room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in-out', fill: 'both' })
+    : null
   const dissolve = previous.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 370,
+    duration: album ? 346 : 370,
+    delay: album ? 177 : 0,
     fill: 'both',
     easing: 'ease-in-out',
   })
@@ -113,6 +164,8 @@ export const carryPrint: Carry = (prior, change) => {
     delete arrival?.dataset.match
     previous.remove()
     copy.remove()
+    copy.width = copy.height = 0
+    ink?.cancel()
     dissolve.cancel()
     glide.cancel()
   }

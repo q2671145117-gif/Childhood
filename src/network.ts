@@ -29,3 +29,20 @@ export function deadline(ms: number, parent?: AbortSignal): AbortSignal {
   parent?.addEventListener('abort', stop, { once: true })
   return request.signal
 }
+
+// Imports and codec capability probes cannot be cancelled by the browser.
+// Detach the caller immediately on abort, even if they never settle.
+export async function abortable<T>(operation: Promise<T>, signal: AbortSignal, message?: string) {
+  let cancel!: () => void
+  const stop = new Promise<never>((_, reject) => {
+    cancel = () =>
+      reject(message ? Error(message) : (signal.reason ?? new DOMException('Cancelled', 'AbortError')))
+    if (signal.aborted) cancel()
+    else signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    return await Promise.race([stop, operation])
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}

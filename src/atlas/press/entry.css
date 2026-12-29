@@ -1,0 +1,40 @@
+/* Keep the map controls together, including at a larger minimum font. */
+.atlas-keys:has(.atlas-press) {
+  gap: clamp(7px, 1.05cqw, 20px);
+}
+.atlas-keys .atlas-press {
+  color: var(--copper);
+}
+@media (max-aspect-ratio: 6/5), (max-width: 830px) and (min-height: 520px) {
+  .atlas-keys:has(.atlas-press) {
+    gap: clamp(1px, 1.25cqw, 14px);
+    margin-right: max(2.5cqw, 8px);
+  }
+}
+@media (max-height: 519px) and (min-aspect-ratio: 6/5), (min-aspect-ratio: 6/5) and (max-width: 925px) {
+  .atlas-keys:has(.atlas-press) {
+    gap: 0.12em;
+    justify-content: space-between;
+  }
+  .atlas-keys:has(.atlas-press) button {
+    flex-direction: column;
+    gap: 0.1em;
+  }
+}
+@media (max-height: 385px) and (min-aspect-ratio: 6/5) {
+  .atlas-keys:has(.atlas-press) button svg {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .atlas-keys:has(.atlas-press) button {
+    min-width: 40px;
+    letter-spacing: 0;
+  }
+}
+@media screen and (max-width: 360px) {
+  .atlas-page:has(.atlas-press) .atlas-title h1 {
+    font-size: 22px;
+    letter-spacing: 0.04em;
+  }
+}

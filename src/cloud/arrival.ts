@@ -2,7 +2,7 @@ import { prepareFirstPrint, discardFirstPrint } from './firstCover'
 import { cloud } from './environment'
 import { fetchPublicArchive } from './catalog'
 import { emptySettings, publicSettings } from './settings'
-import { inStudio } from '../roomPlan'
+import { separateEntry } from '../roomPlan'
 
 type Reads = [Promise<Response>, Promise<Response>]
 
@@ -33,7 +33,8 @@ function begin(archive: string) {
 }
 
 let superseded = false
-let opening = cloud && !inStudio() ? begin(cloud.archive) : undefined
+let opening =
+  cloud && !separateEntry.test(location.hash.replace(/^#\//, '')) ? begin(cloud.archive) : undefined
 if (opening) window.addEventListener('pagehide', discardOpening, { once: true })
 
 // Entering the separate studio before the runtime finishes or leaving the

@@ -10,6 +10,11 @@ const work = {
   category: 'kids',
   creator: { id: 'secret-7', name: '阿乐', letter: '私人信件' },
   subjectIds: ['private-subject'],
+  subjects: [
+    { id: 'person-secret-1', name: '小荷', published: true },
+    { id: 'person-secret-2', name: '小杏', published: true, wish: '独家愿望' },
+    { id: 'person-secret-3', name: '未公开姓名', published: false },
+  ],
   metadata: { internal: '内部备注' },
   src: 'https://example.org/nickname',
 }
@@ -25,6 +30,13 @@ const index = indexPrints([
   },
 ])
 const results = (...args) => searchPrints(index, ...args).map((item) => item.index)
+
+test('group portraits include all public subject credits, independent of who took the picture', () => {
+  assert.deepEqual(results('小杏 2026年4月'), [0])
+  assert.deepEqual(results('小弦 小荷 小杏', '', 'kids'), [0])
+  assert.deepEqual(results('小杏', '', 'teacher'), [])
+  for (const term of ['独家愿望', 'person-secret-2', '未公开姓名']) assert.deepEqual(results(term), [])
+})
 
 test('find uses the camera day with Chinese, slash, compact and full-width dates', () => {
   for (const term of [

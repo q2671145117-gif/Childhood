@@ -169,10 +169,7 @@ function Reel({ photos, open }: GalleryProps) {
           max={size}
           value={(seeking ?? index) + 1}
           disabled={size < 2}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId)
-            seek(index)
-          }}
+          onPointerDown={() => seek(index)}
           onChange={(e) => {
             const target = +e.target.value - 1
             if (seeking === null) go(target - index)
@@ -180,10 +177,13 @@ function Reel({ photos, open }: GalleryProps) {
           }}
           onPointerUp={(e) => {
             // Only fetch the selected photo after the ruler is released.
+            if (seeking === null) return
             seek(null)
             go(+e.currentTarget.value - 1 - index)
           }}
           onPointerCancel={() => seek(null)}
+          onLostPointerCapture={() => seek(null)}
+          onBlur={() => seek(null)}
         />
         <span>{pad(size)}</span>
       </div>

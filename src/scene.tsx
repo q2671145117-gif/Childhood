@@ -1,4 +1,5 @@
 import { createContext, useContext, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import type { Photo } from './types'
 import type { LucideIcon } from 'lucide-react'
 import { prepare } from './rooms'
 import './scene.css'
@@ -8,6 +9,18 @@ import './scene.css'
 export type Carry = (prior: HTMLElement, change: () => void) => boolean
 export type Present = (path: string, state: Record<string, unknown>, push?: boolean, carry?: Carry) => void
 export const Presentation = createContext<Present>(() => {})
+// A copied URL opens the room without exposing an ID or a name. Carry
+// the offset in the public exhibition, never a position in a filtered list.
+export function galleryPosition(photos: Photo[], photo: Photo) {
+  let position = 0
+  for (const p of photos) {
+    if (p.category !== photo.category) continue
+    if (p.id === photo.id) return position
+    position++
+  }
+  return -1
+}
+
 type Choice = { path: string; label: string; icon: LucideIcon; description?: string }
 export function Scenes({
   choices,

@@ -66,7 +66,7 @@
       #root:empty + .darkroom,
       #root:has(
           > main > .opening-wait,
-          > main > .home > .prologue > .print-path > .hero[data-phase='waiting'][aria-busy='true']
+          > main > .home > .prologue > .print-path > .hero[data-phase='waiting'][aria-busy='true']:not([data-print])
         )
         + .darkroom {
         opacity: 1;
@@ -159,6 +159,21 @@
         }
       }
       @media (prefers-reduced-motion: no-preference) {
+        /* Keep the dawn aligned with the sticky cover under an early swipe.
+           Let it clear the desk as soon as the photograph leaves the lens. */
+        #root:has(> main > .home) + .darkroom {
+          position: fixed;
+          height: 100dvh;
+        }
+        #root:has(> main > .home .hero[data-print]) + .darkroom {
+          transition:
+            opacity 0.28s ease-out,
+            visibility 0s 0.28s;
+        }
+        #root:has(> main > .home .hero[data-print]) + .darkroom .dawn {
+          opacity: 0;
+          transition: opacity 0.28s ease-out;
+        }
         .darkroom .leaves,
         .darkroom .sun,
         .darkroom .bezel {

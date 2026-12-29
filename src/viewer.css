@@ -429,6 +429,7 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   color: #e8dabe;
 }
 .pv-info .pv-source {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -456,6 +457,18 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   justify-content: space-between;
   margin: -4px 0 10px;
 }
+.pv-credit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pv-credit:has(.pv-follow) {
+  margin-block: -8px;
+}
+.pv-follow {
+  flex: none;
+}
+.pv-follow,
 .pv-date a {
   display: flex;
   align-items: center;
@@ -466,10 +479,17 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   font: 13px var(--ui);
   letter-spacing: 0.06em;
 }
+.pv-follow svg,
 .pv-date svg {
   width: 15px;
   height: 15px;
   stroke-width: 1.5;
+}
+.pv-info :is(.pv-credit, .pv-date) svg {
+  transition: translate 0.34s;
+}
+.pv-info :is(.pv-credit, .pv-date) a:is(:hover, :focus-visible) svg {
+  translate: 2px -2px;
 }
 .pv-info h2 {
   margin: 15px 0 6px;
@@ -1265,5 +1285,90 @@ dialog.pv:has(.pv-stage[data-dragging='true']) {
   100% {
     opacity: 0;
     transform: rotate(var(--ray)) translateY(calc(-1.36 * var(--d))) scale(0.2);
+  }
+}
+
+/* A contact print between the tool row and the next-photo arrow. */
+.pv button.pv-viewfinder {
+  --pv-map-w: clamp(88px, 24vw, 152px);
+  --pv-map-h: clamp(32px, min(28vw, 16dvh, 50dvh - var(--pv-top) - 106px), 122px);
+  position: absolute;
+  top: calc(var(--pv-top) + 58px);
+  right: var(--pv-right);
+  width: auto;
+  height: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px;
+  background: #101412c9;
+  border: 1px solid #fff1c956;
+  border-radius: 6px;
+  box-shadow: 0 3px 15px #06080542;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pv .pv-viewfinder:not(:has([data-ready])),
+.pv .pv-controls:has(.pv-seek output) .pv-viewfinder {
+  display: none;
+}
+.pv button.pv-viewfinder:is(:hover, :focus-visible, [data-panning]) {
+  border-color: #ffe1a385;
+  background: #121410eb;
+}
+.pv .pv-viewfinder[data-panning] {
+  cursor: grabbing;
+}
+.pv .pv-viewfinder:focus-visible {
+  outline: 2px solid #ffdb86;
+  outline-offset: 3px;
+}
+.pv-miniature {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.pv-miniature canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pv-reticle {
+  --tick: linear-gradient(#ffdd8b, #ffdd8b);
+  --short: min(35%, 8px);
+  position: absolute;
+  box-shadow:
+    0 0 0 160px #070b0a87,
+    inset 0 0 0 1px #ffe3ad87;
+  background:
+    var(--tick) left top / var(--short) 2px,
+    var(--tick) right top / var(--short) 2px,
+    var(--tick) left bottom / var(--short) 2px,
+    var(--tick) right bottom / var(--short) 2px,
+    var(--tick) left top / 2px var(--short),
+    var(--tick) right top / 2px var(--short),
+    var(--tick) left bottom / 2px var(--short),
+    var(--tick) right bottom / 2px var(--short);
+  background-repeat: no-repeat;
+}
+.pv:has(.pv-viewfinder[data-panning]) .pv-stage .pv-slide > div {
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pv .pv-viewfinder {
+    animation: pv-open 0.24s ease-out;
+  }
+  .pv:has(.pv-stage[data-dragging='false']) .pv-viewfinder:not([data-panning]) .pv-reticle {
+    transition-property: left, top, width, height;
+    transition-duration: 0.32s;
+    transition-timing-function: cubic-bezier(0.18, 0.82, 0.23, 1);
+  }
+}
+@media (max-height: 280px) {
+  .pv button.pv-viewfinder {
+    display: none;
   }
 }

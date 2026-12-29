@@ -30,16 +30,17 @@ function frameAt(stops: number[], x: number) {
 function Seek({ list, index, select, wake, pause }: Omit<Props, 'playing'>) {
   const [held, hold] = useState<number | null>(null)
   const [preview, expose] = useState(-1)
-  const step = held ?? index
+  // The last pick can disappear while another finger holds the slider.
+  const step = Math.min(held ?? index, list.length - 1)
   const label = list[step].date.replaceAll('-', ' . ')
   useEffect(() => {
     if (held === null) {
       expose(-1)
       return
     }
-    const timer = window.setTimeout(() => expose(held), 155)
+    const timer = window.setTimeout(() => expose(step), 155)
     return () => clearTimeout(timer)
-  }, [held])
+  }, [held, step])
   return (
     <div className="pv-seek">
       <input
@@ -50,10 +51,9 @@ function Seek({ list, index, select, wake, pause }: Omit<Props, 'playing'>) {
         aria-label="定位照片"
         aria-valuetext={'第 ' + (step + 1) + ' 张，' + list[step].date}
         style={{ backgroundSize: (100 * step) / (list.length - 1) + '% 1px' }}
-        onPointerDown={(e) => {
+        onPointerDown={() => {
           wake()
           pause()
-          e.currentTarget.setPointerCapture(e.pointerId)
           hold(index)
         }}
         onPointerMove={(e) => {

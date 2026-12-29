@@ -1,0 +1,271 @@
+/* The two film edges remain distinguishable from the numbered picks.
+   The selection is still a proof until the reader chooses an action. */
+.contact-line button[data-range] img {
+  outline: 2px dashed #ffe1a0;
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 5px #42201368;
+}
+.contact-line button[data-range]:not([data-range='between']) img {
+  outline: 4px solid #ffd57b;
+  outline-offset: -4px;
+}
+.contact-line button[data-range]::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: clamp(22px, 14%, 42px);
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, #fff1b9, #ffca60);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  transform-origin: left top;
+  animation: range-corner 0.32s cubic-bezier(0.16, 0.93, 0.36, 1.18);
+}
+.contact-line button[data-range='between']::before {
+  display: none;
+}
+.contact-line button[data-range='end']::before {
+  background: linear-gradient(135deg, #f8cc7b 48%, #9e6d3a 49%, #ffe5a2 54%);
+}
+@keyframes range-corner {
+  from {
+    transform: scale(0.23) rotate(-11deg);
+    opacity: 0.44;
+  }
+}
+.pick-strip .range-key {
+  min-width: 44px;
+}
+.pick-strip .range-key svg {
+  transition: scale 0.32s;
+}
+.range-key:is(:hover, :focus-visible) svg {
+  scale: 1.16 1;
+}
+.pick-strip .pick-count:has(.range-undo) {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  line-height: 1;
+  min-height: 44px;
+  gap: 3px;
+}
+.pick-strip .range-undo {
+  font: 400 12px/1.2 var(--ui);
+  letter-spacing: 0.08em;
+  color: #ffe4a4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.range-undo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.range-undo svg {
+  width: 1em;
+  height: 1em;
+}
+.pick-strip.range-bar {
+  padding-inline: var(--edge);
+  gap: clamp(18px, 3vw, 46px);
+  animation: range-print 0.32s ease-out;
+}
+.range-bar b {
+  font: 500 1.34em/1 var(--roman);
+  letter-spacing: 0.018em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.range-bar .range-all,
+.range-bar .range-in {
+  color: #ffdc89;
+}
+.range-bar .range-in {
+  color: #372812;
+  background: #ffdc89;
+  padding: 0 18px;
+  min-height: 38px;
+  border-radius: 24px;
+  animation: stamp-in 0.4s ease-out;
+  outline-offset: 3px;
+}
+.pick-strip .range-in:is(:hover, :focus-visible) {
+  color: #15160f;
+  background: #ffeab5;
+}
+.range-bar .range-hint {
+  margin-right: auto;
+  display: flex;
+  font: 400 0.96em/1.4 var(--serif);
+  letter-spacing: 0.055em;
+  align-items: center;
+}
+.range-hint > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.27em;
+}
+.range-hint b {
+  color: #ffe6a9;
+}
+.range-hint svg {
+  margin: 0 0.22em;
+}
+.range-bar button {
+  font: inherit;
+  letter-spacing: 0.04em;
+}
+.range-bar .range-back {
+  font-size: 0.94em;
+}
+.range-bar .range-back svg {
+  display: none;
+}
+.print-index .range-bar > button:focus-visible,
+.pick-count .range-undo:focus-visible {
+  outline-color: #fff4cf;
+}
+@keyframes range-print {
+  from {
+    opacity: 0.78;
+    transform: translateY(12%);
+  }
+}
+@media (max-width: 900px) {
+  .print-index .pick-strip {
+    gap: 1em;
+  }
+  .pick-strip:has(.pick-fan) .pick-nudge {
+    display: none;
+  }
+  .pick-strip .pick-fan {
+    margin-right: auto;
+  }
+}
+@media (max-width: 580px) {
+  .print-index .pick-strip {
+    gap: 0.78em;
+  }
+  .pick-strip .range-key svg,
+  .pick-strip .range-out svg,
+  .pick-strip .range-in svg {
+    display: none;
+  }
+  .pick-strip .range-key {
+    min-width: 36px;
+  }
+  .pick-strip .range-back {
+    min-width: 38px;
+  }
+  .pick-strip .range-back svg {
+    display: inline-block;
+    width: 1.36em;
+    height: 1.36em;
+  }
+  .pick-strip .range-back span {
+    display: none;
+  }
+  .range-bar .range-in {
+    padding: 0 14px;
+  }
+  .range-bar > button {
+    gap: 0.26em;
+  }
+  .range-hint svg {
+    width: 1.05em;
+    margin: 0 0.02em;
+  }
+  .pick-strip:has(.range-key):not(:has(.pick-fan)) .pick-nudge {
+    margin: 0 auto;
+  }
+}
+@media (max-width: 430px) {
+  .print-index .pick-strip {
+    gap: 0.58em;
+  }
+  .pick-strip .pick-fan span {
+    width: 32px;
+  }
+  .pick-strip .pick-fan span + span {
+    margin-left: -16px;
+  }
+  .pick-strip .pick-count:has(.range-undo) {
+    font-size: 0.93em;
+  }
+  .pick-strip .compare-key svg {
+    display: none;
+  }
+  .range-hint > span {
+    gap: 0.13em;
+  }
+}
+@media (max-width: 369px) {
+  .print-index .pick-strip {
+    gap: 0.44em;
+    padding-inline: 3.5vw;
+  }
+  .pick-strip .range-in {
+    padding: 0 9px;
+  }
+  .pick-strip .pick-fan span + span {
+    margin-left: -21px;
+  }
+  .pick-strip .range-back {
+    min-width: 32px;
+  }
+  .pick-strip .pick-nudge {
+    font-size: 0.86em;
+  }
+}
+.pick-strip .pick-nudge:has(> span) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.7em;
+}
+.pick-strip .pick-nudge > span {
+  white-space: nowrap;
+}
+
+/* Leave room for both endpoints and actions even when all four numbers
+   have five digits. Do not scale down a reader's larger text setting. */
+@media (max-width: 460px) {
+  .range-bar[data-wide] :is(.range-out, .range-in) {
+    flex-direction: column;
+    min-height: 44px;
+    min-width: 48px;
+    line-height: 1.08;
+    gap: 0.15em;
+    letter-spacing: 0.02em;
+  }
+  .range-bar[data-wide] .range-in {
+    padding-inline: 11px;
+    border-radius: 15px;
+  }
+  .range-bar[data-wide] b {
+    font-size: 1.21em;
+  }
+}
+@media (max-width: 380px) {
+  .pick-strip > a svg {
+    display: none;
+  }
+  .pick-count .pick-unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 500px) {
+  .pick-strip .pick-nudge {
+    text-align: center;
+    white-space: normal;
+    line-height: 1.27;
+  }
+}

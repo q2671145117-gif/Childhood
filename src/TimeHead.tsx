@@ -17,14 +17,15 @@ export function TimeHead({
   dates,
 }: {
   dates: string[]
-  view: 'dial' | 'calendar' | 'year'
+  view: 'dial' | 'calendar' | 'year' | 'train'
   children?: ReactNode
 }) {
   return (
     <div className="time-head">
       <h1>
-        时光相册{children}
-        <em>Photographic diary</em>
+        {view === 'train' ? '时光列车' : '时光相册'}
+        {children}
+        <em>{view === 'train' ? 'The Memory Line' : 'Photographic diary'}</em>
       </h1>
       <Scenes
         choices={dateModes}

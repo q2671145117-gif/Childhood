@@ -27,6 +27,7 @@ const signatures = [
   'Dear future',
 ]
 const symbols = [Optical, Optical, Optical, Calendar, BookOpen, Mail]
+const compactScreen = '(max-width: 850px), (hover: none) and (max-height: 500px)'
 
 function prints(photos: Photo[]) {
   const used = new Set<string>()
@@ -58,8 +59,20 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   const [fold, open] = useState<string>()
   const header = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  const menuKey = useRef<string | undefined>(undefined)
+  const returning = useRef(false)
   const timer = useRef<number>(0)
   const hover = useRef<number>(0)
+  // A view transition can report leave and enter via <html> at the
+  // cursor where a link was clicked, without any real pointer motion.
+  const parked = useRef<{ x: number; y: number } | null>(null)
+  function stationary(e: { clientX: number; clientY: number }) {
+    const point = parked.current
+    if (!point) return false
+    if (Math.abs(point.x - e.clientX) < 2 && Math.abs(point.y - e.clientY) < 2) return true
+    parked.current = null
+    return false
+  }
   const [below, setBelow] = useState(scrollY > 40)
   const selected = useSelection()
   const images = useMemo(() => (expanded ? prints(photos) : []), [expanded, photos])
@@ -70,10 +83,44 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
     open(undefined)
     expand(false)
   }
+  function dismiss() {
+    if (history.state?.chapters) {
+      if (!returning.current) history.back()
+      returning.current = true
+    } else close()
+  }
+  function focusSearch() {
+    const focus = () => document.querySelector<HTMLInputElement>('.finder-input')?.focus()
+    // While the menu is open, the sheet behind it is inert. Return to the
+    // current search entry first, including when it is in picking mode.
+    if (history.state?.chapters)
+      window.addEventListener('popstate', () => requestAnimationFrame(focus), { once: true })
+    else if (expanded) requestAnimationFrame(focus)
+    else focus()
+    dismiss()
+  }
+  function follow(link: string) {
+    // WebKit keeps history.state on a same-document location.replace().
+    // The new chapter must not inherit a filter, scroll position or open menu.
+    history.replaceState(null, '')
+    location.replace(link)
+  }
+  function unfold() {
+    // On a fresh visit Back should fold the menu before leaving this room.
+    // Never discard a real Forward destination (e.g. a just closed viewer).
+    const nav = window.navigation
+    const at = nav?.currentEntry
+    if (at && (!nav.canGoForward || nav.entries()[at.index + 1]?.key === menuKey.current)) {
+      history.pushState({ ...history.state, chapters: true }, '')
+      menuKey.current = nav.currentEntry?.key
+    }
+    open(undefined)
+    expand(true)
+  }
   function waitFor(room?: string) {
     clearTimeout(timer.current)
     if (expanded || !matchMedia('(min-width:851px) and (hover:hover)').matches) return
-    timer.current = window.setTimeout(() => open(room), room ? 275 : 135)
+    timer.current = window.setTimeout(() => open(room), room !== undefined ? 275 : 135)
   }
   function go(dest: string) {
     close()
@@ -90,7 +137,17 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   }, [page])
   useLayoutEffect(() => {
     close()
+    const sync = () => {
+      returning.current = false
+      const active = header.current?.classList.contains('expanded')
+      close()
+      if (history.state?.chapters && matchMedia(compactScreen).matches) expand(true)
+      else if (active && !document.querySelector('dialog[open]'))
+        toggle.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('popstate', sync)
     return () => {
+      window.removeEventListener('popstate', sync)
       clearTimeout(timer.current)
       clearTimeout(hover.current)
     }
@@ -100,9 +157,9 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
       if (e.key === 'Escape' && expanded) {
-        close()
+        dismiss()
         toggle.current?.focus({ preventScroll: true })
-      } else if (e.key === 'Escape' && fold) {
+      } else if (e.key === 'Escape' && fold !== undefined) {
         header.current
           ?.querySelector<HTMLAnchorElement>('[data-open] .chapter-link')
           ?.focus({ preventScroll: true })
@@ -113,40 +170,45 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
         !document.querySelector('dialog[open], .viewer-wait, .future.reading')
       ) {
         e.preventDefault()
-        if (page === 'find') {
-          close()
-          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.finder-input')?.focus())
-        } else location.hash = '#/find'
+        if (page === 'find') focusSearch()
+        else if (history.state?.chapters) follow('#/find')
+        else location.hash = '#/find'
       }
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   }, [expanded, fold, page])
   useLayoutEffect(() => {
-    if (!expanded && !fold) return
-    const compact = matchMedia('(max-width: 850px), (hover: none) and (max-height: 500px)')
+    if (!expanded && fold === undefined) return
+    const compact = matchMedia(compactScreen)
     const outside = (e: Event) => {
-      if (fold && !(e.target as HTMLElement).closest?.('[data-open]')) close()
+      if (fold !== undefined && !(e.target as HTMLElement).closest?.('[data-open]')) close()
     }
     // The mobile menu is a single reading surface, including the existing
     // camera and audio switch. Keep everything behind it out of the tab order.
     const behind = expanded ? Array.from(document.querySelectorAll<HTMLElement>('main,footer')) : []
-    const overflow = document.body.style.overflow
     if (expanded) {
       behind.forEach((el) => (el.inert = true))
-      document.body.style.overflow = 'hidden'
       const current = header.current?.querySelector<HTMLAnchorElement>('nav .chapter-link[aria-current]')
       const link = current ?? header.current?.querySelector<HTMLAnchorElement>('nav .chapter-link')
       link?.focus({ preventScroll: true })
       link?.closest('.chapter')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     }
-    compact.addEventListener('change', close)
+    const handleClose = () => {
+      close()
+      toggle.current?.focus({ preventScroll: true })
+    }
+    type Watcher = EventTarget & { destroy: () => void }
+    const Watch = (window as { CloseWatcher?: new () => Watcher }).CloseWatcher
+    const watcher = expanded && !history.state?.chapters && Watch ? new Watch() : undefined
+    watcher?.addEventListener('close', handleClose)
+    compact.addEventListener('change', dismiss)
     document.addEventListener('pointerdown', outside)
     document.addEventListener('focusin', outside)
     return () => {
+      watcher?.destroy()
       behind.forEach((el) => (el.inert = false))
-      if (expanded) document.body.style.overflow = overflow
-      compact.removeEventListener('change', close)
+      compact.removeEventListener('change', dismiss)
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('focusin', outside)
     }
@@ -155,6 +217,24 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   return (
     <header
       ref={header}
+      onClickCapture={(event) => {
+        if (event.defaultPrevented) return
+        if (!expanded) {
+          parked.current = event.detail ? { x: event.clientX, y: event.clientY } : null
+          return
+        }
+        const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#/"]')
+        if (!link) return
+        if (event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) {
+          event.stopPropagation()
+          return
+        }
+        if (!history.state?.chapters || (page === 'find' && link.hash === '#/find')) return
+        // Following a chapter should leave one step back to the previous room.
+        event.preventDefault()
+        if (link.hash === path) dismiss()
+        else follow(link.hash)
+      }}
       className={'top ' + (expanded ? 'expanded' : page === '' && !below ? 'sky' : below ? 'below' : '')}
     >
       <button
@@ -209,13 +289,14 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
               data-open={fold === route || undefined}
               style={{ '--order': index } as CSSProperties}
               onPointerEnter={(e) => {
-                if (e.pointerType !== 'mouse') return
+                if (e.pointerType !== 'mouse' || stationary(e)) return
                 // Ignore the chapters crossed on the way to another link.
                 clearTimeout(hover.current)
                 hover.current = window.setTimeout(() => prepare(route), 85)
                 waitFor(methods.length ? route : undefined)
               }}
               onPointerLeave={(e) => {
+                stationary(e)
                 clearTimeout(hover.current)
                 if (!e.currentTarget.querySelector('.quick-links :focus-visible')) waitFor()
               }}
@@ -224,7 +305,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
                 className="chapter-link"
                 aria-label={title}
                 href={target}
-                aria-current={page === route ? 'page' : undefined}
+                aria-current={page === route ? 'page' : page === 'map' && !route ? 'location' : undefined}
                 aria-expanded={!expanded && methods.length ? visible : undefined}
                 onFocus={() => {
                   if (!expanded) prepare(route)
@@ -274,7 +355,6 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
                         onFocus={() => prepare(link)}
                         href={link}
                         onClick={() => go(link)}
-                        aria-label={label}
                         aria-current={link === path ? 'location' : undefined}
                       >
                         {!expanded && <ChapterSketch path={link} />}
@@ -304,10 +384,11 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
         title="找照片  /"
         aria-keyshortcuts="/"
         aria-current={page === 'find' ? 'page' : undefined}
-        onClick={() => {
-          go('#/find')
-          if (page === 'find')
-            requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.finder-input')?.focus())
+        onClick={(e) => {
+          if (page !== 'find') return go('#/find')
+          if (e.button || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+          e.preventDefault()
+          focusSearch()
         }}
         onPointerEnter={() => prepare('find')}
         onFocus={() => prepare('find')}
@@ -337,10 +418,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
         aria-label={expanded ? '关闭菜单' : '打开菜单'}
         aria-controls="chapters"
         aria-expanded={expanded}
-        onClick={() => {
-          open(undefined)
-          expand(!expanded)
-        }}
+        onClick={expanded ? dismiss : unfold}
       >
         <i />
         <i />

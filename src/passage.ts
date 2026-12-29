@@ -88,7 +88,8 @@ export function usePage() {
   }, [])
   const present = useCallback<Present>(
     (next, state, push, carry) => {
-      if (push) history.pushState(state, '', next)
+      if (history.state?.chapters) history.replaceState(state, '', next)
+      else if (push) history.pushState(state, '', next)
       else history.replaceState({ ...history.state, ...state, y: 0 }, '', next)
       void visit(href(), true, carry)
     },

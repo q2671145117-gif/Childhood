@@ -172,6 +172,17 @@ try {
     await playing()
     assert.equal(await number.inputValue(), '3')
     await snap('other')
+    if (!mobile) {
+      await button.click()
+      await page.getByRole('button', { name: '熄灯' }).click()
+      await page.waitForFunction(() => {
+        const film = document.querySelector('.dimmed .film-light:not([data-playing])')
+        return film && getComputedStyle(film).opacity === '0' && film.querySelector('video').paused
+      })
+      await page.getByRole('button', { name: '开灯' }).click()
+      await button.click()
+      await playing()
+    }
     await page.locator('main .scene-links a[href$=passage]').click()
     await card.waitFor()
     assert.equal(title, await card.getAttribute('aria-label'))

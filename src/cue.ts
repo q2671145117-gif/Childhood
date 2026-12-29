@@ -1,5 +1,5 @@
 // The header owns a single player across rooms. A cue never starts it.
-export type Cue = 'paper' | 'seal' | 'slide' | 'wind' | 'pigment'
+export type Cue = 'paper' | 'seal' | 'slide' | 'wind' | 'pigment' | 'departure' | 'mist' | 'wish'
 type Opening = 'prepare' | 'play'
 type Listener = {
   cue: (name: Cue, amount: number) => void

@@ -1,6 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { player, type Playback } from './playback'
 import './sound.css'
+
+// Move only the control when the header fades away. The audio context,
+// score position, and the listener's volume preference remain untouched.
+let slot: HTMLElement | null = null
+const subscribers = new Set<() => void>()
+function subscribe(notify: () => void) {
+  subscribers.add(notify)
+  return () => {
+    subscribers.delete(notify)
+  }
+}
+export function soundOutlet(element: HTMLElement | null) {
+  if (!element) return
+  slot = element
+  subscribers.forEach((f) => f())
+  return () => {
+    if (slot !== element) return
+    slot = null
+    subscribers.forEach((f) => f())
+  }
+}
 
 export default function Sound({ page }: { page: string }) {
   const audio = useRef<ReturnType<typeof player> | null>(null)
@@ -41,7 +63,8 @@ export default function Sound({ page }: { page: string }) {
         : playing
           ? '关闭音乐和环境音'
           : '开启音乐和环境音'
-  return (
+  const outlet = useSyncExternalStore(subscribe, () => slot)
+  const control = (
     <button
       type="button"
       className="cil-sound"
@@ -94,4 +117,5 @@ export default function Sound({ page }: { page: string }) {
       )}
     </button>
   )
+  return outlet ? createPortal(control, outlet) : control
 }

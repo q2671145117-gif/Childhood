@@ -85,6 +85,7 @@ try {
     'kids/colors',
     'opaque',
     'admin',
+    'map',
     'transfer',
     'handoff',
     'quicknav',
@@ -128,6 +129,7 @@ try {
     const denied = entry === 'cors'
     const back = entry === 'back'
     const studio = entry === 'admin'
+    const guide = entry === 'map'
     const handoff = entry === 'handoff'
     const search = entry === 'find' || entry === 'quicknav'
     await p.route(local + '/**/arrival-*.js', async (r) => {
@@ -174,14 +176,16 @@ try {
     const target = entry === 'restore' || handoff ? 'h1' : 'h2'
     if (entry === 'restore') await p.addInitScript(() => history.replaceState({ slide: 1 }, ''))
     const copyURL = host + '/rest/v1/rpc/childhood_public_settings'
-    const beforeCode = studio
-      ? p.waitForRequest(local + '/**/AdminGate-*.js', { timeout: 7000 })
-      : Promise.all([
-          p.waitForResponse(api, { timeout: 7000 }),
-          search
-            ? p.waitForRequest(copyURL, { timeout: 7000 })
-            : p.waitForResponse(copyURL, { timeout: 7000 }),
-        ])
+    const beforeCode = guide
+      ? p.waitForRequest(local + '/**/Atlas-*.js', { timeout: 7000 })
+      : studio
+        ? p.waitForRequest(local + '/**/AdminGate-*.js', { timeout: 7000 })
+        : Promise.all([
+            p.waitForResponse(api, { timeout: 7000 }),
+            search
+              ? p.waitForRequest(copyURL, { timeout: 7000 })
+              : p.waitForResponse(copyURL, { timeout: 7000 }),
+          ])
     const initial = handoff ? 'h2' : target
     const prints = [initial + '-t.webp', initial + '.webp']
     const early = entry === 'home' || entry === 'restore' || handoff || timeline || back || denied
@@ -206,7 +210,7 @@ try {
       await p.goto(
         site.resolvedUrls.local[0] +
           '#/' +
-          (colors ? 'kids/colors' : studio || entry === 'find' ? entry : ''),
+          (colors ? 'kids/colors' : studio || guide || entry === 'find' ? entry : ''),
         {
           waitUntil: 'commit',
         },
@@ -286,6 +290,23 @@ try {
         late.resolve()
       }
       await p.locator('.home:not([data-still]) .story-note').waitFor({ timeout: 5000 })
+    }
+    if (guide) {
+      await p.locator('.atlas-sea[data-painted]').waitFor({ timeout: 7500 })
+      await p.evaluate(() => window.dispatchEvent(new Event('online')))
+      const sheets = () =>
+        p.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .filter((r) => /\/(vertical|lights|island|harbor)-.*\.(avif|webp)$/.test(r.name))
+            .map((r) => r.name.split('/').pop().split('-')[0]),
+        )
+      assert.deepEqual(await sheets(), ['vertical'])
+      await p.locator('.atlas-hour').click()
+      await p.locator('.atlas[data-dusk]').waitFor()
+      assert.deepEqual(await sheets(), ['vertical', 'lights'])
+      assert.deepEqual([reads, copies, images.length], [0, 0, 0])
+      await p.locator('a.brand').click()
     }
     if (studio || handoff) {
       await p.locator('.adm-login button:enabled').waitFor({ timeout: 8000 })

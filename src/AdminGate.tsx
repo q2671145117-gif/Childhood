@@ -74,7 +74,7 @@ export default function AdminGate() {
       </>
     )
   return (
-    <div className="admin">
+    <main className="admin">
       <div className="adm-shell">
         <div className="adm-between adm-top">
           <a href="#/">
@@ -116,6 +116,6 @@ export default function AdminGate() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   )
 }
