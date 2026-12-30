@@ -57,7 +57,19 @@ export type Edits = Partial<
     | 'creatorId'
   >
 >
-export type UploadReport = { saved: number; duplicates: string[]; failed: { id: string; message: string }[] }
+export type UploadReport = {
+  saved: number
+  duplicates: string[]
+  failed: { id: string; message: string }[]
+  queued?: number
+  stopped?: 'service' | 'pause'
+}
+export type UploadStage = (label: string, verified: number, parts: number) => void
+export type UploadControl = {
+  pause: AbortSignal
+  oneNew?: boolean
+  stage: (position: number, label: string, verified: number, parts: number) => void
+}
 export type Settings = { covers: string[]; intro: string; letter: string }
 export type GalleryProps = {
   photos: Photo[]
@@ -68,7 +80,7 @@ export type TrashTarget = { id: string; version?: string }
 export type TrashReview = TrashTarget & { stamp?: string; files?: number; shared?: number; pending?: boolean }
 export type Change =
   | { purge: TrashReview[]; onProgress?: Progress }
-  | { uploads: Upload[]; onProgress?: Progress }
+  | { uploads: Upload[]; onProgress?: Progress; control?: UploadControl }
   | { ids: string[]; patch: Edits }
   | { settings: Partial<Settings> }
   | { reset: true }

@@ -1,4 +1,4 @@
-import type { Edits, Person, Upload } from '../types'
+import type { Edits, Person, Upload, UploadStage } from '../types'
 import { rpc, type CmsItem } from './client'
 import { inspectFile, storeMedia } from './media'
 
@@ -116,6 +116,7 @@ export async function uploadOne(
   item: Upload,
   people: Person[],
   localPersonId?: string,
+  stage?: UploadStage,
 ): Promise<ImportResult> {
   validateDate(item.date)
   const { checksum, source, orientation } = await inspectFile(item.src)
@@ -129,7 +130,7 @@ export async function uploadOne(
   const photographerId = kids ? (item.photographerId ?? resolve(item.child)) : ''
   const subjects = item.subjectIds ?? (kids ? [] : [resolve(item.child)].filter(Boolean))
   const data = {
-    ...(await storeMedia(claim.media_key, source, orientation)),
+    ...(await storeMedia(claim.media_key, source, orientation, stage)),
     visibility: 'private',
     ...(item.deleted && { childhoodImportTrash: true }),
     takenAt: item.date,

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, X } from 'lucide-react'
 import { client } from './cloud/client'
 import { mediaRequest, storageMode } from './cloud/objects'
-import './cloudMove.css'
 
 type Entry = {
   bucket: 'cms-media' | 'childhood-originals'
@@ -317,13 +316,17 @@ export default function CloudMove({ disabled }: { disabled: boolean }) {
     })
     return () => data.subscription.unsubscribe()
   }, [])
-  if (!owner) return null
   return (
     <>
-      <button className="adm-move-open" type="button" disabled={disabled} onClick={() => setOpenedFor(owner)}>
+      <button
+        className="adm-move-open"
+        type="button"
+        disabled={disabled || !owner}
+        onClick={() => setOpenedFor(owner)}
+      >
         {title}
       </button>
-      {openedFor === owner && <MoveDialog key={owner} close={() => setOpenedFor(undefined)} />}
+      {owner && openedFor === owner && <MoveDialog key={owner} close={() => setOpenedFor(undefined)} />}
     </>
   )
 }

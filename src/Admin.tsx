@@ -22,10 +22,12 @@ import {
 import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './store'
 import type { Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
 import AdminImage from './AdminImage'
+import { uploadRun, UploadProgress } from './UploadProgress'
 import { useTrial } from './coverTrial/useTrial'
 import Transfer from './Transfer'
 import FilmStudio from './FilmStudio'
 import './admin.css'
+import './cloudMove.css'
 
 const categories = { teacher: '我的镜头', kids: '小小摄影师' }
 const pageSize = 30
@@ -527,13 +529,44 @@ function UploadPhotos(form: FormProps) {
   const [newName, setNewName] = useState<string | null>(null)
   const [createdName, setCreatedName] = useState('')
   const [result, setResult] = useState<UploadReport>()
+  const [run, running] = useState<ReturnType<typeof uploadRun>>()
+  const [oneNew, setOneNew] = useState(false)
+  // If navigation dismantles this screen, finish only the current photo.
+  useEffect(() => () => run?.pause(), [run])
+  const issues = useMemo(() => new Map(result?.failed.map((item) => [item.id, item.message])), [result])
+  const content = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+  const hasQueue = cloud && files.length > 0 && started.current
+  const close = () => {
+    if (
+      !hasQueue ||
+      window.confirm(
+        '还有 ' +
+          files.length +
+          ' 张照片待处理。关闭后需要重新选择文件并填写未保存的资料。已保存的照片会保留。确定关闭吗？',
+      )
+    )
+      form.close()
+  }
+  useEffect(() => {
+    if (!hasQueue) return
+    const leave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', leave)
+    return () => window.removeEventListener('beforeunload', leave)
+  }, [hasQueue])
+  useLayoutEffect(() => {
+    if (content.current && !run && result) content.current.scrollTop = 0
+  }, [result, run])
   const invalidName =
     cloud && newName != null && (!newName.trim() || people.some((p) => p.name === newName.trim()))
   const [date, setDate] = useState('')
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
-  const busy = form.busy || !!progress
+  const busy = form.busy || !!progress || !!run
   const missing = files.filter((f) => !f.date).length
 
   // The successful part of a batch can already have created its private nickname.
@@ -592,7 +625,7 @@ function UploadPhotos(form: FormProps) {
   }
 
   return (
-    <Sheet title="批量上传" {...form} busy={busy}>
+    <Sheet title="批量上传" {...form} close={close} busy={busy}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -609,20 +642,26 @@ function UploadPhotos(form: FormProps) {
             form.commit({ uploads }, '已在本机保存 ' + uploads.length + ' 张照片')
             return
           }
-          setProgress('正在保存私密草稿')
+          started.current = true
+          const job = uploadRun(uploads.length, oneNew && files.length > 1)
+          setOneNew(false)
+          running(job)
+          setResult(undefined)
           form
             .commit(
-              { uploads, onProgress: (done, total) => setProgress('云端保存 ' + done + ' / ' + total) },
+              { uploads, control: job.control, onProgress: job.completed },
               '已保存 ' + uploads.length + ' 张私密草稿',
               (report) => {
-                if (!report || (!report.failed.length && !report.duplicates.length)) return false
+                if (!report || (!report.failed.length && !report.duplicates.length && !report.queued))
+                  return false
                 setResult(report)
                 if (report.saved && newName) setCreatedName(newName.trim())
                 const failedIds = new Set(report.failed.map((issue) => issue.id))
-                // Keep failed files and edits in memory, including the title from the first attempt.
+                // Keep failed and not-yet-attempted photos, with their original numbering.
+                const next = uploads.length - (report.queued ?? 0)
                 setFiles(
                   files.flatMap((f, i) => {
-                    if (failedIds.has(f.id)) return [{ ...f, title: uploads[i].title }]
+                    if (failedIds.has(f.id) || i >= next) return [{ ...f, title: uploads[i].title }]
                     URL.revokeObjectURL(f.preview)
                     previews.current.delete(f.preview)
                     return []
@@ -631,10 +670,10 @@ function UploadPhotos(form: FormProps) {
                 return true
               },
             )
-            .finally(() => setProgress(''))
+            .finally(() => running(undefined))
         }}
       >
-        <div className="adm-body adm-fields" inert={form.busy}>
+        <div className="adm-body adm-fields" ref={content} inert={busy}>
           <input
             ref={input}
             type="file"
@@ -662,10 +701,10 @@ function UploadPhotos(form: FormProps) {
               void read(Array.from(e.dataTransfer.files))
             }}
           >
-            {progress ? (
+            {progress || run ? (
               <>
                 <LoaderCircle className="adm-spinner" />
-                {progress}
+                {progress || '正在保存私密草稿'}
               </>
             ) : (
               <>
@@ -679,15 +718,46 @@ function UploadPhotos(form: FormProps) {
           </button>
           {failed.length > 0 && <span role="alert">已跳过无法读取的文件 {failed.join('、')}</span>}
           {result && (
-            <div className="adm-report" aria-live="polite">
-              <b>
-                已保存 {result.saved} 张 · 重复 {result.duplicates.length} 张 · 失败 {result.failed.length} 张
+            <div className="adm-report" data-stopped={result.stopped} aria-live="polite">
+              {result.stopped && (
+                <strong>
+                  {result.stopped === 'service' ? '上传遇到问题，队列已暂停' : '已按你的选择暂停'}
+                </strong>
+              )}
+              <b className="adm-receipts">
+                <span>已保存 {result.saved} 张</span>
+                <span>重复 {result.duplicates.length} 张</span>
+                <span>失败 {result.failed.length} 张</span>
+                {!!result.queued && <span>未开始 {result.queued} 张</span>}
               </b>
-              {result.duplicates.map((message, i) => (
-                <p key={i}>{message}</p>
-              ))}
-              {result.failed.length > 0 && <p role="alert">失败的照片仍在下方，可直接重试。</p>}
+              {result.duplicates.length > 3 ? (
+                <details>
+                  <summary>查看重复的照片</summary>
+                  {result.duplicates.map((message, i) => (
+                    <p key={i}>{message}</p>
+                  ))}
+                </details>
+              ) : (
+                result.duplicates.map((message, i) => <p key={i}>{message}</p>)
+              )}
+              {files.length > 0 &&
+                (result.stopped ? (
+                  <>
+                    {result.stopped === 'service' && <p role="alert">{result.failed.at(-1)?.message}</p>}
+                    <p>请保留这个窗口。继续时会先查重，只补缺少的文件。</p>
+                  </>
+                ) : (
+                  <p role="alert">失败的照片仍在下方，可直接重试。</p>
+                ))}
             </div>
+          )}
+          {cloud && files.length > 1 && !run && (
+            <label className="adm-one-print">
+              <input type="checkbox" checked={oneNew} onChange={(e) => setOneNew(e.target.checked)} />
+              <span>
+                先传一张新照片<small>跳过重复照片，存好一张私密草稿后暂停。</small>
+              </span>
+            </label>
           )}
           {cloud ? (
             <CloudRoles {...{ category, setCategory, roles, setRoles, newName, setNewName }} />
@@ -731,12 +801,10 @@ function UploadPhotos(form: FormProps) {
                           }
                         />
                         <small>{f.src.name}</small>
-                        {result?.failed.map((issue) =>
-                          issue.id === f.id ? (
-                            <p role="alert" key={issue.id}>
-                              {issue.message}
-                            </p>
-                          ) : null,
+                        {issues.has(f.id) ? (
+                          <p className="upload-issue">{issues.get(f.id)}</p>
+                        ) : (
+                          !!result?.queued && <small>还未上传</small>
                         )}
                       </div>
                     ) : (
@@ -773,7 +841,9 @@ function UploadPhotos(form: FormProps) {
             </>
           )}
         </div>
-        {result && !files.length ? (
+        {run ? (
+          <UploadProgress run={run} />
+        ) : result && !files.length ? (
           <footer>
             <button type="button" className="adm-btn adm-primary" onClick={form.close}>
               完成
@@ -782,11 +852,19 @@ function UploadPhotos(form: FormProps) {
         ) : (
           <Actions
             {...form}
+            close={close}
             busy={busy}
             disabled={!files.length || invalidName}
             label={
-              (cloud ? (result?.failed.length ? '重试失败项' : '保存为私密草稿') : '保存到照片库') +
-              (files.length ? ' · ' + files.length : '')
+              cloud && oneNew && files.length > 1
+                ? '先传一张'
+                : (cloud
+                    ? result?.stopped && result.queued
+                      ? '继续上传'
+                      : result?.failed.length
+                        ? '重试失败项'
+                        : '保存为私密草稿'
+                    : '保存到照片库') + (files.length ? ' · ' + files.length : '')
             }
           />
         )}
@@ -1565,14 +1643,14 @@ function PurgeSheet({ items, ...form }: FormProps & { items: Photo[] }) {
 type Modal =
   'purge' | 'upload' | 'edit' | 'trash' | 'restore' | 'site' | 'reset' | 'people' | 'publish' | 'unpublish'
 export default function Admin() {
-  const { photos, trash, settings, ready, writable, cloud, settingsAvailable, warning } = useLibrary()
+  const { photos, trash, settings, ready, writable, cloud, settingsAvailable, warning, canMoveStorage } =
+    useLibrary()
+  const showMove = cloud && ready && writable && canMoveStorage
   const [CloudMove, setCloudMove] = useState<typeof import('./CloudMove').default>()
   useEffect(() => {
-    if (!cloud || !ready || !writable) return
+    if (!showMove) return
     let active = true
     async function prepare() {
-      const { previewStorage: mode } = await import('./cloud/objects')
-      if (!active || (mode !== 'copy' && mode !== 'oss')) return
       const { default: Entry } = await import('./CloudMove')
       if (active) setCloudMove(() => Entry)
     }
@@ -1581,7 +1659,7 @@ export default function Admin() {
       active = false
       setCloudMove(undefined)
     }
-  }, [cloud, ready, writable])
+  }, [showMove])
   const [bin, setBin] = useState(false)
   const [checked, setChecked] = useState<string[]>([])
   const [modal, setModal] = useState<Modal | null>(null)
@@ -1697,7 +1775,15 @@ export default function Admin() {
           </a>
           <Transfer cloud={cloud} />
           <FilmStudio disabled={!writable || busy} />
-          {cloud && ready && writable && CloudMove && <CloudMove disabled={busy} />}
+          {/* Keep the first tap on Upload stable while the optional toolkit loads. */}
+          {showMove &&
+            (CloudMove ? (
+              <CloudMove disabled={busy} />
+            ) : (
+              <button type="button" className="adm-move-open" aria-busy="true" disabled>
+                迁移照片存储
+              </button>
+            ))}
           {cloud ? (
             <>
               <button disabled={!writable || busy} onClick={() => show('people')}>

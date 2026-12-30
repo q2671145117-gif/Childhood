@@ -73,6 +73,8 @@ function gallery(t) {
     destination,
     async request(object, body, type) {
       calls.push(body ? ['write', object, type] : ['read', object])
+      const status = body ? state.rejectWrite : state.rejectRead
+      if (status) return new Response('PRIVATE_OSS_ERROR', { status, headers: { 'x-oss-id': 'SENSITIVE' } })
       if (body) {
         if (stored.has(object)) return new Response(null, { status: 409 })
         stored.set(object, Buffer.from(body))
@@ -96,6 +98,41 @@ function gallery(t) {
 }
 
 test('the single file for Supabase Dashboard matches the CLI function', checkEditorCopy)
+
+test('only the authorized uploader sees a bounded failure phase, never OSS detail', async (t) => {
+  const { state, request, receipts, stored, source, copy } = gallery(t)
+  source.delete(path)
+  state.mode = 'oss'
+  for (const [status, suffix] of [
+    [403, '-denied'],
+    [404, '-rejected'],
+    [429, '-limited'],
+    [503, ''],
+    [408, ''],
+  ]) {
+    for (const phase of ['write', 'read']) {
+      stored.clear()
+      state.rejectWrite = phase === 'write' ? status : 0
+      state.rejectRead = phase === 'read' ? status : 0
+      const res = await request('/object/' + path, 'PUT', photo)
+      assert.equal(res.status, 502)
+      assert.equal(res.headers.get('X-Childhood-Media'), phase + suffix)
+      assert.equal(res.headers.get('Access-Control-Expose-Headers'), 'X-Childhood-Media')
+      assert.equal(res.headers.get('x-oss-id'), null)
+      assert.equal(await res.text(), '')
+      assert.equal(receipts.size, 0)
+      assert.equal(stored.size, phase === 'write' ? 0 : 1)
+    }
+  }
+  const visitor = await request('/object/' + path, 'PUT', photo, 'visitor')
+  assert.equal(visitor.status, 403)
+  assert.equal(visitor.headers.get('X-Childhood-Media'), null)
+  source.set(path, photo)
+  const old = await copy()
+  assert.equal(old.status, 502)
+  assert.equal(old.headers.get('X-Childhood-Media'), null)
+  assert.equal(receipts.size, 0)
+})
 
 test('the public startup check never reads storage, exposes configuration or grants access', async (t) => {
   const { request, calls } = gallery(t)

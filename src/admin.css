@@ -543,6 +543,140 @@ body:has(.admin dialog[open]) {
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+
+.admin .adm-report[data-stopped] {
+  padding: 14px 17px;
+  background: #f2efe5;
+  border-radius: 7px;
+  border-left: 3px solid #83795d;
+  line-height: 1.68;
+}
+.admin .adm-report[data-stopped='service'] {
+  border-color: #ad612b;
+  background: #fbefdf;
+}
+.admin .adm-report[data-stopped] strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.admin .adm-report summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+.admin .adm-one-print {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.admin .adm-one-print small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.admin .adm-report .adm-receipts {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 1px 16px;
+}
+.admin .adm-report .adm-receipts span {
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  .admin .adm-report .adm-receipts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 6px;
+  }
+}
+.admin .adm-report p,
+.admin .upload-issue {
+  text-wrap: pretty;
+}
+.admin .adm-report[data-stopped] b {
+  margin-bottom: 5px;
+  font-weight: 500;
+  color: #684528;
+  font-variant-numeric: tabular-nums;
+}
+.admin .adm-report[data-stopped] p {
+  font-size: 13px;
+}
+.admin .upload-issue {
+  color: #9f4225;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.admin dialog footer.adm-transfer {
+  display: flex;
+  flex-flow: row nowrap;
+  gap: clamp(10px, 2vw, 30px);
+  background: #f6f3eb;
+}
+.admin .adm-transfer > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.admin .adm-transfer b {
+  text-wrap: balance;
+}
+.admin .adm-transfer small {
+  font-size: 13px;
+  color: #5f584b;
+}
+.admin .adm-transfer .adm-btn {
+  flex: none;
+  min-height: 44px;
+}
+.admin .adm-transfer .adm-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.admin .adm-transfer progress {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: none;
+  background: #e1dbcf;
+  color: var(--accent);
+  appearance: none;
+}
+.admin .adm-transfer progress::-webkit-progress-bar {
+  background: #e1dbcf;
+}
+.admin .adm-transfer progress::-webkit-progress-value {
+  border-radius: 5px;
+  background: linear-gradient(90deg, #9d5c22, #cc903c);
+}
+.admin .adm-transfer progress::-moz-progress-bar {
+  background: #a66629;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .adm-transfer progress::-webkit-progress-value {
+    transition: width 0.24s ease-out;
+  }
+}
+@media (max-width: 420px) {
+  .admin .adm-transfer small {
+    font-size: 12px;
+  }
+  .admin .adm-report[data-stopped] {
+    padding: 11px 13px;
+  }
+  .admin .adm-transfer .adm-btn {
+    gap: 4px;
+  }
+}
+
 .admin .adm-upload-title small {
   display: block;
   color: var(--muted);

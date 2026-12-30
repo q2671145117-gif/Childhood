@@ -17,6 +17,7 @@ type Library = {
   cloud: boolean
   ready: boolean
   waitingForCopy?: boolean
+  canMoveStorage?: boolean
   writable: boolean
   warning?: string
   settingsAvailable: boolean
@@ -205,6 +206,7 @@ export async function refreshAdmin() {
       trash,
       settings: site?.draft ?? emptySettings,
       settingsAvailable: !!site,
+      canMoveStorage: site?.storage === 'copy' || site?.storage === 'oss',
       settingsPublished: !!site?.published,
       settingsPending: !!site?.pending,
     })

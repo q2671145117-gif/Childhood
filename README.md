@@ -77,6 +77,7 @@
 - `npm run test:pick-range` 使用五万张模拟记录检查连选、顺序、键盘、撤销、筛选、网络请求数和转屏。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:turntable` 验证小唱机的按需加载、手势、调音、频谱、静音、页面隐藏与返回。WebKit 和 Firefox 通过 `PLANE_BROWSER` 选择，Firefox 需要可用的音频输出。
 - `npm run test:playbill` 验证横竖屏放映单、无照片请求的选场、同日对照和换场，确认手动改动后不能一键清空。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
+- `npm run test:uploads` 用本地接收服务和浏览器生成的样片验证上传中断、核对回执、暂停、重选查重和仅试一张。可用 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox` 切换浏览器。遇到上传 502 时见[恢复步骤](docs/oss.md#upload-recovery)。
 - `npm run test:dial` 用 750 张本地样片检查手拨选片、移动端转屏、输入校验、键盘、后退与前进、节流、失败重试和撤展。支持 `PLANE_BROWSER=webkit` 和 `PLANE_BROWSER=firefox`。
 - `npm run test:order` 检查快速排片、预览请求数、方向切换、撤销与重做、浏览器返回及清空确认。支持 `PLANE_BROWSER=webkit` 和 `PLANE_BROWSER=firefox`。
 - `npm run test:lamp` 在放映室模拟延迟和断网，核对首张小样、暂停续播、失败重试、流量偏好和临时移出下一张。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。

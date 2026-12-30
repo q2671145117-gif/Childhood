@@ -9,6 +9,7 @@
     "stationery": "node scripts/stationery.mjs",
     "test:turntable": "node tests/turntable.mjs",
     "test:cover-trial": "node tests/cover-trial.mjs",
+    "test:uploads": "node tests/upload-interruption.mjs",
     "test:studio": "node tests/film-studio.mjs && node tests/atmosphere.mjs && node tests/plane.mjs",
     "test:rooms": "node tests/rooms.mjs",
     "test:speed": "node tests/speed/home.mjs && node tests/speed/gallery.mjs && node tests/speed/paint.mjs && node tests/speed/studio.mjs",

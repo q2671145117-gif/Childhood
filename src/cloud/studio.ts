@@ -2,7 +2,18 @@ import { client, fetchItems, rpc, chineseError, readSite, type CmsItem, type Sit
 import { createPerson, changePhotos, releasePhotos, uploadOne } from './photos'
 import { mediaRequest, storageMode, setPreviewStorage } from './objects'
 import { emptySettings } from './settings'
-import type { Change, Photo, Person, Progress, Settings, Upload, UploadReport } from '../types'
+import type {
+  Change,
+  Photo,
+  Person,
+  Progress,
+  Settings,
+  Upload,
+  UploadReport,
+  UploadControl,
+  UploadStage,
+} from '../types'
+import { UploadStop } from './uploadReceipt'
 
 export type Studio = {
   site: Site | null
@@ -164,14 +175,25 @@ export async function saveBatch(
   uploads: Upload[],
   progress?: Progress,
   migration?: { settings?: Settings },
+  control?: UploadControl,
 ): Promise<UploadReport> {
   if (migration && !studio.site) throw Error('请先在 Supabase 安装新版策展和私密原件存储，再导入备份。')
   const report: UploadReport = { saved: 0, duplicates: [], failed: [] }
   const people = [...studio.people]
   const mapping = new Map<string, string>()
   for (const [i, item] of uploads.entries()) {
+    // Stop only between photographs. No write is left in flight by Pause.
+    if (!migration && (control?.pause.aborted || (control?.oneNew && report.saved > 0))) {
+      report.queued = uploads.length - i
+      report.stopped = 'pause'
+      break
+    }
+    const update: UploadStage = (label, verified, parts) => control?.stage(i + 1, label, verified, parts)
     try {
-      const result = migration ? await migrationUpload(item, people) : await uploadOne(item, people)
+      update('检查照片是否重复', 0, 0)
+      const result = migration
+        ? await migrationUpload(item, people)
+        : await uploadOne(item, people, undefined, update)
       if (migration) await keepOriginal(item.src, result.checksum)
       const existing = studio.rows.get('photo:' + item.id)
       if (result.duplicate || (existing && existing.checksum === result.checksum)) {
@@ -185,6 +207,11 @@ export async function saveBatch(
       if (!item.deleted && result.duplicateState !== 'trash') mapping.set(item.id, result.id)
     } catch (error) {
       report.failed.push({ id: item.id, message: chineseError(error) })
+      if (!migration && error instanceof UploadStop) {
+        report.queued = uploads.length - i - 1
+        report.stopped = 'service'
+        break
+      }
     }
     progress?.(i + 1, uploads.length)
   }
@@ -213,7 +240,8 @@ export async function writeStudio(studio: Studio, change: Change) {
     const { purgeTrash } = await import('./trash')
     return purgeTrash(change.purge, change.onProgress)
   }
-  if ('uploads' in change) return saveBatch(studio, change.uploads, change.onProgress)
+  if ('uploads' in change)
+    return saveBatch(studio, change.uploads, change.onProgress, undefined, change.control)
   if ('newPerson' in change) {
     await createPerson(change.newPerson, studio.people)
     return

@@ -45,12 +45,25 @@ function json(value: unknown) {
   return Response.json(value, { headers })
 }
 
+// An authenticated upload can identify the failing action, but never
+// relays a signed URL, object path, OSS headers, error text or status body.
+type Phase = 'write' | 'read'
+type Hint = Phase | `${Phase}-denied` | `${Phase}-rejected` | `${Phase}-limited`
 class Failure extends Error {
   readonly status: number
-  constructor(status: number) {
+  readonly hint?: Hint
+  constructor(status: number, hint?: Hint) {
     super('照片存储操作失败')
     this.status = status
+    this.hint = hint
   }
+}
+
+function storageFailure(phase: Phase, status: number) {
+  if (status === 401 || status === 403) return new Failure(502, `${phase}-denied`)
+  if (status === 429) return new Failure(502, `${phase}-limited`)
+  if (status >= 400 && status < 500 && status !== 408) return new Failure(502, `${phase}-rejected`)
+  return new Failure(502, phase)
 }
 
 async function bytesFrom(input: Request | Response, max: number) {
@@ -88,7 +101,7 @@ function imageType(bytes: Uint8Array) {
 async function verify(response: Response, length: number, sha256: string) {
   if (response.status !== 200 || !response.body) {
     await response.body?.cancel()
-    throw new Failure(502)
+    throw storageFailure('read', response.status)
   }
   const hash = createHash('sha256')
   let size = 0
@@ -203,12 +216,19 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
     if (upload && file.sourceId && !file.verified) throw new Failure(409)
     if (!upload && file.sourceBytes !== bytes.length) throw new Failure(409)
     if (!file.sha256) {
-      const write = await oss.request(path, bytes, type)
+      const write = await oss.request(path, bytes, type).catch(() => {
+        throw new Failure(503, 'write')
+      })
       await write.body?.cancel()
       // A lost response or concurrent copy may have created the object.
-      if (write.status !== 200 && write.status !== 409) throw new Failure(502)
+      if (write.status !== 200 && write.status !== 409) throw storageFailure('write', write.status)
     }
-    await verify(await oss.request(path), bytes.byteLength, digest)
+    try {
+      await verify(await oss.request(path), bytes.byteLength, digest)
+    } catch (error) {
+      if (error instanceof Failure) throw error
+      throw new Failure(503, 'read')
+    }
     if (!file.sha256 || !upload) {
       await rpc('childhood_oss_confirm', {
         p_bucket: bucket,
@@ -276,6 +296,15 @@ export function createHandler({ origin, serverKey, publicKey, oss }: Options) {
       }
       throw new Failure(404)
     } catch (err) {
+      if (req.method === 'PUT' && err instanceof Failure && err.hint)
+        return new Response(null, {
+          status: err.status,
+          headers: {
+            ...headers,
+            'Access-Control-Expose-Headers': 'X-Childhood-Media',
+            'X-Childhood-Media': err.hint,
+          },
+        })
       return new Response(null, { status: err instanceof Failure ? err.status : 503, headers })
     }
   }

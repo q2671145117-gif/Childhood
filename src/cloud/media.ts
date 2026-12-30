@@ -1,5 +1,8 @@
 import { chineseError, client } from './client'
 import { mediaRequest, storageMode } from './objects'
+import { deadline, savesData } from '../network'
+import type { UploadStage } from '../types'
+import { checkPrints, deliverPrint, MediaFailure, printLabel } from './uploadReceipt'
 
 // The existing CMS checks for these exact private WebP objects. Reuse its
 // EXIF normalization and rendering pipeline so retries stay compatible.
@@ -166,9 +169,9 @@ async function decodePhoto(file: Blob, orientation: number) {
   return { width, height, paint, close: () => bitmap.close() }
 }
 
-async function uploaded(key: string, oss: boolean): Promise<Set<string>> {
+async function uploaded(key: string, oss: boolean, alternate = false): Promise<Set<string>> {
   if (oss) {
-    const response = await mediaRequest('/list/' + key)
+    const response = await mediaRequest('/list/' + key, { signal: deadline(35000) }, alternate)
     const names: unknown = await response.json().catch(() => null)
     if (!Array.isArray(names) || !names.every((name) => typeof name === 'string'))
       throw Error('读取私密照片文件清单失败，请重试。')
@@ -207,9 +210,16 @@ async function toWebP(context: CanvasRenderingContext2D, quality: number) {
   }
 }
 
-export async function storeMedia(key: string, file: Blob, orientation: number) {
+export async function storeMedia(key: string, file: Blob, orientation: number, stage?: UploadStage) {
+  let verified = 0
+  const update = (label: string) => stage?.(label, verified, variants.length)
+  const wait = () => new Promise<void>((resolve) => window.setTimeout(resolve, 1050))
+  update('核对已保存的文件')
   const oss = (await storageMode()) === 'oss'
-  const existing = await uploaded(key, oss)
+  const list = (alternate: boolean) => uploaded(key, oss, alternate)
+  const existing = oss ? await checkPrints(list, update, wait) : await list(false)
+  verified = variants.filter((v) => existing.has(v + '.webp')).length
+  update('准备展示图')
   const { width, height, paint, close } = await decodePhoto(file, orientation)
   const generated = new Map<string, Blob>()
   const variantWidths = {} as Record<Variant, number>
@@ -251,10 +261,25 @@ export async function storeMedia(key: string, file: Blob, orientation: number) {
   // Release the decoded bitmap before waiting for the network.
   for (const [filename, blob] of generated) {
     const path = key + '/' + filename
+    update('保存' + printLabel(filename))
     if (oss) {
-      // The gateway accepts an existing immutable object. On a failed
-      // response the next attempt lists committed variants before encoding.
-      await mediaRequest('/object/cms-media/' + path, { method: 'PUT', body: blob })
+      await deliverPrint({
+        file: filename,
+        put: async (alternate) => {
+          const response = await mediaRequest(
+            '/object/cms-media/' + path,
+            { method: 'PUT', body: blob, signal: deadline(175000) },
+            alternate,
+          )
+          const receipt = await response.json().catch(() => null)
+          if (receipt?.verified !== true) throw new MediaFailure('照片文件未确认。')
+        },
+        list,
+        update,
+        wait,
+        canSendAgain: () => navigator.onLine !== false && !savesData(),
+      })
+      verified++
       continue
     }
     const { error } = await client.storage
@@ -270,6 +295,8 @@ export async function storeMedia(key: string, file: Blob, orientation: number) {
       const confirmed = await uploaded(key, oss)
       if (!confirmed.has(filename)) throw new Error(chineseError(error, '图片上传失败，请重试。'))
     }
+    verified++
   }
+  update('保存私密草稿')
   return { width, height, variantWidths, ambientColor }
 }

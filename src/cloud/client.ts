@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 import { cloud } from './environment'
+import { UploadStop } from './uploadReceipt'
 import type { Settings } from '../types'
 
 export type ItemKind = 'photo' | 'child' | 'album' | 'chapter' | 'settings'
@@ -29,9 +30,34 @@ export const client: SupabaseClient = createClient(cloud.url, cloud.key, {
   },
 })
 
+// A gateway failure on a claim, configuration read or draft commit
+// affects the batch. Only the caller can decide whether to resume.
+function rpcError(error: { code: string }, status: number, operation: string) {
+  if (status === 0 || status >= 500 || [401, 403, 408, 429].includes(status)) {
+    const stage =
+      operation === 'cms_claim_photo_import'
+        ? '照片查重'
+        : operation === 'cms_save_items'
+          ? '保存草稿'
+          : operation === 'childhood_site_read'
+            ? '读取存储设置'
+            : ''
+    const reason =
+      error.code === '53100' || error.code === '42501'
+        ? chineseError({ code: error.code })
+        : status === 0
+          ? '连接中断，请检查网络。'
+          : status === 408
+            ? '请求超时，请稍后再试。'
+            : chineseError({ status })
+    return new UploadStop((stage ? stage + ' · ' : '') + reason)
+  }
+  return new Error(chineseError(error))
+}
+
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await client.rpc(name, args)
-  if (error) throw new Error(chineseError(error))
+  const { data, error, status } = await client.rpc(name, args)
+  if (error) throw rpcError(error, status, name)
   // CMS release RPCs record a failed review and can return HTTP 200.
   if (data?.ok === false) throw new Error(chineseError(data.error, '服务器未确认操作，请刷新后重试。'))
   return data as T
@@ -46,9 +72,9 @@ export type Site = {
 }
 
 export async function readSite(): Promise<Site | null> {
-  const { error, data } = await client.rpc('childhood_site_read')
+  const { error, data, status } = await client.rpc('childhood_site_read')
   if (error?.code === 'PGRST202') return null
-  if (error) throw Error(chineseError(error))
+  if (error) throw rpcError(error, status, 'childhood_site_read')
   if (data?.storage !== undefined && !['supabase', 'copy', 'oss'].includes(data.storage))
     throw Error('照片存储设置异常，请核对云端配置。')
   return data
