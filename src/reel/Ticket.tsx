@@ -1,3 +1,4 @@
+import { fitKeypad } from './fitKeypad'
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import {
   ArrowDownWideNarrow,
@@ -17,6 +18,7 @@ import { ordinal } from '../ExhibitTools'
 import type { Photo } from '../types'
 import { arranged, moveItem, same, type Sequence } from './order'
 import type { Details } from './Ordering'
+import { useMounted } from './useMounted'
 import './ticket.css'
 
 const choices = {
@@ -43,40 +45,7 @@ function Cell({
   selected: boolean
   number: number
 }) {
-  const target = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const el = target.current
-    const img = table.current?.querySelector<HTMLImageElement>('[data-slide="' + from + '"] img')
-    if (!item || !img || !el) return
-    const draw = () => {
-      if (
-        !img.naturalWidth ||
-        !img.naturalHeight ||
-        !img.isConnected ||
-        img.src !== new URL(item.thumb, document.baseURI).href
-      )
-        return
-      const m = Math.min(288 / img.naturalWidth, 202 / img.naturalHeight)
-      el.width = Math.round(m * img.naturalWidth) || 1
-      el.height = Math.round(m * img.naturalHeight) || 1
-      try {
-        const ctx = el.getContext('2d')
-        if (!ctx) return
-        ctx.imageSmoothingQuality = 'high'
-        ctx.drawImage(img, 0, 0, el.width, el.height)
-        if (!ctx.isContextLost?.()) el.setAttribute('data-lit', '')
-      } catch {
-        /* The date and source still identify the slot. */
-      }
-    }
-    draw()
-    img.addEventListener('load', draw)
-    return () => {
-      img.removeEventListener('load', draw)
-      el.removeAttribute('data-lit')
-      el.width = 0
-    }
-  }, [item, from, table])
+  const target = useMounted(item, from, table)
   if (!item) return <div className="reel-blank" aria-hidden />
   return (
     <div className="reel-slot" data-pin={selected || undefined}>
@@ -135,29 +104,10 @@ export default function Ticket({ photos, index, edits, table, close }: Details &
   useLayoutEffect(() => {
     const node = modal.current!
     node.showModal()
-    // Some mobile browsers shrink only the visual viewport for the
-    // number pad. Fit the slip there without following a pinch-to-zoom.
-    const viewport = window.visualViewport
-    const fit = () => {
-      const keyboard = viewport && viewport.scale === 1 && viewport.height < innerHeight - 110
-      const height = keyboard ? viewport.height : innerHeight
-      const y = keyboard ? Math.max(0, viewport.offsetTop) : 0
-      node.toggleAttribute('data-short', height < 524)
-      node.toggleAttribute('data-tiny', height < 410)
-      node.toggleAttribute('data-keypad', !!keyboard)
-      node.style.setProperty('--ticket-space', height + 'px')
-      node.style.top = y + 'px'
-      node.style.bottom = Math.max(0, innerHeight - height - y) + 'px'
-    }
-    fit()
-    viewport?.addEventListener('scroll', fit)
-    viewport?.addEventListener('resize', fit)
-    window.addEventListener('resize', fit)
+    const release = fitKeypad(node)
     window.dispatchEvent(new Event('exhibit-dialog'))
     return () => {
-      viewport?.removeEventListener('scroll', fit)
-      viewport?.removeEventListener('resize', fit)
-      window.removeEventListener('resize', fit)
+      release()
       node.close()
       window.dispatchEvent(new Event('exhibit-dialog'))
     }

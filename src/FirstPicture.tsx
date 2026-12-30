@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { coverSizes, firstPrint } from './cloud/firstCover'
+import { coverSizes, firstPrint, leaveCover } from './cloud/firstCover'
 import type { Photo } from './types'
 
 // Keep the prepared element only for the lifetime of its own frame. Even a
@@ -62,10 +62,10 @@ export function FirstPicture({
           // Stop this detached picture reacting to rotation. Clearing a
           // *finished* src evicts Chromium's in-document image too, so a
           // trip back to the same cover costs another full download.
-          // Freeze the actual choice and release the element. Retain no
-          // reference, blob, URL registry or pixels in application state.
+          // Freeze the actual choice before releasing the responsive list.
           if (image.src !== image.currentSrc) image.src = image.currentSrc
           image.removeAttribute('srcset')
+          leaveCover(image)
         }
       })
     }

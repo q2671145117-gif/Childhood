@@ -1,4 +1,5 @@
 import type { Photo } from '../types'
+import { separateEntry } from '../roomPlan.ts'
 
 // The same order, history bounds and responsive sizes apply before and
 // after React starts. No media path can be derived from an unverified ID.
@@ -19,7 +20,52 @@ export function coverSizes(p: Photo) {
 type FirstPrint = { photo: Photo; proof?: HTMLImageElement; detail: HTMLImageElement }
 let prepared: FirstPrint | undefined
 
+// A quick trip into the exhibition should not cost a second download.
+// Keep at most the one decoded image we made for this opening, for up to
+// 15s. Never index it by URL, give it to React again or copy its bytes.
+// A return still renders a normal <picture> from the current catalogue.
+// The browser decides whether a resource can be reused in this document.
+let issued: WeakSet<HTMLImageElement> | undefined
+let departing: { frame: HTMLImageElement; events: AbortController; timeout: number } | undefined
+
+function releaseDeparting() {
+  if (!departing) return
+  window.clearTimeout(departing.timeout)
+  departing.events.abort()
+  departing = undefined
+}
+
+export function leaveCover(frame: HTMLImageElement) {
+  const route = () => location.hash.replace(/^#\//, '')
+  if (
+    !issued?.delete(frame) ||
+    !route() ||
+    separateEntry.test(route()) ||
+    document.hidden ||
+    !frame.dataset.printSource ||
+    frame.isConnected ||
+    frame.srcset ||
+    !frame.complete ||
+    !frame.naturalWidth
+  )
+    return
+  const events = new AbortController()
+  departing = { frame, events, timeout: window.setTimeout(releaseDeparting, 15000) }
+  const options = { signal: events.signal }
+  const moved = () => {
+    if (separateEntry.test(route())) releaseDeparting()
+  }
+  window.addEventListener('hashchange', moved, options)
+  window.addEventListener('popstate', moved, options)
+  window.addEventListener('resize', releaseDeparting, options)
+  window.addEventListener('pagehide', releaseDeparting, options)
+  window.addEventListener('cover-developed', releaseDeparting, options)
+  document.addEventListener('visibilitychange', releaseDeparting, options)
+}
+
 function discard() {
+  issued = undefined
+  releaseDeparting()
   const current = prepared
   if (!current) return
   releaseFirstPrint()
@@ -42,6 +88,7 @@ export function firstPrint(photo: Photo) {
 }
 
 export function prepareFirstPrint(photos: Photo[], ids: string[]) {
+  discard()
   if (document.hidden || (location.hash && location.hash !== '#/') || !ids.length) return
   const chosen = chosenCovers(photos, ids)
   const photo = chosen[savedSlide(chosen.length)]
@@ -59,6 +106,7 @@ export function prepareFirstPrint(photos: Photo[], ids: string[]) {
   }
   const detail = make()
   const proof = photo.thumb !== photo.src ? make() : undefined
+  issued = new WeakSet([detail])
   prepared = { photo, proof, detail }
   window.addEventListener('hashchange', discard)
   window.addEventListener('pagehide', discard)

@@ -38,6 +38,7 @@ import { Lantern } from './Lantern'
 import { Mounts } from './Mounts'
 import { orderHistory } from './reel/order'
 import { Ordering } from './reel/Ordering'
+import { DialButton } from './reel/DialButton'
 import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
 import { Presentation, sceneStyle } from './scene'
@@ -627,7 +628,21 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
               <Ordering table={room} {...{ photos, index, edits, confirm }} />
             ) : (
               <span aria-live="polite">
-                已选 {count} 张<i aria-hidden>·</i>
+                {many ? (
+                  <DialButton
+                    photos={photos}
+                    index={index}
+                    table={room}
+                    pause={() => play(false)}
+                    select={(position, run) => {
+                      choose(position)
+                      if (run) play(true)
+                    }}
+                  />
+                ) : (
+                  <span>已选 {count} 张</span>
+                )}
+                <i aria-hidden>·</i>
                 {booked ? (
                   <button className="bill-back" onClick={changeShow}>
                     <ArrowLeft />

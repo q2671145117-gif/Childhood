@@ -57,6 +57,8 @@
 
 点星星或按 `S` 把不同展厅的作品加入[我的放映室](https://q2671145117-gif.github.io/Childhood/#/screening)。选中两张或更多照片就可以打开「叠片」。放映可选每张 3、6.5、10 或 15 秒，按 `L` 熄灯或开灯。进入「整理」后可以拖动或按住 Shift 配合方向键调整顺序。选片只存在于本次打开页面的内存中，刷新即清空，放映室的网址也不包含选片。展览撤回的作品会在档案更新后退出放映室。
 
+选了两张以上，点「选片盘」或按 `J`，可以转动外圈、点数字、拖滑杆或直接输序号。在转盘上用方向键逐张拨动，`Home` 和 `End` 去首尾。停稳后小窗显出小样，慢网或省流量时点「看小样」再加载。点小窗或按回车看这一张，也可以选「从这里放映」。退出选片盘会保留原来的位置和顺序。
+
 在「整理」里点「快速排片」，输一个位置，或拖动滑杆，看看移动后会和哪两张排在一起。胶片只借用已经打开的缩略图，暂未加载的位置显示日期。「整卷排序」可以按日期、交替老师与孩子的视角，或重新打乱。只有一种视角时还可以倒放。确认后才改变顺序。在整理时用弯箭头或 `Ctrl / ⌘ + Z` 撤销，按住 `Shift` 再按这组键重做。最多保留 24 步，离开放映室、档案更新或确认清空选片会结束这次撤销记录。移出与清空只影响自己的选片。
 
 有一张选片就能点「露天」或按 `O`，把银幕挂到草地上。点夜空划一颗流星，打开声音还能听见随落点变化的琴音。轻扫银幕换片，点照片看原幅。可在放映时开关配乐，浏览器支持全屏时按 `F` 切换。点「回室内」、按 `Esc` 或用浏览器返回，都能带着当前照片回到放映室。内外切换不中断正在播放的计时。夜景按画面比例加载，减少动态效果时灯光和萤火虫保持静止。
@@ -75,6 +77,7 @@
 - `npm run test:pick-range` 使用五万张模拟记录检查连选、顺序、键盘、撤销、筛选、网络请求数和转屏。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:turntable` 验证小唱机的按需加载、手势、调音、频谱、静音、页面隐藏与返回。WebKit 和 Firefox 通过 `PLANE_BROWSER` 选择，Firefox 需要可用的音频输出。
 - `npm run test:playbill` 验证横竖屏放映单、无照片请求的选场、同日对照和换场，确认手动改动后不能一键清空。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
+- `npm run test:dial` 用 750 张本地样片检查手拨选片、移动端转屏、输入校验、键盘、后退与前进、节流、失败重试和撤展。支持 `PLANE_BROWSER=webkit` 和 `PLANE_BROWSER=firefox`。
 - `npm run test:order` 检查快速排片、预览请求数、方向切换、撤销与重做、浏览器返回及清空确认。支持 `PLANE_BROWSER=webkit` 和 `PLANE_BROWSER=firefox`。
 - `npm run test:lamp` 在放映室模拟延迟和断网，核对首张小样、暂停续播、失败重试、流量偏好和临时移出下一张。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:meadow` 检查露天放映、转屏、手势与断网，可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。`npm run test:screening-motion` 检查室内熄灯和倒计时。`npm run test:ribbon -- webkit` 检查长卷暂停和恢复。

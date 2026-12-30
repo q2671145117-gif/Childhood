@@ -25,6 +25,7 @@
     "test:lamp": "node tests/lamp.mjs",
     "test:ribbon": "node tests/ribbon.mjs",
     "test:order": "node tests/order.mjs",
+    "test:dial": "node tests/dial.mjs",
     "test:screening-motion": "node tests/screening-motion.mjs",
     "test:film-lab": "node tests/film-lab.mjs",
     "test:splice": "node tests/splice.mjs",

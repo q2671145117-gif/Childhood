@@ -1777,3 +1777,53 @@ main .opening-wait[data-room='#/screening'] {
     display: none;
   }
 }
+.screen-head .slide-dial-key {
+  min-height: 36px;
+  gap: 0.48em;
+  font-size: inherit;
+  color: var(--brass);
+  transition: color 0.25s;
+}
+.screen-head .slide-dial-key small {
+  font: inherit;
+  color: #f4e6ce;
+}
+.screen-head .slide-dial-key svg:last-child {
+  width: 1em;
+  height: 1em;
+}
+.screen-head .slide-dial-key svg:first-child {
+  transition: rotate 0.65s cubic-bezier(0.2, 0.67, 0.24, 1);
+}
+.screen-head .slide-dial-key:hover {
+  color: #ffebbf;
+}
+.screen-head .slide-dial-key:hover svg:first-child {
+  rotate: 145deg;
+}
+@media (max-aspect-ratio: 0.91) {
+  .screen-head:has(.slide-dial-key) {
+    padding-bottom: 32px;
+  }
+  .screen-head .slide-dial-key {
+    min-height: 38px;
+  }
+  .screen-head .slide-dial-key svg:first-child {
+    display: block;
+  }
+}
+@media (max-height: 570px) and (aspect-ratio>.91) {
+  .screen-head .slide-dial-key {
+    min-height: 32px;
+  }
+}
+@container projection (width<545px) {
+  .screen-head .slide-dial-key {
+    gap: 4px;
+  }
+}
+@media (max-width: 765px) and (aspect-ratio>.91) {
+  .screen-head .slide-dial-key small {
+    display: none;
+  }
+}
