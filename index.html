@@ -66,7 +66,11 @@
       #root:empty + .darkroom,
       #root:has(
           > main > .opening-wait,
-          > main > .home > .prologue > .print-path > .hero[data-phase='waiting'][aria-busy='true']:not([data-print])
+          > main
+            > .home
+            > .prologue
+            > .print-path
+            > .hero[data-phase='waiting'][aria-busy='true']:not([data-print])
         )
         + .darkroom {
         opacity: 1;
@@ -197,6 +201,53 @@
         .darkroom .morning-stars g + g {
           animation-delay: -2.5s;
         }
+        /* One star passes on longer exposures. The first photograph can
+           interrupt the sky at any point, including before either cue. */
+        .dawn::after {
+          content: '';
+          position: absolute;
+          top: 19%;
+          left: 58%;
+          width: clamp(48px, 9vw, 125px);
+          height: 1px;
+          background: linear-gradient(90deg, #fff3cd, transparent);
+          transform-origin: left;
+          rotate: -22deg;
+          opacity: 0;
+          animation: last-star 1.52s 1.84s cubic-bezier(0.32, 0, 0.42, 1) var(--run, paused);
+        }
+        .dawn .daybreak {
+          opacity: 0;
+          stroke-width: clamp(34px, min(6.8vw, 6.8svh), 68px);
+          animation: first-sun 7.6s 2.25s cubic-bezier(0.29, 0, 0.3, 1) forwards var(--run, paused);
+        }
+        @keyframes last-star {
+          0% {
+            transform: translateX(10vw) scaleX(0);
+          }
+          32% {
+            opacity: 0.84;
+          }
+          60% {
+            transform: translateX(-8vw) scaleX(1);
+          }
+          100% {
+            transform: translateX(-23vw) scaleX(0.06);
+            opacity: 0;
+          }
+        }
+        @keyframes first-sun {
+          from {
+            transform: translateY(37px);
+          }
+          56% {
+            opacity: 0.93;
+          }
+          to {
+            transform: translateY(-13px);
+            opacity: 1;
+          }
+        }
         .darkroom .flock {
           animation: first-wind 18s linear infinite var(--run, paused);
         }
@@ -291,6 +342,9 @@
         </svg>
         <svg class="hillside" viewBox="0 0 1600 400" preserveAspectRatio="none">
           <defs>
+            <clipPath id="dawn-ridge">
+              <path d="M559 0H1008V156L893 180 836 178 774 194 688 201 559 179Z" />
+            </clipPath>
             <linearGradient id="bluehour" x2="0" y2="1">
               <stop stop-color="#203743" />
               <stop offset="1" stop-color="#102028" />
@@ -299,6 +353,16 @@
             <path id="gable" d="M0 0v-13l-3 1 13-11 13 11-3-1V0Z" />
             <path id="swallow" d="M0 5Q6-2 13 3Q21-3 26 1Q19 0 13 6Q8 1 0 5" />
           </defs>
+          <g clip-path="url(#dawn-ridge)">
+            <path
+              class="daybreak"
+              opacity="0"
+              stroke="#fff7cc"
+              vector-effect="non-scaling-stroke"
+              stroke-linecap="round"
+              d="M785 191h.1"
+            />
+          </g>
           <path
             fill="#ffe3be"
             opacity=".19"

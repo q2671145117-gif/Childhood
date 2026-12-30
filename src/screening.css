@@ -159,6 +159,26 @@ main .opening-wait[data-room='#/screening'] {
   cursor: zoom-in;
   touch-action: pan-y pinch-zoom;
 }
+.screen-proof {
+  width: min(100cqw, 100cqh * var(--format));
+  aspect-ratio: var(--format);
+  position: absolute;
+  pointer-events: none;
+  transition: opacity 0.46s ease;
+  overflow: hidden;
+}
+.screen-proof img {
+  opacity: 0;
+  transform: scale(1.015);
+  filter: blur(3px) brightness(0.96);
+}
+.screen-proof img[data-ready] {
+  opacity: 0.88;
+  animation: wall-hue 0.48s ease-out both;
+}
+.screen-print[aria-busy='false'] .screen-proof {
+  opacity: 0;
+}
 .projected-slide {
   position: absolute;
   opacity: 0;
@@ -554,12 +574,43 @@ main .opening-wait[data-room='#/screening'] {
 .screening[data-playing='true'] .wall-beam {
   opacity: 0.96;
 }
-.screen-preparing,
+.screen-preparing {
+  color: var(--brass);
+  font: 13px/1.5 var(--ui);
+  letter-spacing: 0.055em;
+  animation: exposure 0.4s 0.48s backwards;
+}
+.screen-preparing::before {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  vertical-align: 0.13em;
+  margin-right: 0.53em;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 7px #ffce67a6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screening:not([data-still]) .screen-preparing::before {
+    animation: pilot-glow 0.82s ease-in-out infinite alternate;
+  }
+  @keyframes pilot-glow {
+    from {
+      opacity: 0.36;
+    }
+  }
+}
 .lamp-fault {
   position: absolute;
-  bottom: calc(var(--legend-height) + 1em);
-  background: #131614bc;
-  padding: 8px 18px;
+  /* Place the retry by the print's lower edge. The previous print and
+     its caption remain on screen, including on short landscape phones. */
+  --half-stage: calc((100% - var(--legend-height)) / 2);
+  top: calc(var(--half-stage) + max(0px, min(var(--half-stage), 50cqw / var(--slide-format)) - 34px));
+  translate: 0 -50%;
+  z-index: 1;
+  background: #131614da;
+  padding: 12px 18px;
   border-radius: 22px;
   font-size: 14px;
   color: white;

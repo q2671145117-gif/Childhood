@@ -16,6 +16,13 @@ type RowProps = GalleryProps & {
   positions: number[]
 }
 
+function visibleFrames(parent: HTMLElement) {
+  return Array.from(parent.querySelectorAll('img')).filter((img) => {
+    const { left, right } = img.getBoundingClientRect()
+    return right > 0 && left < innerWidth
+  })
+}
+
 function RibbonRow({ photos, open, start, row, near, playing, positions }: RowProps) {
   const items = row === 0 ? photos.slice(0, start) : photos.slice(start)
   const selection = items.map((p) => [p.id, p.width, p.height].join(':')).join(',')
@@ -179,6 +186,11 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
         setFocus(Number(e.target.dataset.index))
         const bounds = e.target.getBoundingClientRect()
         advance.current(bounds.left + bounds.width / 2 - e.currentTarget.clientWidth / 2)
+        // A key can jump beyond the observer's margin in one turn. Start the
+        // new visible frames now, without measuring on every drag or tick.
+        for (const img of visibleFrames(e.currentTarget)) {
+          if (!img.complete) img.loading = 'eager'
+        }
       }}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -285,10 +297,7 @@ export function PhotoRibbon({ photos, open }: GalleryProps) {
         const reveal = () => {
           if (current === generation) setPhase('focusing')
         }
-        const visible = Array.from(viewport.querySelectorAll('img')).filter((img) => {
-          const { left, right } = img.getBoundingClientRect()
-          return right > 0 && left < innerWidth
-        })
+        const visible = visibleFrames(viewport)
         deadline = window.setTimeout(reveal, 2500)
         Promise.allSettled(
           visible.map((img) => {

@@ -396,6 +396,17 @@ async function visit(width, dpr, saver, trial, effectiveType = '4g') {
       await first.focus()
       await page.keyboard.press('ArrowLeft')
       await page.waitForFunction(() => document.activeElement?.dataset.index === '11')
+      if (!baseline) {
+        assert(
+          await first.evaluate((button) =>
+            [...button.closest('.ribbon-strip').querySelectorAll('img')].every((img) => {
+              const { left, right } = img.getBoundingClientRect()
+              return right <= 0 || left >= innerWidth || img.complete || img.loading === 'eager'
+            }),
+          ),
+          'A keyboard jump should immediately load its visible frames',
+        )
+      }
       await settle()
       assert((await visible()).every((s) => s.ready))
       if (mobile && dpr === 1) {

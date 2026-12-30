@@ -2,6 +2,7 @@ import { useLazyDialog } from './useLazyDialog'
 import { pickup } from './sheetVisits'
 import { CompareButton } from './compare/CompareButton'
 import { Proof } from './Proof'
+import { canPrefetch } from './network'
 import { soundOutlet } from './Sound'
 import { useFullView } from './useFullView'
 import { cue } from './cue'
@@ -102,7 +103,8 @@ function Projection({
   const many = photos.length > 1
   const lampLabel = many ? (playing ? '暂停放映' : '开始放映') : '查看原幅'
   const [{ exposed, before }, show] = useState({ exposed: '', before: '' })
-  const target = useRef(wanted.id)
+  const [first, developing] = useState(true)
+  const [spool, thread] = useState<string>()
   const [issue, fail] = useState('')
   const [attempts, retry] = useState(new Map<string, number>())
   const hand = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -112,21 +114,28 @@ function Projection({
   const waiting = wanted !== current || displayed < 0
   const leaving = !waiting && before ? photos.find((p) => p.id === before) : undefined
   const shots = wanted !== current ? [current, wanted] : leaving ? [leaving, current] : [wanted]
-  useLayoutEffect(() => {
-    // Reversing a dissolve reuses the still-mounted, decoded print. Its
-    // load event already fired, so there's no second event to wait for.
-    const reversing = target.current === exposed && wanted.id === before
-    target.current = wanted.id
-    if (reversing) onReady(wanted.id)
-    else fail('')
-  }, [wanted.id])
+  const following = photos[(index + 1) % photos.length]
+  if (!waiting && !leaving && many && spool === following.id) shots.push(following)
+  useEffect(() => {
+    if (!first || !exposed) return
+    if (before) {
+      developing(false)
+      return
+    }
+    const timer = window.setTimeout(() => developing(false), 720)
+    return () => clearTimeout(timer)
+  }, [first, exposed, before])
+  useEffect(() => {
+    if (issue && issue !== wanted.id) fail('')
+    if (spool && spool !== following.id) thread(undefined)
+  }, [issue, wanted.id, spool, following.id])
   function onReady(id: string) {
-    if (target.current !== id) return
+    if (wanted.id !== id) return
     show((old) => (old.exposed === id ? old : { exposed: id, before: old.exposed }))
     fail('')
   }
   function onError(id: string) {
-    if (target.current !== id) return
+    if (wanted.id !== id) return
     play(false)
     fail(id)
   }
@@ -149,6 +158,18 @@ function Projection({
       if (document.hidden) play(false)
     }
     document.addEventListener('visibilitychange', stop)
+    // Only during explicit playback. Thread just the next print near
+    // the end of the hold, never on a slow or metered connection.
+    const ready = !waiting && many && canPrefetch() && !interrupted()
+    const lead = Math.min(2600, seconds * 460)
+    const load = ready
+      ? window.setTimeout(
+          () => {
+            if (!interrupted() && canPrefetch()) thread(following.id)
+          },
+          seconds * 1000 - lead,
+        )
+      : 0
     const timer = waiting
       ? 0
       : window.setTimeout(() => {
@@ -156,10 +177,11 @@ function Projection({
           else advance()
         }, seconds * 1000)
     return () => {
+      clearTimeout(load)
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', stop)
     }
-  }, [waiting, wanted.id, playing, photos.length, seconds])
+  }, [waiting, wanted.id, following.id, playing, photos.length, seconds])
   const begin = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button || !e.isPrimary) return
     moved.current = false
@@ -182,7 +204,9 @@ function Projection({
         <Proof photo={current} src={current.thumb} alt="" key={current.id} />
       </div>
       {landscape && <landscape.Show active={!!outside} print={exposed} close={meadow.close} />}
-      {displayed >= 0 && !dark && <Beam id={current.id} />}
+      {!dark && (displayed >= 0 || first) && (
+        <Beam id={displayed < 0 ? 'pending/' + current.id : current.id} />
+      )}
       <div className="screen-window" style={sceneStyle({ '--slide-format': current.width / current.height })}>
         <button
           className="screen-print"
@@ -197,10 +221,27 @@ function Projection({
             open(photos, displayed, 'tray')
           }}
         >
+          {first && !before && current.thumb !== current.src && (
+            <span
+              className="screen-proof"
+              key={current.id}
+              aria-hidden
+              style={sceneStyle({ '--format': current.width / current.height })}
+            >
+              <Proof
+                photo={current}
+                src={current.thumb}
+                alt=""
+                draggable={false}
+                onLoad={(event) => (event.currentTarget.dataset.ready = '')}
+              />
+            </span>
+          )}
           {shots.map((p) => (
             <Exposure
               key={p.id + '/' + (attempts.get(p.id) ?? 0)}
               photo={p}
+              requested={p === wanted}
               lit={p.id === exposed}
               leaving={p === leaving}
               expose={onReady}
@@ -208,22 +249,17 @@ function Projection({
             />
           ))}
         </button>
-        {waiting &&
-          (issue === wanted.id ? (
-            <button
-              className="lamp-fault"
-              onClick={() => {
-                fail('')
-                retry((v) => new Map(v).set(wanted.id, (v.get(wanted.id) ?? 0) + 1))
-              }}
-            >
-              这一张暂未载入，重试
-            </button>
-          ) : (
-            <span role="status" className="screen-preparing">
-              正在换片
-            </span>
-          ))}
+        {waiting && issue === wanted.id && (
+          <button
+            className="lamp-fault"
+            onClick={() => {
+              fail('')
+              retry((v) => new Map(v).set(wanted.id, (v.get(wanted.id) ?? 0) + 1))
+            }}
+          >
+            第 {ordinal(index + 1)} 张未载入，重试
+          </button>
+        )}
         <div className="slide-note" key={current.id} aria-live={playing ? 'off' : 'polite'}>
           <span>
             {ordinal((displayed < 0 ? index : displayed) + 1)}
@@ -231,8 +267,14 @@ function Projection({
             {ordinal(photos.length)}
           </span>
           <strong>{current.title}</strong>
-          {!current.title.includes(current.date) && (
-            <time dateTime={current.date}>{current.date.replaceAll('-', ' . ')}</time>
+          {waiting && issue !== wanted.id ? (
+            <span role="status" className="screen-preparing">
+              {displayed < 0 ? '正在显影' : '正在换片'}
+            </span>
+          ) : (
+            !current.title.includes(current.date) && (
+              <time dateTime={current.date}>{current.date.replaceAll('-', ' . ')}</time>
+            )
           )}
         </div>
       </div>

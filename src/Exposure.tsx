@@ -1,21 +1,30 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Scan } from 'lucide-react'
+import { hasMeteredProof, useExposure } from './Proof'
 import { sceneStyle } from './scene'
 import type { Photo } from './types'
 
 type ExposureProps = {
   photo: Photo
+  requested: boolean
   lit: boolean
   leaving: boolean
   expose: (id: string) => void
   fail: (id: string) => void
 }
 
-// Keep the same decoded element (including a successful proof fallback)
-// on the wall while the next slide is being fetched.
-export function Exposure({ photo, lit, leaving, expose, fail }: ExposureProps) {
+// A decoded slide can be in the next slot, on the wall, or fading away.
+// Reuse that very element when the clock expires or a reader reverses a
+// dissolve. Never let the next slot publish its title or interrupt a hold.
+export function Exposure({ photo, requested, lit, leaving, expose, fail }: ExposureProps) {
   const [proof, downsize] = useState(false)
-  const srcSet = photo.metadata?.srcSet
+  const { anonymous, srcSet, retry } = useExposure(photo)
+  const [status, report] = useState<'ready' | 'failed'>()
+  useLayoutEffect(() => {
+    if (!requested || lit || !status) return
+    if (status === 'ready') expose(photo.id)
+    else fail(photo.id)
+  }, [requested, lit, status, photo.id])
   const format = photo.width / photo.height
   return (
     <span
@@ -30,8 +39,9 @@ export function Exposure({ photo, lit, leaving, expose, fail }: ExposureProps) {
         data-print-source={lit ? photo.id : undefined}
         data-lit={lit}
         draggable={false}
+        crossOrigin={(proof ? hasMeteredProof(photo) : anonymous) ? 'anonymous' : undefined}
         src={proof ? photo.thumb : photo.src}
-        srcSet={!proof && typeof srcSet === 'string' ? srcSet : undefined}
+        srcSet={proof ? undefined : srcSet}
         sizes={'min(90vw,' + Math.ceil(65 * format) + 'vh)'}
         decoding="async"
         onLoad={async ({ currentTarget: img }) => {
@@ -40,12 +50,13 @@ export function Exposure({ photo, lit, leaving, expose, fail }: ExposureProps) {
           } catch {
             if (!img.naturalWidth) return
           }
-          if (img.isConnected) expose(photo.id)
+          if (img.isConnected) report('ready')
         }}
         onError={({ currentTarget: img }) => {
           if (!img.isConnected) return
-          if (!proof && photo.src !== photo.thumb) downsize(true)
-          else fail(photo.id)
+          if (!proof && anonymous) retry()
+          else if (!proof && photo.src !== photo.thumb) downsize(true)
+          else report('failed')
         }}
       />
       <Scan aria-hidden />
@@ -61,7 +72,9 @@ export function Beam({ id }: { id?: string }) {
     const el = cone.current!
     const stage = el.parentElement!
     const light = stage.querySelector('.slide-lamp')!
-    const photo = stage.querySelector('.projected-slide[data-visible=true], .screen-leader')
+    const photo =
+      stage.querySelector('.projected-slide[data-visible=true]') ??
+      stage.querySelector('.screen-proof, .screen-leader')
     if (!photo) return
 
     function aim() {
