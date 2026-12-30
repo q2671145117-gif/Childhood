@@ -54,7 +54,8 @@ async function exercise(w, h) {
   const held = Promise.withResolvers(),
     released = Promise.withResolvers()
   let problem = 'interrupted',
-    receipts = 0
+    receipts = 0,
+    movedAway = false
   const count = (key, file) => calls.filter((row) => row[0] === key && row[1] === file).length
   p.setDefaultTimeout(16000)
   p.on('pageerror', (e) => errors.push(e.name + ': ' + e.message.slice(0, 100)))
@@ -108,7 +109,17 @@ async function exercise(w, h) {
     if (pathname === '/rest/v1/rpc/cms_is_admin') return reply(true)
     if (pathname === '/rest/v1/rpc/childhood_site_read')
       return reply({ version: 'one', draft: null, published: false, pending: false, storage: 'oss' })
-    if (pathname === '/rest/v1/cms_items' && method === 'GET') return reply([])
+    if (pathname === '/rest/v1/cms_items' && method === 'GET')
+      return reply(
+        saved.map((item, i) => ({
+          ...item,
+          status: 'draft',
+          consented: movedAway && i === 3,
+          published_at: movedAway && i === 3 ? '2026-12-29' : null,
+          deleted_at: movedAway && i === 4 ? '2026-12-29' : null,
+          updated_at: '2026-12-28',
+        })),
+      )
     if (pathname.endsWith('/cms_claim_photo_import')) {
       if (problem === 'claim') return fail()
       const hash = JSON.parse(body.toString()).p_checksum
@@ -161,6 +172,12 @@ async function exercise(w, h) {
     const object = pathname.match(
       /^\/functions\/v1\/childhood-media\/object\/cms-media\/(print-\d+)\/(\w+)\.webp$/,
     )
+    if (object && method === 'GET') {
+      const [, id, name] = object
+      const print = files.get(id)?.get(name + '.webp')
+      if (!print) errors.push('unknown private preview')
+      return res.writeHead(print ? 200 : 404, { ...headers, 'Content-Type': 'image/webp' }).end(print)
+    }
     if (object && method === 'PUT') {
       const [, id, name] = object
       if (!body || body.subarray(8, 12).toString() !== 'WEBP') errors.push('not a WebP')
@@ -172,6 +189,7 @@ async function exercise(w, h) {
         held.resolve()
         await released.promise
       }
+      if (problem === 'partial' && name === 'thumb') return fail()
       if (problem === 'denied') return fail('write-denied')
       if (problem === 'transient' && name === 'medium' && count(id, name) === 1) return fail()
       if (archive.has(name + '.webp')) errors.push('re-sending verified bytes')
@@ -210,11 +228,22 @@ async function exercise(w, h) {
         const ctx = c.getContext('2d')
         return Array.from({ length }, (_, i) => {
           const n = offset + i
+          if (n === 24 || n === 25) {
+            c.width = n === 24 ? 1420 : 782
+            c.height = n === 24 ? 2096 : 536
+          }
           ctx.fillStyle = ['#94bab0', '#ecb489', '#9ca7c7', '#b9c694', '#b1cacd', '#f5cf8e'][n % 6]
           ctx.fillRect(0, 0, c.width, c.height)
           ctx.fillStyle = '#fffaed'
           ctx.beginPath()
-          ctx.arc(244 + 30 * n, 243, 136, 0, Math.PI * 2)
+          ctx.arc(c.width * (0.23 + 0.045 * (n % 11)), c.height * 0.34, c.width * 0.12, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = '#344d4166'
+          ctx.beginPath()
+          ctx.moveTo(-5, c.height * 0.58)
+          ctx.quadraticCurveTo(c.width * 0.45, c.height * (0.94 - 0.08 * (n % 7)), c.width, c.height * 0.65)
+          ctx.lineTo(c.width, c.height)
+          ctx.lineTo(0, c.height)
           ctx.fill()
           return c.toDataURL('image/jpeg').split(',')[1]
         })
@@ -228,10 +257,113 @@ async function exercise(w, h) {
         buffer: Buffer.from(val, 'base64'),
       })),
     )
-    await rows.nth(length - 1).waitFor()
+    await rows.nth(Math.min(length, 24) - 1).waitFor()
     const fill = p.getByLabel(/为缺日期的/)
     await fill.fill('2026-12-24')
-    assert.equal(await rows.count(), length)
+    assert.equal(await rows.count(), Math.min(length, 24))
+  }
+
+  async function groupedSelection() {
+    const input = dialog.locator('input[type=file]')
+    // A portrait-sized frame uses a local worker if available. Force its
+    // startup to fail on the narrowest screen, then check the fallback.
+    await p.evaluate((blocked) => {
+      const PlatformWorker = window.Worker
+      if (!PlatformWorker || !window.OffscreenCanvas || !window.createImageBitmap) return
+      window.cameraWorker = 'waiting'
+      window.Worker = class extends PlatformWorker {
+        constructor(url, options) {
+          if (String(url).includes('preview.worker')) {
+            window.cameraWorker = blocked ? 'blocked' : 'opened'
+            if (blocked) throw Error('worker unavailable')
+          }
+          super(url, options)
+        }
+      }
+    }, w === 320)
+    // Model a camera decode that never settles, even when its src is removed.
+    await p.evaluate(() => {
+      const proto = HTMLImageElement.prototype
+      const decode = proto.decode
+      proto.decode = function () {
+        if (!this.isConnected && this.src.startsWith('blob:')) {
+          proto.decode = decode
+          window.previewStalled = true
+          return new Promise(() => {})
+        }
+        return decode.call(this)
+      }
+    })
+    await add(0, 49)
+    await p.waitForFunction(() => window.previewStalled)
+    const title = (n) => dialog.getByLabel('第 ' + n + ' 张照片标题', { exact: true })
+    const range = dialog.getByLabel('预览范围')
+    await title(1).fill('第一张 · 留给冬天')
+    await button('下一组照片').click()
+    assert.equal(await range.inputValue(), '1')
+    assert.equal(await title(25).getAttribute('placeholder'), '2026-12-24 · 25')
+    const group = await dialog.locator('.adm-group').boundingBox()
+    const firstTitle = await title(25).boundingBox()
+    assert(firstTitle.y >= group.y + group.height - 1)
+    await title(25).fill('午后的窗台')
+    await dialog.getByLabel('午后的窗台 的拍摄日期').fill('2026-12-23')
+    await p.waitForFunction(() => document.querySelector('.adm-file img')?.naturalWidth > 0)
+    const state = await p.evaluate(() => window.cameraWorker)
+    if (state) assert.equal(state, w === 320 ? 'blocked' : 'opened')
+    const shape = await rows
+      .first()
+      .locator('img')
+      .evaluate((img) => [img.naturalWidth, img.naturalHeight])
+    assert(shape[0] < shape[1] && shape[1] >= 270 && shape[1] <= 720)
+    await capture('group')
+    await range.selectOption('2')
+    assert.equal(await rows.count(), 1)
+    assert.equal(await title(49).getAttribute('placeholder'), '2026-12-24 · 49')
+    assert(await button('下一组照片').isDisabled())
+    await rows.first().getByRole('button').click()
+    assert.equal(await range.inputValue(), '1')
+    assert.equal(await title(25).inputValue(), '午后的窗台')
+    assert.equal(await dialog.getByLabel('午后的窗台 的拍摄日期').inputValue(), '2026-12-23')
+    assert(await button(/保存为私密草稿.*48/).isEnabled())
+    await button('上一组照片').click()
+    assert.equal(await title(1).inputValue(), '第一张 · 留给冬天')
+
+    // Hold the next camera file's load event so cancellation is deterministic.
+    // The already-edited 48 pictures must still be ready to save afterwards.
+    await p.evaluate(() => {
+      let heldUrl
+      const create = URL.createObjectURL
+      URL.createObjectURL = (blob) => {
+        const url = create(blob)
+        if (blob.name === 'extra.jpg') {
+          heldUrl = url
+          URL.createObjectURL = create
+        }
+        return url
+      }
+      const setter = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')
+      Object.defineProperty(HTMLImageElement.prototype, 'src', {
+        ...setter,
+        set(value) {
+          if (value === heldUrl) {
+            Object.defineProperty(HTMLImageElement.prototype, 'src', setter)
+            return
+          }
+          setter.set.call(this, value)
+        },
+      })
+    })
+    await input.setInputFiles({ name: 'extra.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('held') })
+    await button('取消本次读取').waitFor()
+    await capture('reading')
+    await button('取消本次读取').click()
+    assert.equal(await title(1).inputValue(), '第一张 · 留给冬天')
+    assert(await button(/保存为私密草稿.*48/).isEnabled())
+    await range.selectOption('1')
+    assert.equal(await title(25).inputValue(), '午后的窗台')
+    await button('取消').click()
+    assert.equal(calls.length, 0)
+    assert.equal(claims.length, 0)
   }
 
   try {
@@ -256,6 +388,7 @@ async function exercise(w, h) {
     await p.mouse.up()
     await dialog.waitFor()
     await button('取消').click()
+    await groupedSelection()
     await add(0, 4)
     await rows.nth(1).locator('input[type=text],input:not([type])').fill('雨后的院子')
     await button(/保存为私密草稿/).click()
@@ -276,6 +409,30 @@ async function exercise(w, h) {
     assert.equal(await rows.last().locator('input:not([type])').inputValue(), '2026-12-24 · 04')
     assert(!(await p.getByText('NOT_FOR_THE_BROWSER').count()))
     await capture('halt')
+    await p.evaluate((block) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          async writeText(value) {
+            if (block) throw Error('unavailable')
+            window.safeNote = value
+          },
+        },
+      })
+    }, w === 320)
+    await button('复制排查信息').click()
+    if (w !== 320) await button('已复制排查信息').waitFor()
+    const note =
+      w === 320
+        ? await report.getByLabel('排查信息', { exact: true }).inputValue()
+        : await p.evaluate(() => window.safeNote)
+    assert.match(note, /缩略图.*HTTP 502/)
+    assert.match(note, /已保存 1，重复 0，失败 1，未开始 2/)
+    assert.doesNotMatch(note, /雨后的院子|演示相片|mock-admin|NOT_FOR_THE_BROWSER|print-2|https?:|blob:/)
+    assert.equal(
+      Date.parse(note.split('\n')[1]),
+      Date.parse(await report.locator('time').getAttribute('datetime')),
+    )
     problem = 'busy'
     await button(/继续上传/).click()
     await dialog
@@ -295,7 +452,23 @@ async function exercise(w, h) {
     assert.equal(saved[1].data.title, '雨后的院子')
     assert.equal(claims.length, 2)
     assert.equal(await rows.count(), 2)
+    assert.equal(await report.locator('.adm-upload-help').count(), 0)
     await capture('pause')
+    // Two of the original four left the queue. Check a new selection is
+    // numbered 05 and never overwrites the retained third or fourth title.
+    const extra = await p.evaluate(
+      () => document.createElement('canvas').toDataURL('image/png').split(',')[1],
+    )
+    await dialog
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'cosmos.png', mimeType: 'image/png', buffer: Buffer.from(extra, 'base64') })
+    const fifth = rows.last().locator('input:not([type])')
+    await report.getByText(/又添加了 1 张.*待传 3 张/).waitFor()
+    assert.equal(await fifth.getAttribute('placeholder'), '2026-12-24 · 05')
+    assert.equal(await rows.nth(1).locator('input:not([type])').inputValue(), '2026-12-24 · 04')
+    await button('移除 cosmos.png').click()
+    assert.equal(await rows.count(), 2)
+    assert.equal(await report.getByText(/待传 3 张/).count(), 0)
     problem = 'healthy'
     await button(/继续上传/).click()
     await dialog.waitFor({ state: 'detached' })
@@ -341,6 +514,23 @@ async function exercise(w, h) {
     assert.equal(saved.length, 5)
     assert.equal(saved[1].data.title, '雨后的院子')
     await button('完成').click()
+    const grid = p.locator('.adm-grid .adm-item')
+    const titles = () => grid.locator('strong').allTextContents()
+    const search = p.getByLabel('搜索照片')
+    await search.fill('雨后的院子')
+    await button('只看这批').click()
+    assert.deepEqual(
+      await titles(),
+      saved.slice(0, 4).map((r) => r.data.title),
+    )
+    assert.equal(await search.inputValue(), '')
+    assert.equal(await p.locator('.adm-batch small').textContent(), '新增 0 张 · 已在库 4 张')
+    assert.equal(await p.getByLabel('筛选公开状态').count(), 0)
+    await grid.first().getByRole('checkbox').check()
+    await button('返回照片库').click()
+    assert.equal(await p.locator('.adm-bulk').count(), 0)
+    assert.equal(await search.inputValue(), '雨后的院子')
+    assert.deepEqual(await titles(), ['雨后的院子'])
     // Replay a real mixed selection. Duplicates are free to skip, then
     // stop on the first saved new photograph with all original titles.
     await add(3, 4)
@@ -371,8 +561,87 @@ async function exercise(w, h) {
     assert.equal(saved[6].data.title, '2026-12-24 · 04')
     assert.equal(saved.length, 7)
     assert.equal(calls.length, priorWrites + 10)
+    await button('只看这批').click()
+    assert.deepEqual(
+      await titles(),
+      saved.slice(3).map((r) => r.data.title),
+    )
+    assert.equal(await p.locator('.adm-batch small').textContent(), '新增 2 张 · 已在库 2 张')
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll('.adm-grid img')].every(
+        (im) => im.src.startsWith('blob:') && im.naturalWidth > 0,
+      ),
+    )
+    if (process.env.UPLOAD_CAPTURE) {
+      await p.locator('.adm-toast').waitFor({ state: 'detached' })
+      await p.screenshot({
+        path: join(process.env.UPLOAD_CAPTURE, 'upload-' + engine + '-' + w + '-batch.png'),
+      })
+    }
+    // The admin snapshot takes priority if a collaborator publishes a
+    // draft or moves one to the trash during the review.
+    await grid.first().getByRole('checkbox').check()
+    await p.locator('.adm-bulk').waitFor()
+    movedAway = true
+    await button('刷新').click()
+    await p.getByText('这批私密草稿 · 2 张').waitFor()
+    assert.equal(await p.locator('.adm-bulk').count(), 0)
+    assert.equal(await p.locator('.adm-batch small').textContent(), '新增 2 张 · 已在库 0 张')
+    assert.deepEqual(
+      await titles(),
+      saved.slice(5).map((r) => r.data.title),
+    )
+    await button('返回照片库').click()
+    assert.equal(await search.inputValue(), '雨后的院子')
+    await p.reload()
+    await button('批量上传').waitFor()
+    assert.equal(await p.locator('.adm-batch').count(), 0)
+    assert.equal(calls.length, priorWrites + 10)
     assert.deepEqual(errors, [])
     console.log(engine, w, 'denied, no duplicate uploads, metering and recovery passed')
+
+    // Close the picker at a real 502 boundary and discard the entire JS
+    // session. Select the same files again with fresh local IDs. One draft
+    // already exists, another has two verified files, the last is untouched.
+    problem = 'partial'
+    await add(6, 3)
+    await rows.nth(1).locator('input:not([type])').fill('还没有保存')
+    await button(/保存为私密草稿/).click()
+    await report.waitFor()
+    assert.match(await report.innerText(), /重复 1 张.*失败 1 张.*未开始 1 张.*缩略图.*HTTP 502/s)
+    assert.equal(files.get('print-8').size, 2)
+    assert.equal(saved.length, 7)
+    const interruptedAt = calls.length
+    p.once('dialog', (d) => d.accept())
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await p.reload()
+    problem = 'healthy'
+    await add(6, 3)
+    const restored = rows.nth(1).locator('input:not([type])')
+    assert.equal(await restored.inputValue(), '')
+    await restored.fill('重新选中的照片')
+    await dialog.getByLabel(/先传一张新照片/).check()
+    await button('先传一张').click()
+    await dialog.getByText(/已按你的选择暂停/).waitFor()
+    assert.deepEqual(
+      calls.slice(interruptedAt).map(([key, name]) => [key, name]),
+      [
+        ['print-8', 'thumb'],
+        ['print-8', 'focus'],
+        ['print-8', 'ambient'],
+      ],
+    )
+    assert.equal(saved[7].data.title, '重新选中的照片')
+    await button(/继续上传/).click()
+    await dialog.waitFor({ state: 'detached' })
+    await button('只看这批').click()
+    assert.equal(await p.locator('.adm-batch small').textContent(), '新增 2 张 · 已在库 1 张')
+    assert.equal(saved.length, 9)
+    assert.equal(calls.length, interruptedAt + 8)
+    assert.deepEqual(errors, [])
+    console.log(engine, w, 'fresh picker after reload only sends missing files')
   } catch (e) {
     console.log('errors', errors.slice(0, 3), 'activity', calls.slice(-3))
     if (process.env.UPLOAD_CAPTURE)

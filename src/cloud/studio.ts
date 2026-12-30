@@ -196,7 +196,8 @@ export async function saveBatch(
         : await uploadOne(item, people, undefined, update)
       if (migration) await keepOriginal(item.src, result.checksum)
       const existing = studio.rows.get('photo:' + item.id)
-      if (result.duplicate || (existing && existing.checksum === result.checksum)) {
+      const duplicate = result.duplicate || existing?.checksum === result.checksum
+      if (duplicate) {
         const where = { trash: '回收站', draft: '草稿', published: '已发布', unpublished: '已撤回' }[
           result.duplicateState ?? (existing?.deleted_at ? 'trash' : 'draft')
         ]
@@ -204,12 +205,15 @@ export async function saveBatch(
       } else {
         report.saved++
       }
+      if (!migration && (!result.duplicate || result.duplicateState === 'draft'))
+        (report.drafts ??= []).push({ id: result.id, origin: duplicate ? 'existing' : 'new' })
       if (!item.deleted && result.duplicateState !== 'trash') mapping.set(item.id, result.id)
     } catch (error) {
       report.failed.push({ id: item.id, message: chineseError(error) })
       if (!migration && error instanceof UploadStop) {
         report.queued = uploads.length - i - 1
         report.stopped = 'service'
+        report.stoppedAt = new Date().toISOString()
         break
       }
     }

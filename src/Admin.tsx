@@ -20,9 +20,10 @@ import {
   X,
 } from 'lucide-react'
 import { refreshAdmin, save, signOut, useAdminLibrary as useLibrary } from './store'
-import type { Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
+import type { DraftOrigin, Person, Photo, Settings, TrashReview, Upload, UploadReport } from './types'
 import AdminImage from './AdminImage'
-import { uploadRun, UploadProgress } from './UploadProgress'
+import { previewQueue, readPicture, UploadPreview } from './UploadPreview'
+import { uploadRun, UploadProgress, UploadHelp } from './UploadProgress'
 import { useTrial } from './coverTrial/useTrial'
 import Transfer from './Transfer'
 import FilmStudio from './FilmStudio'
@@ -440,48 +441,14 @@ function exifReader(signal: AbortSignal) {
   return Promise.race([import('exifr').catch(() => undefined), canceled])
 }
 
-async function thumbnail(file: File, signal: AbortSignal) {
-  const url = URL.createObjectURL(file)
-  const img = new Image()
-  const release = () => {
-    img.removeAttribute('src')
-    URL.revokeObjectURL(url)
-  }
-  signal.addEventListener('abort', release, { once: true })
-  try {
-    img.src = url
-    await img.decode()
-    signal.throwIfAborted()
-    const width = img.naturalWidth,
-      height = img.naturalHeight
-    const ratio = Math.min(1, 720 / Math.max(width, height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(width * ratio))
-    canvas.height = Math.max(1, Math.round(height * ratio))
-    const ctx = canvas.getContext('2d')!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    const thumb = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('无法生成缩略图'))),
-        'image/webp',
-        0.84,
-      ),
-    )
-    return { thumb, width, height }
-  } finally {
-    signal.removeEventListener('abort', release)
-    if (!signal.aborted) release()
-  }
-}
-
 async function prepare(
   file: File,
   signal: AbortSignal,
   reader: ReturnType<typeof exifReader>,
+  cloud: boolean,
 ): Promise<Upload> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('不支持的格式')
-  const { thumb, width, height } = await thumbnail(file, signal)
+  const { thumb, width, height } = await readPicture(file, signal, cloud ? 'measure' : 'local')
   const exif = await reader
   signal.throwIfAborted()
   const info = await exif
@@ -516,13 +483,42 @@ async function prepare(
   }
 }
 
-type Pending = Upload & { preview: string }
+type Pending = Upload & { ordinal?: number }
+const groupSize = 24
 function UploadPhotos(form: FormProps) {
   const { cloud, people } = useLibrary()
   const input = useRef<HTMLInputElement>(null)
-  const previews = useRef(new Set<string>())
+  const queue = useMemo(previewQueue, [])
   const reading = useRef<AbortController>(null)
   const [files, setFiles] = useState<Pending[]>([])
+  // Keep the serial of every attempted row, even if earlier rows left
+  // the queue. Appended photos start after the last reserved serial.
+  const [lastNumber, setLastNumber] = useState(0)
+  const firstNew = files.findIndex((f) => f.ordinal == null)
+  const appended = firstNew < 0 ? 0 : files.length - firstNew
+  const ordinalAt = (i: number) => files[i].ordinal ?? lastNumber + i - firstNew + 1
+  const suffix = (i: number) => ' · ' + String(ordinalAt(i)).padStart(2, '0')
+  const [section, setSection] = useState(0)
+  const groups = Math.ceil(files.length / groupSize)
+  const current = Math.min(section, Math.max(0, groups - 1))
+  const start = current * groupSize
+  const content = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const jump = useRef(false)
+  function turnTo(group: number) {
+    jump.current = true
+    setSection(group)
+  }
+  useLayoutEffect(() => {
+    if (jump.current && list.current && content.current) {
+      const body = content.current
+      body.scrollTop +=
+        list.current.getBoundingClientRect().top -
+        body.getBoundingClientRect().top -
+        parseFloat(getComputedStyle(body).paddingTop)
+    }
+    jump.current = false
+  }, [current])
   const [category, setCategory] = useState('teacher')
   const [child, setChild] = useState<string | null>('')
   const [roles, setRoles] = useState<Roles>({})
@@ -534,7 +530,6 @@ function UploadPhotos(form: FormProps) {
   // If navigation dismantles this screen, finish only the current photo.
   useEffect(() => () => run?.pause(), [run])
   const issues = useMemo(() => new Map(result?.failed.map((item) => [item.id, item.message])), [result])
-  const content = useRef<HTMLDivElement>(null)
   const started = useRef(false)
   const hasQueue = cloud && files.length > 0 && started.current
   const close = () => {
@@ -563,7 +558,7 @@ function UploadPhotos(form: FormProps) {
   const invalidName =
     cloud && newName != null && (!newName.trim() || people.some((p) => p.name === newName.trim()))
   const [date, setDate] = useState('')
-  const [progress, setProgress] = useState('')
+  const [progress, setProgress] = useState<{ position: number; total: number }>()
   const [failed, setFailed] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
   const busy = form.busy || !!progress || !!run
@@ -590,38 +585,46 @@ function UploadPhotos(form: FormProps) {
     setCreatedName('')
   }, [createdName, people, category, newName])
 
-  useLayoutEffect(() => {
-    const urls = previews.current
-    return () => {
-      reading.current?.abort()
-      urls.forEach((url) => URL.revokeObjectURL(url))
-      urls.clear()
-    }
-  }, [])
+  useLayoutEffect(() => () => reading.current?.abort(), [])
 
   async function read(selected: File[]) {
     if (busy || reading.current || !selected.length) return
     reading.current = new AbortController()
     const { signal } = reading.current
     const reader = exifReader(signal)
-    setResult(undefined)
+    // Build the selection off-screen. A cancelled addition must leave the
+    // previously edited batch (including its failure receipts) intact.
+    const incoming: Upload[] = []
     const errors: string[] = []
+    let refresh = 0
     for (let i = 0; i < selected.length; i++) {
-      setProgress('读取照片 ' + (i + 1) + ' / ' + selected.length)
+      const now = performance.now()
+      if (now >= refresh) {
+        setProgress({ position: i + 1, total: selected.length })
+        refresh = now + 120
+      }
       try {
-        const item = await prepare(selected[i], signal, reader)
+        const item = await prepare(selected[i], signal, reader, cloud)
         if (signal.aborted) return
-        const preview = URL.createObjectURL(item.thumb)
-        previews.current.add(preview)
-        setFiles((old) => [...old, { ...item, preview, title: cloud ? '' : item.title }])
+        incoming.push(cloud ? { ...item, title: '' } : item)
       } catch {
         if (signal.aborted) return
         errors.push(selected[i].name)
       }
     }
+    if (incoming.length) {
+      if (!files.length) setResult(undefined)
+      setFiles((old) => [...old, ...incoming])
+    }
     reading.current = null
-    setProgress('')
+    setProgress(undefined)
     setFailed(errors)
+  }
+
+  function cancelReading() {
+    reading.current?.abort()
+    reading.current = null
+    setProgress(undefined)
   }
 
   return (
@@ -630,11 +633,11 @@ function UploadPhotos(form: FormProps) {
         onSubmit={(e) => {
           e.preventDefault()
           if (!files.length || busy || invalidName || (missing && !date)) return
-          const uploads = files.map(({ preview, ...f }, i) => ({
+          const uploads = files.map(({ ordinal, ...f }, i) => ({
             ...f,
             date: f.date || date,
             child: (cloud ? newName : child)?.trim() ?? '',
-            title: f.title.trim() || (f.date || date) + ' · ' + String(i + 1).padStart(2, '0'),
+            title: f.title.trim() || (f.date || date) + suffix(i),
             category: category as Photo['category'],
             ...roles,
           }))
@@ -650,10 +653,12 @@ function UploadPhotos(form: FormProps) {
           form
             .commit(
               { uploads, control: job.control, onProgress: job.completed },
-              '已保存 ' + uploads.length + ' 张私密草稿',
+              '本轮新增 ' + uploads.length + ' 张私密草稿',
               (report) => {
                 if (!report || (!report.failed.length && !report.duplicates.length && !report.queued))
                   return false
+                setSection(0)
+                setLastNumber(lastNumber + appended)
                 setResult(report)
                 if (report.saved && newName) setCreatedName(newName.trim())
                 const failedIds = new Set(report.failed.map((issue) => issue.id))
@@ -661,9 +666,8 @@ function UploadPhotos(form: FormProps) {
                 const next = uploads.length - (report.queued ?? 0)
                 setFiles(
                   files.flatMap((f, i) => {
-                    if (failedIds.has(f.id) || i >= next) return [{ ...f, title: uploads[i].title }]
-                    URL.revokeObjectURL(f.preview)
-                    previews.current.delete(f.preview)
+                    if (failedIds.has(f.id) || i >= next)
+                      return [{ ...f, ordinal: ordinalAt(i), title: uploads[i].title }]
                     return []
                   }),
                 )
@@ -704,7 +708,7 @@ function UploadPhotos(form: FormProps) {
             {progress || run ? (
               <>
                 <LoaderCircle className="adm-spinner" />
-                {progress || '正在保存私密草稿'}
+                {progress ? '正在准备预览' : '正在保存私密草稿'}
               </>
             ) : (
               <>
@@ -740,11 +744,17 @@ function UploadPhotos(form: FormProps) {
               ) : (
                 result.duplicates.map((message, i) => <p key={i}>{message}</p>)
               )}
+              {appended > 0 && (
+                <p>
+                  上轮结束后又添加了 {appended} 张，当前共待传 {files.length} 张。
+                </p>
+              )}
               {files.length > 0 &&
                 (result.stopped ? (
                   <>
                     {result.stopped === 'service' && <p role="alert">{result.failed.at(-1)?.message}</p>}
                     <p>请保留这个窗口。继续时会先查重，只补缺少的文件。</p>
+                    {result.stopped === 'service' && <UploadHelp report={result} />}
                   </>
                 ) : (
                   <p role="alert">失败的照片仍在下方，可直接重试。</p>
@@ -782,66 +792,119 @@ function UploadPhotos(form: FormProps) {
                   </label>
                 )}
               </div>
-              <div>
-                {files.map((f, i) => (
-                  <div key={f.id} className="adm-file">
-                    <img alt="" src={f.preview} loading="lazy" />
-                    {cloud ? (
-                      <div className="adm-upload-title">
-                        <input
-                          aria-label={'第 ' + (i + 1) + ' 张照片标题'}
-                          maxLength={50}
-                          disabled={busy}
-                          placeholder={
-                            (f.date || date || '拍摄日期') + ' · ' + String(i + 1).padStart(2, '0')
-                          }
-                          value={f.title}
-                          onChange={(e) =>
-                            setFiles(files.map((x) => (x.id === f.id ? { ...f, title: e.target.value } : x)))
-                          }
-                        />
-                        <small>{f.src.name}</small>
-                        {issues.has(f.id) ? (
-                          <p className="upload-issue">{issues.get(f.id)}</p>
-                        ) : (
-                          !!result?.queued && <small>还未上传</small>
-                        )}
-                      </div>
-                    ) : (
-                      <span>{f.title}</span>
-                    )}
-                    <input
-                      type="date"
-                      min="0001-01-01"
-                      max="9999-12-31"
-                      disabled={busy}
-                      aria-label={(f.title || f.src.name) + ' 的拍摄日期'}
-                      value={f.date || date}
-                      onChange={(e) =>
-                        setFiles(
-                          files.map((item) => (item.id === f.id ? { ...f, date: e.target.value } : item)),
-                        )
-                      }
-                    />
+              <div ref={list}>
+                {groups > 1 && (
+                  <div className="adm-group" role="group" aria-label="分组预览">
+                    <span>预览</span>
                     <button
                       type="button"
-                      aria-label={'移除 ' + (f.title || f.src.name)}
-                      disabled={busy}
-                      onClick={() => {
-                        URL.revokeObjectURL(f.preview)
-                        previews.current.delete(f.preview)
-                        setFiles(files.filter((item) => f.id !== item.id))
-                      }}
+                      disabled={current === 0}
+                      aria-label="上一组照片"
+                      onClick={() => turnTo(current - 1)}
                     >
-                      <X />
+                      <ChevronLeft />
+                    </button>
+                    <select
+                      aria-label="预览范围"
+                      value={current}
+                      onChange={(e) => turnTo(Number(e.target.value))}
+                    >
+                      {Array.from({ length: groups }, (_, group) => (
+                        <option key={group} value={group}>
+                          {group * groupSize + 1}–{Math.min(files.length, (group + 1) * groupSize)} 张
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={current + 1 >= groups}
+                      aria-label="下一组照片"
+                      onClick={() => turnTo(current + 1)}
+                    >
+                      <ChevronRight />
                     </button>
                   </div>
-                ))}
+                )}
+                {files.slice(start, start + groupSize).map((f, offset) => {
+                  const i = start + offset
+                  return (
+                    <div key={f.id} className="adm-file">
+                      <UploadPreview
+                        source={f.thumb}
+                        width={f.width}
+                        height={f.height}
+                        queue={queue}
+                        busy={busy}
+                      />
+                      {cloud ? (
+                        <div className="adm-upload-title">
+                          <input
+                            aria-label={'第 ' + (i + 1) + ' 张照片标题'}
+                            maxLength={50}
+                            disabled={busy}
+                            placeholder={(f.date || date || '拍摄日期') + suffix(i)}
+                            value={f.title}
+                            onChange={(e) =>
+                              setFiles(
+                                files.map((x) => (x.id === f.id ? { ...f, title: e.target.value } : x)),
+                              )
+                            }
+                          />
+                          <small>{f.src.name}</small>
+                          {issues.has(f.id) ? (
+                            <p className="upload-issue">{issues.get(f.id)}</p>
+                          ) : (
+                            !!result?.queued && <small>还未上传</small>
+                          )}
+                        </div>
+                      ) : (
+                        <span>{f.title}</span>
+                      )}
+                      <input
+                        type="date"
+                        min="0001-01-01"
+                        max="9999-12-31"
+                        disabled={busy}
+                        aria-label={(f.title || f.src.name) + ' 的拍摄日期'}
+                        value={f.date || date}
+                        onChange={(e) =>
+                          setFiles(
+                            files.map((item) => (item.id === f.id ? { ...f, date: e.target.value } : item)),
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        aria-label={'移除 ' + (f.title || f.src.name)}
+                        disabled={busy}
+                        onClick={() => {
+                          setSection(Math.min(current, Math.floor(Math.max(0, files.length - 2) / groupSize)))
+                          setFiles(files.filter((item) => f.id !== item.id))
+                        }}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             </>
           )}
         </div>
-        {run ? (
+        {progress ? (
+          <footer className="adm-transfer">
+            <div>
+              <b>
+                读取照片 {progress.position} / {progress.total}
+              </b>
+              <progress aria-label="读取进度" value={progress.position - 1} max={progress.total} />
+              <small>仅在本机准备预览</small>
+            </div>
+            <button type="button" className="adm-btn" onClick={cancelReading}>
+              取消本次读取
+            </button>
+          </footer>
+        ) : run ? (
           <UploadProgress run={run} />
         ) : result && !files.length ? (
           <footer>
@@ -859,7 +922,7 @@ function UploadPhotos(form: FormProps) {
               cloud && oneNew && files.length > 1
                 ? '先传一张'
                 : (cloud
-                    ? result?.stopped && result.queued
+                    ? result && (appended || result.queued)
                       ? '继续上传'
                       : result?.failed.length
                         ? '重试失败项'
@@ -893,14 +956,20 @@ function searchText(p: Photo) {
     .toLowerCase()
 }
 
+type DraftBatch = ReadonlyMap<string, DraftOrigin>
+type LibraryView = { q: string; status: string; date: string; category: string; page: number }
+const allPhotos: LibraryView = { q: '', status: '', date: '', category: '', page: 0 }
+
 function Catalogue({
   photos,
+  recent,
   checked,
   onCheck,
   onOpen,
   selecting = false,
 }: {
   photos: Photo[]
+  recent?: DraftBatch
   checked: string[]
   onCheck: (ids: string[]) => void
   onOpen: (p: Photo) => void
@@ -908,13 +977,33 @@ function Catalogue({
 }) {
   const { cloud } = useLibrary()
   const catalogue = useId()
-  const [q, setQ] = useState('')
-  const [status, setStatus] = useState('')
-  const [date, setDate] = useState('')
-  const [category, setCategory] = useState('')
-  const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
-  const ordered = useMemo(() => photos.slice().sort((a, b) => b.date.localeCompare(a.date)), [photos])
+  const [library, browse] = useState(allPhotos)
+  const [review, setReview] = useState<{ receipt: DraftBatch; view: LibraryView }>()
+  const reviewing = !!review && review.receipt === recent
+  const view = reviewing ? review.view : library
+  const { q, status, date, category, page } = view
+  // A receipt can suggest an ID, never a title, preview, or status. Always
+  // resolve against the current admin snapshot and retain the upload order.
+  const batch = useMemo(() => {
+    if (!recent?.size) return []
+    const byId = new Map(photos.map((p) => [p.id, p]))
+    const visible: Photo[] = []
+    for (const id of recent.keys()) {
+      const p = byId.get(id)
+      if (p?.cloud && p.pending && !p.deleted && !p.published) visible.push(p)
+    }
+    return visible
+  }, [photos, recent])
+  const newlySaved = batch.filter((p) => recent?.get(p.id) === 'new').length
+  const ordered = useMemo(
+    () => (reviewing ? batch : photos.slice().sort((a, b) => b.date.localeCompare(a.date))),
+    [photos, reviewing, batch],
+  )
+  function switchView() {
+    setReview(!reviewing && recent ? { receipt: recent, view: allPhotos } : undefined)
+    onCheck([])
+  }
   const term = q.trim().toLowerCase()
   const searching = !!term
   const text = useMemo(() => (searching ? ordered.map(searchText) : null), [ordered, searching])
@@ -931,8 +1020,15 @@ function Catalogue({
   const pages = Math.ceil(results.length / pageSize)
   const current = Math.min(page, Math.max(0, pages - 1))
   const shown = results.slice(current * pageSize, (current + 1) * pageSize)
-  function go(next: number) {
-    setPage(next)
+  // A restored tab can receive a newer snapshot without remounting the
+  // catalogue. Never act on a now-invisible selection.
+  useLayoutEffect(() => {
+    if (!selecting && checked.some((id) => !shown.some((p) => p.id === id))) onCheck([])
+  }, [selecting, checked, shown, onCheck])
+  function go(next: number, filters?: Partial<LibraryView>) {
+    const updated = { ...view, ...filters, page: next }
+    if (reviewing) setReview({ receipt: review.receipt, view: updated })
+    else browse(updated)
     onCheck([])
     top.current?.scrollIntoView({ block: 'nearest' })
   }
@@ -954,6 +1050,25 @@ function Catalogue({
   )
   return (
     <>
+      {(batch.length > 0 || reviewing) && (
+        <div className="adm-batch" data-reviewing={reviewing || undefined}>
+          <span>
+            <Check aria-hidden />
+            <span className="adm-batch-count">
+              <b>这批私密草稿 · {batch.length} 张</b>
+              {!!batch.length && (
+                <small>
+                  新增 {newlySaved} 张 · 已在库 {batch.length - newlySaved} 张
+                </small>
+              )}
+            </span>
+          </span>
+          <button type="button" onClick={switchView}>
+            {reviewing ? '返回照片库' : '只看这批'}
+            <ChevronRight aria-hidden />
+          </button>
+        </div>
+      )}
       <div className="adm-controls" ref={top}>
         <div className="adm-search">
           <Search />
@@ -962,20 +1077,10 @@ function Catalogue({
             placeholder="搜索标题、化名或说明"
             aria-label="搜索照片"
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              go(0)
-            }}
+            onChange={(e) => go(0, { q: e.target.value })}
           />
         </div>
-        <select
-          aria-label="筛选分类"
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value)
-            go(0)
-          }}
-        >
+        <select aria-label="筛选分类" value={category} onChange={(e) => go(0, { category: e.target.value })}>
           <option value="">全部分类</option>
           <option value="teacher">我的镜头</option>
           <option value="kids">小小摄影师</option>
@@ -984,19 +1089,13 @@ function Catalogue({
           aria-label="筛选拍摄日期"
           type="date"
           value={date}
-          onChange={(e) => {
-            setDate(e.target.value)
-            go(0)
-          }}
+          onChange={(e) => go(0, { date: e.target.value })}
         />
-        {cloud && !photos[0]?.deleted && (
+        {cloud && !reviewing && !photos[0]?.deleted && (
           <select
             aria-label="筛选公开状态"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              go(0)
-            }}
+            onChange={(e) => go(0, { status: e.target.value })}
           >
             <option value="">全部状态</option>
             <option>私密草稿</option>
@@ -1005,16 +1104,7 @@ function Catalogue({
           </select>
         )}
         {(date || q || category || status) && (
-          <button
-            type="button"
-            onClick={() => {
-              setDate('')
-              setQ('')
-              setStatus('')
-              setCategory('')
-              go(0)
-            }}
-          >
+          <button type="button" onClick={() => go(0, allPhotos)}>
             清除筛选
           </button>
         )}
@@ -1075,7 +1165,11 @@ function Catalogue({
       {!shown.length && (
         <div className="adm-empty">
           <Images />
-          {photos.length ? '没有符合条件的照片' : '这里还没有照片'}
+          {reviewing && !batch.length
+            ? '这批照片中已没有私密草稿'
+            : photos.length
+              ? '没有符合条件的照片'
+              : '这里还没有照片'}
         </div>
       )}
     </>
@@ -1661,6 +1755,9 @@ export default function Admin() {
     }
   }, [showMove])
   const [bin, setBin] = useState(false)
+  // A new picker starts a batch. Resuming from a pause or failure keeps it.
+  const batch = useRef(new Map<string, DraftOrigin>())
+  const [recent, remember] = useState<DraftBatch>()
   const [checked, setChecked] = useState<string[]>([])
   const [modal, setModal] = useState<Modal | null>(null)
   const [focus, setFocus] = useState<Photo[]>([])
@@ -1679,6 +1776,7 @@ export default function Admin() {
     setNotice('')
     setFocus(items)
     setError('')
+    if (type === 'upload') batch.current.clear()
     setModal(type)
   }
   const commit: Commit = async (change, message, keepOpen) => {
@@ -1687,6 +1785,13 @@ export default function Admin() {
     setError('')
     try {
       const result = await save(change)
+      if ('uploads' in change && result) {
+        for (const { id, origin } of result.drafts ?? []) {
+          // Re-picking the same file inside the open picker counts once.
+          if (!batch.current.has(id)) batch.current.set(id, origin)
+        }
+        remember(batch.current.size ? new Map(batch.current) : undefined)
+      }
       setChecked([])
       if ('uploads' in change || 'reset' in change) setBin(false)
       if (keepOpen?.(result)) return
@@ -1856,6 +1961,7 @@ export default function Admin() {
           <Catalogue
             key={String(bin)}
             photos={list}
+            recent={bin ? undefined : recent}
             checked={checked}
             onCheck={setChecked}
             onOpen={(p) => show(bin ? 'restore' : 'edit', [p])}

@@ -149,6 +149,57 @@
   margin-left: auto;
   color: var(--ink);
 }
+.admin .adm-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 0 12px;
+  background: #f1efe6;
+  color: #494c3e;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.admin .adm-batch-count {
+  display: grid;
+  padding-block: 8px;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.admin .adm-batch-count b {
+  font-weight: 500;
+}
+.admin .adm-batch-count small {
+  font-size: 12px;
+  color: #565d4f;
+}
+.admin .adm-batch > span,
+.admin .adm-batch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.admin .adm-batch button {
+  font-weight: 500;
+  color: #844816;
+}
+.admin .adm-batch svg {
+  width: 16px;
+  height: 16px;
+}
+.admin .adm-batch[data-reviewing] {
+  background: #e8eee4;
+  color: #284935;
+}
+.admin .adm-batch[data-reviewing] button {
+  color: #2b533c;
+}
+.admin .adm-batch[data-reviewing] button svg {
+  rotate: 180deg;
+}
 .admin .adm-controls {
   display: flex;
   align-items: center;
@@ -173,6 +224,12 @@
 }
 .admin :is(input:not([type='checkbox'], [type='file']), select) {
   height: 42px;
+}
+.admin select:not([multiple]) {
+  /* WebKit aligns the native menu inside the content box. Vertical
+     padding clips the chosen value when the type scales to 16px. */
+  padding-block: 0;
+  line-height: normal;
 }
 .admin input[type='date'] {
   width: 165px;
@@ -560,6 +617,25 @@ body:has(.admin dialog[open]) {
   font-size: 16px;
   margin-bottom: 4px;
 }
+.admin .adm-upload-help {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+  font-size: 13px;
+  color: #724528;
+  font-variant-numeric: tabular-nums;
+}
+.admin .adm-upload-help button {
+  min-height: 42px;
+  gap: 5px;
+  font-weight: 500;
+}
+.admin .adm-upload-help svg {
+  width: 15px;
+  height: 15px;
+}
 .admin .adm-report summary {
   padding: 4px 0;
   cursor: pointer;
@@ -705,6 +781,45 @@ body:has(.admin dialog[open]) {
 .admin .adm-drop small {
   font-size: 12px;
   color: var(--muted);
+}
+.admin .adm-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--paper);
+}
+.admin .adm-group span {
+  margin-right: auto;
+}
+.admin .adm-group button {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.admin .adm-fields .adm-group select {
+  margin: 0;
+  width: auto;
+  max-width: 54%;
+  font-variant-numeric: tabular-nums;
+}
+.admin .adm-body:has(.adm-group) {
+  scroll-padding-top: 58px;
+}
+@media (max-height: 420px) {
+  .admin .adm-group {
+    position: static;
+  }
+  .admin .adm-body:has(.adm-group) {
+    scroll-padding-top: 8px;
+  }
 }
 .admin .adm-file {
   display: grid;
@@ -1003,6 +1118,20 @@ body:has(.admin dialog[open]) {
   }
   .admin .adm-file button {
     grid-column: 3;
+  }
+}
+
+@media (max-width: 359px) {
+  .admin .adm-file {
+    grid-template-columns: 52px minmax(0, 1fr) 42px;
+    column-gap: 8px;
+  }
+  .admin .adm-file img {
+    width: 52px;
+    height: 52px;
+  }
+  .admin .adm-file input {
+    padding-inline: 6px;
   }
 }
 

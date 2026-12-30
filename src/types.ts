@@ -57,12 +57,16 @@ export type Edits = Partial<
     | 'creatorId'
   >
 >
+export type DraftOrigin = 'new' | 'existing'
 export type UploadReport = {
   saved: number
+  /** Newly saved or already-matched drafts for this private upload. */
+  drafts?: { id: string; origin: DraftOrigin }[]
   duplicates: string[]
   failed: { id: string; message: string }[]
   queued?: number
   stopped?: 'service' | 'pause'
+  stoppedAt?: string
 }
 export type UploadStage = (label: string, verified: number, parts: number) => void
 export type UploadControl = {
