@@ -36,7 +36,7 @@ LABELS = (
     'Through my eyes', 'Through their eyes', 'Little artists', 'Growing up',
     'The Memory Line', 'Dear future', 'Dear future,', 'To the future',
     # Screening, Matinee, Prism, Compare
-    'Little cinema', 'Paper plane', 'Childhood in motion', 'Kaleidoscope',
+    'Little cinema', 'Star Cinema', 'Paper plane', 'Childhood in motion', 'Kaleidoscope',
     'Double exposure', 'Childhood by the sea',
     # Day
     'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',

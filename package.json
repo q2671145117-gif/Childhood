@@ -21,6 +21,7 @@
     "test:matinee": "node tests/matinee.mjs",
     "test:pick-range": "node tests/pick-range.mjs",
     "test:meadow": "node tests/meadow.mjs",
+    "test:playbill": "node tests/playbill.mjs",
     "test:ribbon": "node tests/ribbon.mjs",
     "test:screening-motion": "node tests/screening-motion.mjs",
     "test:film-lab": "node tests/film-lab.mjs",

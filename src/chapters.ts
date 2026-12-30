@@ -48,7 +48,11 @@ export const routes = [
 ]
 
 export function ways(room: string) {
-  if (!room) return [{ path: '#/map', label: '童年漫游图', description: '点亮海边的六个去处' }]
+  if (!room)
+    return [
+      { path: '#/map', label: '童年漫游图', description: '点亮海边的六个去处' },
+      { path: '#/screening', label: '放映室', description: '挑一场电影，或自己选片' },
+    ]
   if (room === 'teacher') return teacherModes
   if (room === 'kids') return childrenModes
   if (room === 'dates') return dateModes

@@ -3,6 +3,10 @@ import type { Photo } from './types'
 
 // This is a temporary edit made by a visitor. Keep only ordered identifiers
 // in this document. No browser storage, history, analytics or share tokens.
+export function selectable(p: Photo) {
+  return !p.homeOnly && !p.deleted && !p.pending && (!p.cloud || !!p.published)
+}
+
 type Watcher = () => void
 export function selectionTray() {
   const empty: readonly string[] = []
@@ -43,11 +47,7 @@ export function selectionTray() {
       // identifier. An actual empty catalogue withdraws every print.
       const before = read()
       if (photos) {
-        const ids = new Set(
-          photos
-            .filter((p) => !p.homeOnly && !p.deleted && !p.pending && (!p.cloud || p.published))
-            .map((p) => p.id),
-        )
+        const ids = new Set(photos.filter(selectable).map((p) => p.id))
         allowed = ids
         const kept = order.filter((id) => ids.has(id))
         if (kept.length !== order.length) return change(kept)

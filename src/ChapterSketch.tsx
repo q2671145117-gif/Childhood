@@ -43,6 +43,25 @@ function Print({
 
 function lines(scene: string) {
   switch (scene) {
+    case 'screening':
+      return (
+        <>
+          <path d="M24 23 59 6v31L24 27z" fill="#ffdf86" stroke="none" opacity=".72" />
+          <rect x="31" y="6" width="30" height="28" rx="1" fill={paper} />
+          <path d="M31 25q6-7 14-6t16-6v20H31z" fill={water} stroke="none" />
+          <path d="M28 5h35M28 35h35M12 30l-5 10m9-10 7 10M16 32v7" />
+          <circle className="ink-sway" cx="52" cy="13" r="4" fill={sun} stroke="none" />
+          <rect x="4" y="19" width="19" height="12" rx="2" fill={ink} />
+          <path d="m22 23 5-2v8l-5-2z" fill={sun} />
+          {[8, 19].map((x) => (
+            <g key={x} className="ink-orbit">
+              <circle cx={x} cy="14" r="5" fill={paper} />
+              <path d={'M' + (x - 3) + ' 14h6m-3-3v6'} />
+            </g>
+          ))}
+          <path d="M38 31q2-8 7-10t2-7q10 5 0 10l-5 7" fill={paper} stroke="none" />
+        </>
+      )
     case 'map':
       return (
         <>

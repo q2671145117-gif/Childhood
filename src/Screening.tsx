@@ -5,7 +5,7 @@ import { Proof } from './Proof'
 import { soundOutlet } from './Sound'
 import { useFullView } from './useFullView'
 import { cue } from './cue'
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -39,6 +39,8 @@ import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
 import { Presentation, sceneStyle } from './scene'
 import './screening.css'
+import { programmes, type Reel } from './bill/lineup'
+import { Playbill } from './bill/Playbill'
 
 const intervals = [3, 6.5, 10, 15]
 
@@ -357,23 +359,36 @@ function Continue({ empty = false }: { empty?: boolean }) {
   )
 }
 
-function EmptyScreen() {
+type Choices = {
+  catalog: GalleryProps['photos']
+  roll: number
+  initial?: Reel['scene']
+  run: (film: Reel) => void
+}
+function EmptyScreen({ catalog, roll, initial, run }: Choices) {
+  const list = useMemo(() => programmes(catalog, roll), [catalog, roll])
   return (
     <div className="screen-empty">
       <Beam />
-      <div className="screen-leader">
-        <span className="leader-star" aria-hidden>
-          <svg viewBox="0 0 104 104" fill="none" stroke="currentColor">
-            <circle cx="52" cy="52" r="40" strokeWidth="1.1" strokeDasharray="1 4" />
-            <path d="M52 1v17m0 68v17M1 52h17m68 0h17" />
-            <path d="M20 31A38 38 0 0 1 76 23M87 66A38 38 0 0 1 30 83" strokeWidth="1.5" />
-          </svg>
-          <Star lit />
-        </span>
-        <p>看原幅时，点亮星星</p>
-        <p>把喜欢的照片，放在一起看。</p>
-        <Continue empty />
-      </div>
+      {list.length ? (
+        <Playbill list={list} initial={initial} run={run}>
+          <Continue empty />
+        </Playbill>
+      ) : (
+        <div className="screen-leader">
+          <span className="leader-star" aria-hidden>
+            <svg viewBox="0 0 104 104" fill="none" stroke="currentColor">
+              <circle cx="52" cy="52" r="40" strokeWidth="1.1" strokeDasharray="1 4" />
+              <path d="M52 1v17m0 68v17M1 52h17m68 0h17" />
+              <path d="M20 31A38 38 0 0 1 76 23M87 66A38 38 0 0 1 30 83" strokeWidth="1.5" />
+            </svg>
+            <Star lit />
+          </span>
+          <p>看原幅时，点亮星星</p>
+          <p>把喜欢的照片，放在一起看。</p>
+          <Continue empty />
+        </div>
+      )}
       <Lantern turn={0} />
     </div>
   )
@@ -419,6 +434,41 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
   )
   const active = photos[index]
   const editing = sorting && !!count
+  const [run, book] = useState<{
+    batch: NonNullable<ReturnType<typeof tray.batch>>
+    scene: Reel['scene']
+    more: boolean
+  }>()
+  const [bill, nextShow] = useState<{ roll: number; initial?: Reel['scene'] }>({ roll: 0 })
+  const focus = useRef('')
+  const booked = run?.batch.valid()
+  useLayoutEffect(() => {
+    if (run && !booked) book(undefined)
+    if (focus.current) {
+      room.current?.querySelector<HTMLElement>(focus.current)?.focus({ preventScroll: true })
+      focus.current = ''
+    }
+  }, [count, booked])
+  function start(film: Reel) {
+    if (tray.read().length || !film.ids.every(tray.available)) return
+    const batch = tray.batch(film.ids, 'add')
+    if (!batch) return
+    book({ batch, scene: film.scene, more: film.more })
+    focus.current = '.lamp-switch'
+    play(true)
+    cue('seal')
+  }
+  function changeShow() {
+    // A visitor may have added, removed or sorted a photo. Undo only
+    // the exact untouched programme, never clear a hand-picked tray.
+    if (!run?.batch.valid()) return
+    nextShow({ initial: run.scene, roll: bill.roll + (run.more ? 1 : 0) })
+    focus.current = '.bill-project'
+    play(false)
+    run.batch.undo()
+    book(undefined)
+    cue('paper')
+  }
   function choose(value: number) {
     play(false)
     ask(false)
@@ -516,7 +566,14 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
           <>
             <span aria-live="polite">
               已选 {count} 张<i aria-hidden>·</i>
-              <span>刷新后清空</span>
+              {booked && !editing ? (
+                <button className="bill-back" onClick={changeShow}>
+                  <ArrowLeft />
+                  换场
+                </button>
+              ) : (
+                <span>刷新后清空</span>
+              )}
             </span>
             {many && !editing && (
               <CompareButton
@@ -543,7 +600,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
         )}
       </header>
       {!active ? (
-        <EmptyScreen />
+        <EmptyScreen catalog={catalog} {...bill} run={start} />
       ) : (
         <>
           {!editing && (

@@ -47,6 +47,10 @@
 
 打开原幅后，横扫或用方向键连续看，双击、双指或滚轮缩放。放大后的小取景窗标出你正在看的位置，可点按或拖动，直接查看另一处细节。空格播放或暂停，`I` 看说明，支持全屏的浏览器可按 `F`。超过 24 张时点序号或按 `G`，输入张数先看小样，再跳转。点详情里的「看这一天」会打开当天相册，直接定位正在看的那张。普通关闭则回到原来的位置。从首页、检索或相册打开的作品，还能点「从这里穿行」，从这张照片走进老师或孩子的展厅。按 Esc 逐层返回。网络较慢时先显示同一张照片的预览，清晰图失败可重试。
 
+想先看一场，可以从首页菜单进入[放映室](https://q2671145117-gif.github.io/Childhood/#/screening)。还没选片且至少有两张公开照片时，银幕上会出现放映单。轻扫或按左右方向键挑场次，点「一键放映」选入这一组并开始播放。每场最多八张。「同一天，两种目光」里，每对照片都在同一日拍摄，先看老师的，再看孩子的。
+
+点「换场」可以撤回本场选片，再挑一场。有更多日期和照片时，同一主题会换一组。自己调整顺序、加入或移出照片后，「换场」就会收起，保留你的选片。挑场次不请求作品文件，刷新后清空选片。
+
 点星星或按 `S` 把不同展厅的作品加入[我的放映室](https://q2671145117-gif.github.io/Childhood/#/screening)。选中两张或更多照片就可以打开「叠片」。放映可选每张 3、6.5、10 或 15 秒，按 `L` 熄灯或开灯。进入排序后可拖动或按住 Shift 配合方向键调整顺序。选片只存在于本次打开页面的内存中，刷新即清空，放映室的网址也不包含选片。展览撤回的作品会在档案更新后退出放映室。
 
 有一张选片就能点「露天」或按 `O`，把银幕挂到草地上。点夜空划一颗流星，打开声音还能听见随落点变化的琴音。轻扫银幕换片，点照片看原幅。可在放映时开关配乐，浏览器支持全屏时按 `F` 切换。点「回室内」、按 `Esc` 或用浏览器返回，都能带着当前照片回到放映室。内外切换不中断正在播放的计时。夜景按画面比例加载，减少动态效果时灯光和萤火虫保持静止。
@@ -64,6 +68,7 @@
 - `npm run test:growth` 检查小册双页、署名、长卷和放映。用 `npm run test:passage` 检查横纵手势，`npm run test:selected-viewer` 检查选片顺序、移除、放映和返回。`npm run test:orbit` 检查年轮的预览和定位。
 - `npm run test:pick-range` 使用五万张模拟记录检查连选、顺序、键盘、撤销、筛选、网络请求数和转屏。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:turntable` 验证小唱机的按需加载、手势、调音、频谱、静音、页面隐藏与返回。WebKit 和 Firefox 通过 `PLANE_BROWSER` 选择，Firefox 需要可用的音频输出。
+- `npm run test:playbill` 验证横竖屏放映单、无照片请求的选场、同日对照和换场，确认手动改动后不能一键清空。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:meadow` 检查露天放映、转屏、手势与断网，可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。`npm run test:screening-motion` 检查室内熄灯和倒计时。`npm run test:ribbon -- webkit` 检查长卷暂停和恢复。
 - `npm run test:reply` 检查回信、手绘、导出、折纸、转屏和本机隐私。`npm run test:flight-film` 另用 FFmpeg 与 ffprobe 检查横竖短片的生成、取消、预览和解码。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:press` 检查套色顺序、触摸换票、打印、下载、画布故障恢复、键盘和历史记录。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
