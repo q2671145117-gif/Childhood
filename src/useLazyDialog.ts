@@ -10,7 +10,7 @@ type Visit<P, L> = {
 // The only history entry is a per-visit token. The contents stay in the
 // current page, even when the user steps Back and Forward several times.
 export function useLazyDialog<P extends object, L extends object = object>(
-  name: 'prism' | 'compare' | 'postcard' | 'letterpress' | 'reply' | 'meadow' | 'turntable',
+  name: 'prism' | 'compare' | 'postcard' | 'letterpress' | 'reply' | 'meadow' | 'turntable' | 'orderTicket',
   load: () => Promise<{ default: Visit<P, L>['Show'] }>,
   snapshot: () => P,
   onShow?: () => void,

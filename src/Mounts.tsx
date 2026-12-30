@@ -4,16 +4,21 @@ import { GripVertical } from 'lucide-react'
 import { clamp, quiet } from './useTrack'
 import { sceneStyle } from './scene'
 import type { Photo } from './types'
-import { tray } from './selection'
 import { ordinal } from './ExhibitTools'
 
 type Hand = { at: number; id: number; x: number; y: number; left: number; top: number }
 type Drag = { x: number; y: number; from: number; to: number }
-type Props = { photos: Photo[]; index: number; sorting: boolean; choose: (index: number) => void }
+type Props = {
+  photos: Photo[]
+  index: number
+  sorting: boolean
+  choose: (index: number) => void
+  reorder: (from: number, to: number) => void
+}
 
 // The same slide mounts can be advanced in a single row or rearranged on
 // the illuminated sorting surface. Only the visible part of the tray exists.
-export function Mounts({ photos, index, sorting, choose }: Props) {
+export function Mounts({ photos, index, sorting, choose, reorder }: Props) {
   const track = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [offset, scroll] = useState(0)
@@ -142,7 +147,7 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
     hand.current = null
     atHand.current = undefined
     if (drop && !cancel && photos[drop.from]) {
-      tray.move(photos[drop.from].id, drop.to)
+      reorder(drop.from, drop.to)
       choose(drop.to)
     }
     pull(undefined)
@@ -167,7 +172,7 @@ export function Mounts({ photos, index, sorting, choose }: Props) {
         if (!sorting || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
         e.preventDefault()
         const to = clamp(index + (e.key === 'ArrowUp' ? -cols : cols), 0, count - 1)
-        if (e.shiftKey) tray.move(photos[index].id, to)
+        if (e.shiftKey) reorder(index, to)
         choose(to)
       }}
     >

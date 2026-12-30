@@ -1679,3 +1679,101 @@ main .opening-wait[data-room='#/screening'] {
     padding-inline: 0.12em;
   }
 }
+/* Leave space for the two editing hands even on a short contact sheet. */
+.screen-head .order-state {
+  flex-flow: row nowrap;
+  gap: 2px;
+  color: var(--lamp-white);
+}
+.order-state > span {
+  color: #e6dcca;
+}
+.order-state button {
+  min-width: 44px;
+  border-radius: 8px;
+  transition:
+    background-color 0.24s,
+    color 0.24s,
+    opacity 0.24s;
+}
+.screen-head .order-state svg {
+  display: block;
+  flex-shrink: 0;
+}
+.screen-head .order-ticket {
+  margin-inline: clamp(12px, 2.2vw, 36px) 6px;
+  gap: 0.44em;
+  color: var(--brass);
+  padding-inline: 5px;
+}
+.order-state .order-ticket svg:last-child {
+  width: 1em;
+  height: 1em;
+}
+.order-state .order-ticket[aria-busy='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.order-state button:disabled {
+  opacity: 0.37;
+  cursor: default;
+}
+.order-state button:enabled:active {
+  background-color: #ffda952b;
+}
+@media (hover: hover) {
+  .order-state button:enabled:hover {
+    color: #ffcb83;
+    background-color: #ffda9512;
+  }
+}
+.order-tools > button,
+.screen-head .undo-last {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-aspect-ratio: 0.91), (max-width: 552px) {
+  .screening[data-sorting='true'] .screen-head {
+    position: relative;
+    padding-bottom: 44px;
+    margin-top: 0.45vh;
+  }
+  .screen-head .order-state {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+  }
+  .screen-head .order-ticket {
+    margin-left: auto;
+  }
+  .screen-head .order-state button {
+    min-height: 44px;
+  }
+  .order-tools {
+    column-gap: clamp(5px, 2vw, 18px);
+  }
+}
+@media (width<=760px) and (aspect-ratio>.91) {
+  .screening[data-sorting='true'] .screen-head {
+    gap: 1.5vw;
+  }
+  .screen-head .order-ticket svg:last-child {
+    display: none;
+  }
+}
+@media (552px<width<=690px) and (aspect-ratio>.91) {
+  .screen-head .order-state > span {
+    display: none;
+  }
+  .screen-head .order-ticket {
+    margin-inline: 0;
+  }
+}
+@media (max-width: 345px) {
+  .order-tools > button {
+    min-width: 50px;
+  }
+  .screen-head .order-ticket svg:last-child {
+    display: none;
+  }
+}

@@ -82,6 +82,27 @@ export function selectionTray() {
         },
       }
     },
+    // The sorting desk can only arrange or put back this exact set of
+    // picks. A visit to another sheet, a clear or a fresh catalogue
+    // invalidates old undo/redo records, even if the length is unchanged.
+    edition() {
+      if (!allowed || !order.length) return
+      const catalog = allowed,
+        picks = new Set(order)
+      let revision = version
+      const valid = () => catalog === allowed && revision === version
+      return {
+        valid,
+        apply(ids: readonly string[], focus?: string) {
+          if (!valid() || new Set(ids).size !== ids.length || !ids.every((id) => picks.has(id))) return false
+          if (focus && !ids.includes(focus)) return false
+          revision++
+          if (focus) current = focus
+          change(ids.slice())
+          return true
+        },
+      }
+    },
     move(id: string, target: number) {
       const at = read().indexOf(id)
       if (at < 0 || target < 0 || target >= order.length || target === at || !Number.isInteger(target)) return

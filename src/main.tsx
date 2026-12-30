@@ -65,6 +65,7 @@ if (
   history.state?.reply ||
   history.state?.meadow ||
   history.state?.turntable ||
+  history.state?.orderTicket ||
   history.state?.rehearsal
 )
   history.replaceState(
@@ -80,6 +81,7 @@ if (
       reply: undefined,
       meadow: undefined,
       turntable: undefined,
+      orderTicket: undefined,
       sixTickets: undefined,
       rehearsal: undefined,
     },

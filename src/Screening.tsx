@@ -36,6 +36,8 @@ import { tray, useSelectedPhotos, useCurrentSlide } from './selection'
 import { Star } from './Star'
 import { Lantern } from './Lantern'
 import { Mounts } from './Mounts'
+import { orderHistory } from './reel/order'
+import { Ordering } from './reel/Ordering'
 import { clamp, mod, interrupted } from './useTrack'
 import { ordinal } from './ExhibitTools'
 import { Presentation, sceneStyle } from './scene'
@@ -441,6 +443,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
   const photos = useSelectedPhotos(catalog)
   const id = useCurrentSlide()
   const [sorting, sort] = useState(false)
+  const [edits] = useState(() => orderHistory(tray))
   const [playing, play] = useState(false)
   const [seconds, setSeconds] = useState(6.5)
   const [lightsOut, blackout] = useState(false)
@@ -518,7 +521,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
   }
   function move(delta: number) {
     const next = clamp(index + delta, 0, count - 1)
-    tray.move(active.id, next)
+    edits.move(index, next)
     choose(next)
   }
   useLayoutEffect(() => {
@@ -604,19 +607,37 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
         <h1>
           我的放映室<em>Little cinema</em>
         </h1>
+        {!count && edits.undo === '移出' && (
+          <button
+            className="undo-last"
+            onClick={() => {
+              if (edits.step()) {
+                focus.current = '.card-mount[aria-current]'
+                sort(true)
+                cue('paper')
+              }
+            }}
+          >
+            撤销移出
+          </button>
+        )}
         {!!count && (
           <>
-            <span aria-live="polite">
-              已选 {count} 张<i aria-hidden>·</i>
-              {booked && !editing ? (
-                <button className="bill-back" onClick={changeShow}>
-                  <ArrowLeft />
-                  换场
-                </button>
-              ) : (
-                <span>刷新后清空</span>
-              )}
-            </span>
+            {editing ? (
+              <Ordering table={room} {...{ photos, index, edits, confirm }} />
+            ) : (
+              <span aria-live="polite">
+                已选 {count} 张<i aria-hidden>·</i>
+                {booked ? (
+                  <button className="bill-back" onClick={changeShow}>
+                    <ArrowLeft />
+                    换场
+                  </button>
+                ) : (
+                  <span>刷新后清空</span>
+                )}
+              </span>
+            )}
             {many && !editing && (
               <CompareButton
                 left={photos}
@@ -670,7 +691,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
                 <ChevronLeft />
               </button>
             )}
-            <Mounts {...{ photos, choose, index, sorting: editing }} />
+            <Mounts {...{ photos, choose, index, sorting: editing, reorder: edits.move }} />
             {!editing && many && (
               <button aria-label="下一张选片" onClick={() => choose(mod(index + 1, count))}>
                 <ChevronRight />
@@ -687,7 +708,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
                     className="order-clear"
                     onClick={() => {
                       ask(false)
-                      tray.clear()
+                      edits.clear()
                     }}
                   >
                     确认清空
@@ -718,7 +739,7 @@ export default function Screening({ photos: catalog, open }: GalleryProps) {
                     后移
                     <ArrowRight />
                   </button>
-                  <button onClick={() => tray.toggle(active.id)}>
+                  <button onClick={() => edits.remove(active.id)}>
                     <MinusCircle />
                     移出
                   </button>
