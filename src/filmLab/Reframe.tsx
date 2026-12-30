@@ -3,6 +3,7 @@ import { Focus, Minus, Plus, Play, Repeat2, RotateCcw, Scan, X } from 'lucide-re
 import { filmGate } from '../projection'
 import { sceneStyle } from '../scene'
 import { findProfile, markFrame, type Clip, type Source } from './clip'
+import { dialogBack } from './dialogBack'
 import { usePan } from './usePan'
 import ShotCheck, { playShot } from './ShotCheck'
 import { cameraAt, turnTime, centerOn, type Bounds, type Framing, type Framed, type Size } from './framing'
@@ -334,12 +335,7 @@ export default function Reframe({ source, player, clip, home, previous, cancel, 
       className="frame-room"
       data-checking={checking || undefined}
       aria-labelledby="framing-heading"
-      onCancel={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (checking) finish()
-        else cancel()
-      }}
+      {...dialogBack(checking ? finish : cancel, cancel)}
       onDrop={(e) => e.preventDefault()}
       onDragOver={(e) => e.preventDefault()}
     >

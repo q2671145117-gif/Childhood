@@ -6,7 +6,7 @@ type Progress = (percent: number) => void
 type Image = (ms: number, fraction: number) => void | Promise<void>
 type Studio = (c: CanvasRenderingContext2D, onDispose: (fn: () => void) => void) => Image
 
-// The two illustrated films advance by frame number, never by wall time.
+// Illustrated films and photo montages advance by frame number, never by wall time.
 // Yield to touch and paint every two frames. The watchdog covers the worker,
 // encoder and compositor, including a tab that disappears mid-export.
 export async function animate(

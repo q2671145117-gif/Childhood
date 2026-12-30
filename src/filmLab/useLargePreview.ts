@@ -5,14 +5,15 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 // Only the visit number enters history. Replacing a file expires its visit.
 export function useLargePreview(
   sheet: RefObject<HTMLDialogElement | null>,
-  file: Blob | null,
+  file: object | null,
   available: boolean,
+  selectors = { body: '.adm-body', button: '.film-size' },
 ) {
   const [large, show] = useState(false)
   const token = useRef(0)
   const top = useRef(0)
-  const body = () => sheet.current?.querySelector<HTMLElement>('.adm-body')
-  const button = () => sheet.current?.querySelector<HTMLButtonElement>('.film-size')
+  const body = () => sheet.current?.querySelector<HTMLElement>(selectors.body)
+  const button = () => sheet.current?.querySelector<HTMLButtonElement>(selectors.button)
 
   useLayoutEffect(() => {
     if (!file || !available) {

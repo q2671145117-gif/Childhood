@@ -5,8 +5,10 @@ import { Clapperboard, Download, Film, RefreshCw, Repeat2, Scissors, Upload, X }
 import { cloud } from './cloud/environment'
 import { filmChanged, localFilmDB, type FilmOptions } from './film'
 import type { FilmChange, FilmState } from './cloud/film'
+import { PhotoMovie } from './montage/Entry'
 import { useFormat } from './filmLab/useFormat'
 import { checkReplacement } from './filmLab/selection'
+import { dialogBack } from './filmLab/dialogBack'
 import { useLargePreview } from './filmLab/useLargePreview'
 import type { Framed } from './filmLab/framing'
 import { Cut } from './filmLab/Cut'
@@ -102,6 +104,9 @@ function FilmEditor({ close }: { close: () => void }) {
   const [state, setState] = useState<FilmState | null>(null)
   const [saved, setSaved] = useState<Blob | null>(null)
   const [localFile, setSelected] = useState<File | null>(null)
+  // Mark only the exact files composed in this instance. An unrelated
+  // selection with the same name cannot inherit the privacy notice.
+  const composed = useRef(new WeakSet<File>())
   // A refresh must not silently rebase an upload onto a newer private draft.
   // Switch just the monitor for inspection. The original and the cut stay
   // in memory, and neither the review nor the refresh performs a write.
@@ -136,7 +141,9 @@ function FilmEditor({ close }: { close: () => void }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const file = copy ?? selected ?? saved
-  const sanitized = !!copy || (!selected && !!state?.draft && silentCopies.includes(state.draft))
+  const composedFilm = !!selected && composed.current.has(selected)
+  const sanitized =
+    composedFilm || !!copy || (!selected && !!state?.draft && silentCopies.includes(state.draft))
   const current = source?.file === file ? source : null
   const editDuration = current?.duration ?? review?.duration
   const restriction =
@@ -200,7 +207,8 @@ function FilmEditor({ close }: { close: () => void }) {
       setState(next)
       setSilentCopies((known) => {
         const active = known.filter((name) => name === next.draft || name === next.live?.name)
-        if (copy && change === copy && next.draft) active.push(next.draft)
+        if (change instanceof File && (change === copy || composed.current.has(change)) && next.draft)
+          active.push(next.draft)
         return active
       })
       setSaved(preview)
@@ -535,15 +543,14 @@ function FilmEditor({ close }: { close: () => void }) {
       data-large={monitor.large || undefined}
       ref={dialog}
       aria-label="背景视频"
-      onCancel={(event) => {
-        event.preventDefault()
+      {...dialogBack(() => {
         if (monitor.large) monitor.dismiss()
         else if (reading) cancelRead()
         else if (rendering.current) rendering.current.abort()
         else if (clip) edit(null)
         else if (checking) inspectDraft('pending')
         else if (!busy) close()
-      }}
+      }, close)}
     >
       <header>
         <h2>背景视频</h2>
@@ -652,9 +659,21 @@ function FilmEditor({ close }: { close: () => void }) {
                     {file && ' · ' + fileSize(file)}
                   </span>
                 )}
-                {copy && current && (
-                  <a download={copy.name} href={current.url}>
-                    <Download /> 下载副本
+                {(!localFile || composed.current.has(localFile)) && (
+                  <PhotoMovie
+                    file={localFile}
+                    visible={!checking && !clip && !copy}
+                    disabled={locked}
+                    pause={() => video.current?.pause()}
+                    useFilm={(movie) => {
+                      composed.current.add(movie)
+                      choose(movie)
+                    }}
+                  />
+                )}
+                {(copy || composedFilm) && current && (
+                  <a download={(copy ?? selected)!.name} href={current.url}>
+                    <Download /> {copy ? '下载副本' : '下载成片'}
                   </a>
                 )}
                 {file && !checking && (
@@ -769,7 +788,7 @@ function FilmEditor({ close }: { close: () => void }) {
                   {cloud && !selected && !sanitized && (
                     <p>直接上传会保留原声与拍摄信息，网页静音也无法隐藏。</p>
                   )}
-                  {selected && !copy && current && profile === null && (
+                  {selected && !sanitized && current && profile === null && (
                     <p>此浏览器不支持生成副本。请在本机剪短、去掉声音与拍摄信息后选片。</p>
                   )}
                   {sanitized && <p>已去掉声音与拍摄信息，请核对画面中的人物与授权。</p>}
@@ -848,7 +867,7 @@ function FilmEditor({ close }: { close: () => void }) {
             <button type="button" className="film-cancel" disabled={!!busy} onClick={() => choose(null)}>
               取消选择
             </button>
-            {!copy && ready && (
+            {!sanitized && ready && (
               <span id="film-original-note" className="film-original-note">
                 直接{cloud ? '上传' : '保存'}会保留原声与拍摄信息。
               </span>
@@ -890,7 +909,7 @@ function FilmEditor({ close }: { close: () => void }) {
                 type="button"
                 className="adm-btn adm-primary"
                 disabled={!!busy || !ready}
-                aria-describedby={!copy && ready ? 'film-original-note' : undefined}
+                aria-describedby={!sanitized && ready ? 'film-original-note' : undefined}
                 onClick={() => update(copy ?? selected)}
               >
                 {replacement === 'approved' ? '替换草稿' : cloud ? '上传为草稿' : '保存草稿'}

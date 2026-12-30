@@ -191,6 +191,17 @@ try {
       }
       const elapsed = Math.round(performance.now() - started)
       delete document.hidden
+      const { writers, readers, written, failed } = session
+      const closed = (codec) => codec.state === 'closed'
+      const finished = [...writers].every(closed)
+      const stopped = performance.now()
+      // Input.dispose signals the asynchronous sample pumps. Their pending
+      // native flush can finish after the next paint, especially during the
+      // overlap. Bound shutdown by wall time, and forbid any late encodes.
+      while (![...readers].every(closed) && performance.now() - stopped < 1000) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const shutdown = Math.round(performance.now() - stopped)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       if (file) {
         const link = document.createElement('a')
@@ -203,9 +214,9 @@ try {
           URL.revokeObjectURL(link.href)
         }, 1000)
       }
-      const { writers, readers, written, failed } = session
       return {
         elapsed,
+        shutdown,
         failed,
         written,
         readers: readers.size,
@@ -216,7 +227,7 @@ try {
           Math.abs(player.currentTime - position) < 0.04 &&
           player.src === url &&
           document.querySelectorAll('video').length === 1,
-        released: [...writers, ...readers].every((codec) => codec.state === 'closed'),
+        released: finished && session.written === written && [...writers, ...readers].every(closed),
         reason,
         type: file?.type,
       }
@@ -237,7 +248,10 @@ try {
     if (!download) {
       assert(!report.type)
       if (mode === 'stop') assert.equal(report.reason, 'AbortError')
-      if (mode === 'hide') assert.match(report.reason, /切到后台/)
+      if (mode === 'hide') {
+        assert.match(report.reason, /切到后台/)
+        assert.equal(report.readers, 2)
+      }
       continue
     }
     assert.equal(report.reason, '')
