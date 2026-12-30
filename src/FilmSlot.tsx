@@ -43,7 +43,10 @@ export default function FilmSlot({ path, covered }: { path: string; covered: boo
         const module = await import('./AmbientFilm')
         if (current) mount(() => module.default)
       } catch {
-        if (current) fail(true)
+        if (current) {
+          fail(true)
+          if (home) window.dispatchEvent(new Event('cover-stills'))
+        }
       }
     }
     if (!home || document.querySelector('.hero[data-phase="ready"]')) prepare()

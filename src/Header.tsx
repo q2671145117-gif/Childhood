@@ -1,6 +1,5 @@
-import { useState, useEffect, useRef, useMemo, useLayoutEffect, type CSSProperties } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect, type CSSProperties } from 'react'
 import { Search, ArrowUpRight, Camera as Optical, BookOpen, Mail, Calendar } from 'lucide-react'
-import { Proof } from './Proof'
 import { Star } from './Star'
 import { useSelection } from './selection'
 import { Camera } from './Marks'
@@ -8,7 +7,6 @@ import { routes, ways } from './chapters'
 import ChapterSketch from './ChapterSketch'
 import FilmSlot from './FilmSlot'
 import Sound from './Sound'
-import type { Photo } from './types'
 import './header.css'
 
 type HeaderProps = {
@@ -16,7 +14,6 @@ type HeaderProps = {
   covered: boolean
   page: string
   prepare: (page: string) => void
-  photos: Photo[]
 }
 const signatures = [
   'Childhood in Light',
@@ -29,32 +26,28 @@ const signatures = [
 const symbols = [Optical, Optical, Optical, Calendar, BookOpen, Mail]
 const compactScreen = '(max-width: 850px), (hover: none) and (max-height: 500px)'
 
-function prints(photos: Photo[]) {
-  const used = new Set<string>()
-  const days = new Set<string>()
-  const pick = (category?: Photo['category']) => {
-    // Each thumbnail opens a different room. Avoid filling the entire strip
-    // with adjacent exposures from one burst when other days are available.
-    const available = (p: Photo) => !used.has(p.id) && (!category || category === p.category)
-    const fresh = (p: Photo) => !days.has(p.date) && available(p)
-    // A vertical negative retains the edges of upright photographs. The
-    // supplied wide covers have their own focal positions on this strip.
-    const p =
-      photos.find((p) => fresh(p) && (p.width <= p.height * 1.12 || p.thumb.startsWith('./photos/h'))) ??
-      photos.find(fresh) ??
-      photos.find(available)
-    if (p) {
-      used.add(p.id)
-      days.add(p.date)
+// Opening the mobile menu must never download six more photographs.
+// Keep the chapters and their original line symbols even if the motion
+// artwork is unavailable. Only request the drawing on an actual opening.
+function useFilmstrip(expanded: boolean) {
+  const [strip, show] = useState<typeof import('./MenuFilm')>()
+  useEffect(() => {
+    if (!expanded || strip) return
+    let closed = false
+    void import('./MenuFilm').then(
+      (art) => {
+        if (!closed) show(art)
+      },
+      () => undefined,
+    )
+    return () => {
+      closed = true
     }
-    return p
-  }
-  const teacher = pick('teacher'),
-    children = pick('kids')
-  return [pick(), teacher, children, pick(), pick(), pick()]
+  }, [expanded, strip])
+  return strip?.default
 }
 
-export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
+export function Header({ page, prepare, film, covered }: HeaderProps) {
   const [expanded, expand] = useState(false)
   const [fold, open] = useState<string>()
   const header = useRef<HTMLElement>(null)
@@ -75,7 +68,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
   }
   const [below, setBelow] = useState(scrollY > 40)
   const selected = useSelection()
-  const images = useMemo(() => (expanded ? prints(photos) : []), [expanded, photos])
+  const Negative = useFilmstrip(expanded)
   const path = location.hash || '#/'
   function close() {
     clearTimeout(timer.current)
@@ -329,17 +322,7 @@ export function Header({ page, prepare, photos, film, covered }: HeaderProps) {
                   <div className="nav-negative" aria-hidden>
                     <div className="nav-print">
                       <Stamp strokeWidth={1.3} />
-                      {images[index] && (
-                        <Proof
-                          key={images[index].thumb}
-                          photo={images[index]}
-                          src={images[index].thumb}
-                          alt=""
-                          draggable={false}
-                          decoding="async"
-                          onLoad={(e) => e.currentTarget.setAttribute('data-developed', '')}
-                        />
-                      )}
+                      {Negative && <Negative index={index} />}
                     </div>
                   </div>
                 )}

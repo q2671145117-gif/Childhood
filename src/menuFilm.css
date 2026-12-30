@@ -1,0 +1,197 @@
+/* Each thumbnail has its own near plane, optically aligned with the
+   existing contact strip. The paper grain stays still as the scene moves. */
+.nav-print .mf-illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.nav-print:has(.mf-illustration)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    var(--stationery-grain) 36% 26% / 76px 76px,
+    radial-gradient(ellipse at 52% 42%, #fff3aa0d 30%, #35190917 74%, #2814262e);
+  mix-blend-mode: multiply;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-print .mf-illustration {
+    animation: mf-develop 0.55s cubic-bezier(0.22, 0.63, 0.24, 1) backwards;
+  }
+  .mf-cloud {
+    animation: mf-drift 11s ease-in-out alternate infinite;
+  }
+  .mf-flight {
+    transform-origin: 48px 62px;
+    animation: mf-soar 6.5s cubic-bezier(0.4, 0.02, 0.63, 0.99) infinite;
+  }
+  .mf-canopy {
+    transform-origin: 25px 0;
+    animation: mf-canopy 5.3s ease-in-out alternate infinite;
+  }
+  .mf-glint {
+    transform-origin: 67px 62px;
+    animation: mf-glint 6.6s -0.15s ease-in-out infinite;
+  }
+  .mf-kite {
+    transform-origin: 41px 91px;
+    animation: mf-tug 6.7s ease-in-out infinite;
+  }
+  .mf-pin {
+    animation: mf-wheel 4s cubic-bezier(0.38, 0.18, 0.54, 0.81) infinite;
+  }
+  .mf-train {
+    animation: mf-coast 13.5s linear -3.95s infinite;
+  }
+  .mf-comet {
+    animation: mf-fall 7.4s linear 1.85s infinite;
+    opacity: 0;
+  }
+  .mf-butterfly {
+    transform-origin: 49px 42px;
+    animation:
+      mf-wings 2s ease-in-out infinite,
+      mf-lift 6.8s ease-in-out alternate infinite;
+  }
+  .mf-water {
+    animation: mf-flicker 1.62s ease-in-out alternate infinite;
+  }
+  .mf-boat {
+    transform-origin: 34px 91px;
+    animation: mf-float 4.6s ease-in-out infinite;
+  }
+}
+@keyframes mf-develop {
+  from {
+    opacity: 0.08;
+    transform: scale(1.07);
+  }
+}
+@keyframes mf-drift {
+  to {
+    transform: translateX(-10px);
+  }
+}
+@keyframes mf-soar {
+  0%,
+  100% {
+    transform: translate(-5px, 4px) rotate(-3deg);
+  }
+  42% {
+    transform: translate(5px, -5px) rotate(2deg);
+  }
+  65% {
+    transform: translate(7px, -3px) rotate(6deg);
+  }
+}
+@keyframes mf-canopy {
+  to {
+    transform: rotate(4deg) translate(-1px, 1px);
+  }
+}
+@keyframes mf-glint {
+  0%,
+  5%,
+  26%,
+  100% {
+    opacity: 0;
+    transform: scale(0.15) rotate(-36deg);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.46) rotate(5deg);
+  }
+  18% {
+    opacity: 0.9;
+    transform: scale(0.78) rotate(25deg);
+  }
+}
+@keyframes mf-tug {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  30% {
+    transform: rotate(5deg) translateY(-3px);
+  }
+  55% {
+    transform: rotate(1deg) translateY(1px);
+  }
+  72% {
+    transform: rotate(2deg) translateY(2px);
+  }
+}
+@keyframes mf-wheel {
+  to {
+    transform: rotate(540deg);
+  }
+}
+@keyframes mf-coast {
+  from {
+    transform: translateX(-101px);
+  }
+  to {
+    transform: translateX(148px);
+  }
+}
+@keyframes mf-fall {
+  0% {
+    transform: translate(47px, -25px);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  14%,
+  100% {
+    transform: translate(-62px, 32px);
+    opacity: 0;
+  }
+}
+@keyframes mf-wings {
+  0%,
+  40%,
+  100% {
+    transform: scaleX(1) rotate(-2deg);
+  }
+  18% {
+    transform: scaleX(0.47) rotate(7deg);
+  }
+  56% {
+    transform: scaleX(0.65) rotate(9deg);
+  }
+  76% {
+    transform: scaleX(0.94) rotate(4deg);
+  }
+}
+@keyframes mf-lift {
+  to {
+    translate: 9px -9px;
+  }
+}
+@keyframes mf-flicker {
+  to {
+    transform: translateX(-4px);
+    opacity: 0.38;
+  }
+}
+@keyframes mf-float {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-2deg);
+  }
+  27% {
+    transform: translate(2px, -3px) rotate(4deg);
+  }
+  51% {
+    transform: translate(6px, 0.3px) rotate(-2deg);
+  }
+  74% {
+    transform: translate(3px, -1px) rotate(1deg);
+  }
+}

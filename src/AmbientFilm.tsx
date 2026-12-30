@@ -201,6 +201,12 @@ export default function AmbientFilm({ path, covered, release, photos, showPhotos
   const requested = preference !== false && (preference === url || auto) && !(photos && home)
   const run = enabled && requested && !failed && seen && visible && !covered && !inExhibitDialog
   useEffect(() => {
+    // A rejected autoplay or an unavailable film leaves a normal photo
+    // carousel. Temporary cover by a menu or dialog is not a stop.
+    if (home && seen && (failed || !requested || (film !== undefined && !url)))
+      window.dispatchEvent(new Event('cover-stills'))
+  }, [home, seen, failed, requested, film, url])
+  useEffect(() => {
     // A stop applies across rooms. A temporary pause for a dialog or route
     // still shares the download, and completed clips stay ready to resume.
     if (preference === false || !auto) {

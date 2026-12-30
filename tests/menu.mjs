@@ -38,6 +38,10 @@ try {
   await p.route('**/*', (route) =>
     route.request().url().startsWith(root) ? route.continue() : route.abort(),
   )
+  let prints = 0
+  p.on('request', (r) => {
+    if (new URL(r.url()).pathname.endsWith('/MenuFilm.tsx')) prints++
+  })
   const at = (s) => p.locator(s)
   const toggle = at('.toggle')
   const closed = async () => {
@@ -58,7 +62,13 @@ try {
   await result.waitFor()
   await result.tap()
   await at('.projection-link').waitFor()
+  assert.equal(prints, 0)
   await show()
+  await at('.mf-illustration').last().waitFor()
+  assert.equal(prints, 1)
+  assert.equal(await at('.nav-print img').count(), 0)
+  assert.equal(await at('.nav-print .mf-illustration').count(), 6)
+  assert.equal(await at('.mf-flight').evaluate((node) => getComputedStyle(node).animationName), 'none')
   await at('.projection-link').tap()
   await at('.screen-stage').waitFor()
   await closed()
@@ -124,6 +134,27 @@ try {
   await p.goBack()
   await p.goBack()
   await at('.atlas-sea[data-painted]').waitFor()
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await show()
+  await p.waitForFunction(() => {
+    const train = document.querySelector('.mf-train')
+    return train && getComputedStyle(train).animationName !== 'none'
+  })
+  assert.equal(prints, 1)
+  await toggle.tap()
+  await closed()
+  assert.equal(await at('.mf-illustration').count(), 0)
+  // Even a missing optional illustration must leave every route usable.
+  await p.route('**/MenuFilm.tsx*', (route) => route.abort())
+  await p.reload()
+  await at('.atlas-sea[data-painted]').waitFor()
+  await show()
+  await at('.nav-negative').last().waitFor()
+  assert.equal(await at('.nav-negative').count(), 6)
+  await at('.chapter-link[href="#/growth"]').tap()
+  await at('main h1').first().waitFor()
+  await closed()
+  assert.equal(await hash(), '#/growth')
   await p.close()
   const wide = await browser.newPage({
     viewport: { width: 1440, height: 900 },

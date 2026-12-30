@@ -1,5 +1,5 @@
 import { Proof } from './Proof'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ArrowLeft, ArrowRight, Pause, Play, ChevronUp } from 'lucide-react'
 import type { Photo } from './types'
 
@@ -13,9 +13,20 @@ type DialProps = {
   play: (next: boolean) => void
   pick: (i: number) => void
   move: (step: number, automatic?: boolean) => void
+  anticipate: (step: number) => void
 }
 
-export default function CoverDial({ photos, index, busy, turning, playing, play, pick, move }: DialProps) {
+export default function CoverDial({
+  photos,
+  index,
+  busy,
+  turning,
+  playing,
+  play,
+  pick,
+  move,
+  anticipate,
+}: DialProps) {
   const [expanded, unroll] = useState(false)
   const [waiting, wait] = useState<number>()
   // The old print and its caption stay on the wall until the next is
@@ -32,6 +43,22 @@ export default function CoverDial({ photos, index, busy, turning, playing, play,
   const sprockets = useRef<HTMLDivElement>(null)
   const open = useRef<HTMLButtonElement>(null)
   const progress = useRef<SVGCircleElement>(null)
+  const hover = useRef(0)
+  const clear = () => window.clearTimeout(hover.current)
+  useLayoutEffect(() => clear, [busy, index])
+  const approach = (step: number) => ({
+    onPointerEnter(event: PointerEvent) {
+      if (event.pointerType !== 'mouse' || busy) return
+      clear()
+      hover.current = window.setTimeout(() => anticipate(step), 100)
+    },
+    onPointerLeave: clear,
+    onPointerDown(event: PointerEvent) {
+      clear()
+      if (event.isPrimary && !event.button) anticipate(step)
+    },
+    onFocus: () => anticipate(step),
+  })
   const advance = useRef(move)
   useLayoutEffect(() => {
     advance.current = move
@@ -123,6 +150,7 @@ export default function CoverDial({ photos, index, busy, turning, playing, play,
       <button
         className="wind-frame"
         aria-label="上一张封面"
+        {...approach(-1)}
         onClick={() => {
           unroll(false)
           move(-1)
@@ -156,6 +184,7 @@ export default function CoverDial({ photos, index, busy, turning, playing, play,
       <button
         className="wind-frame"
         aria-label="下一张封面"
+        {...approach(1)}
         onClick={() => {
           unroll(false)
           move(1)

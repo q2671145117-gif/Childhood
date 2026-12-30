@@ -149,6 +149,19 @@ try {
     })
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.film-light')).opacity === '1')
     assert(await page.locator('.projector-key').isHidden(), 'only the video should have a playback control')
+    await page.locator('.hero .standby img.photo-h2').waitFor({ state: 'attached' })
+    assert.equal(
+      await page.locator('.hero .standby img').count(),
+      1,
+      'only anticipate one turn after playback starts',
+    )
+    if (width === 1440) {
+      await page.getByRole('button', { name: '上一张封面' }).hover()
+      await page.locator('.hero .standby img.photo-h5').waitFor({ state: 'attached' })
+      assert.equal(await page.locator('.hero .standby img').count(), 2)
+      assert(await video.evaluate((v) => !v.paused), 'only prepare the indicated frame, keep playing')
+      await page.mouse.move(50, 210)
+    }
     assert(await page.locator('.film-expand span').isVisible())
     assert(await page.locator('.film-return span').isVisible())
     if (process.argv.includes('--screenshots')) {
@@ -204,8 +217,15 @@ try {
     await playing()
     await page.evaluate(() => scrollTo(0, innerHeight))
     await page.waitForFunction(() => document.querySelector('.film-light:not([data-playing]) video')?.paused)
+    if (width === 390)
+      assert.equal(
+        await page.locator('.hero .standby img').count(),
+        1,
+        'entering the album should not request the reverse cover',
+      )
     await page.evaluate(() => scrollTo(0, 0))
     await playing()
+    await page.locator('.hero .standby img.photo-h5').waitFor({ state: 'attached' })
     const next = page.getByRole('button', { name: '下一张封面' })
     if (width === 390) await next.tap()
     else await next.click({ delay: 120 })
@@ -239,6 +259,8 @@ try {
     await play.waitFor()
     await page.locator('.frame-info').waitFor()
     if (!native || !options.blocked) assert.equal(reads.plane, options.blocked ? 1 : 0)
+    if (options.blocked) await page.locator('.hero .standby img').first().waitFor({ state: 'attached' })
+    if (options.network) assert.equal(await page.locator('.hero .standby img').count(), 0)
     await play.click()
     await playing()
     if (native) assert(reads.plane >= 1)
@@ -257,6 +279,7 @@ try {
   staged.photo.resolve()
   await deferred.page.locator('.hero[data-exposed]').waitFor()
   assert.equal(staged.imports, 1)
+  assert.equal(await deferred.page.locator('.hero .standby img').count(), 0, 'give the projector priority')
   await deferred.page.getByRole('button', { name: '下一张封面' }).tap()
   await deferred.page.locator('.take-up span', { hasText: '02' }).waitFor()
   staged.projector.resolve()

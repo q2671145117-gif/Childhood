@@ -62,15 +62,66 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
     () => new Set(rejected(initial?.detail) ? [firstPhoto.id] : []),
   )
   const [playing, play] = useState(false)
-  const gesture = useRef<{ id: number; x: number; y: number; dismiss: boolean } | null>(null)
+  const gesture = useRef<{ id: number; x: number; y: number; dismiss: boolean; aimed?: boolean } | null>(null)
   const tapped = useRef(false)
   const photo = photos[current]
   const visible = ready || preview
-  const neighbours = useAdjacent(ready && request.index === current && photos.length > 1, photo?.id, {
-    delay: 1480,
-    aboveFold: true,
-  })
+  // Let the paper plane have the next turn on the connection. Once a
+  // video frame is actually playing, keep one forward turn ready. A
+  // photo session or a return from the album can use both directions.
+  const [opening, expect] = useState<'waiting' | 'film' | 'photos'>(() =>
+    reduced() || scrollY || history.state?.y || current !== 0 ? 'photos' : 'waiting',
+  )
+  const browsing = opening === 'photos' || playing || last >= 0
+  useLayoutEffect(() => {
+    const layer = hero.current
+    if (browsing || photos.length < 2 || !layer) return
+    const projection = (event: Event) => {
+      if (event.target instanceof HTMLVideoElement) expect('film')
+    }
+    const stills = () => expect('photos')
+    // An already-warm forward frame must not enable its reverse while the
+    // cover is leaving the screen. Wait for a real return to the controls.
+    let away = false
+    const album = () => {
+      if (scrollY > innerHeight * 0.22) away = true
+      else if (away && scrollY <= innerHeight * 0.2) stills()
+    }
+    window.addEventListener('cover-photos', stills)
+    window.addEventListener('cover-stills', stills)
+    layer.addEventListener('playing', projection, true)
+    window.addEventListener('scroll', album, { passive: true })
+    return () => {
+      window.removeEventListener('cover-photos', stills)
+      window.removeEventListener('cover-stills', stills)
+      layer.removeEventListener('playing', projection, true)
+      window.removeEventListener('scroll', album)
+    }
+  }, [browsing, photos.length])
+  const neighbours = useAdjacent(
+    ready && (browsing || opening === 'film') && request.index === current && photos.length > 1,
+    photo?.id,
+    {
+      delay: last < 0 && !reduced() ? 70 : 1480,
+      aboveFold: true,
+    },
+  )
   const pending = !ready || request.index !== current
+  // Start only the intended exposure while a finger is moving or the
+  // reader rests on an arrow. Keep the very same <picture> on selection.
+  const [aim, point] = useState<number>()
+  const anticipate = (step: number) => {
+    if (
+      pending ||
+      last >= 0 ||
+      (neighbours && (browsing || step === 1)) ||
+      failed ||
+      !canPrefetch() ||
+      document.hidden
+    )
+      return
+    point((current + step + photos.length) % photos.length)
+  }
 
   useEffect(() => {
     if (ready || failed || !photo) onFirst(true)
@@ -299,6 +350,15 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
           }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
+        onPointerMove={(e) => {
+          const g = gesture.current
+          if (!g || g.id !== e.pointerId || g.aimed || g.dismiss) return
+          const dx = e.clientX - g.x
+          if (Math.abs(dx) > Math.max(26, 2 * Math.abs(e.clientY - g.y))) {
+            g.aimed = true
+            anticipate(dx < 0 ? 1 : -1)
+          }
+        }}
         onPointerCancel={() => {
           gesture.current = null
         }}
@@ -352,8 +412,10 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
           i === last ||
           i === current ||
           i === request.index ||
+          (last < 0 && aim === i) ||
           (neighbours &&
-            (i === (current + 1) % photos.length || i === (current + photos.length - 1) % photos.length)) ? (
+            (i === (current + 1) % photos.length ||
+              (browsing && i === (current + photos.length - 1) % photos.length))) ? (
             <div
               className={
                 i === current ? 'live ' + (last < 0 ? 'first' : '') : i === last ? 'after' : 'standby'
@@ -421,6 +483,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
             busy={pending || failed}
             turning={ready && pending && !failed ? request.index : undefined}
             move={move}
+            anticipate={anticipate}
             pick={(index) => {
               play(false)
               setFailed(false)

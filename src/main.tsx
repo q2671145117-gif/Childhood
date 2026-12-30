@@ -322,7 +322,6 @@ function App() {
         covered={!!view}
         page={page}
         prepare={prepare}
-        photos={photos}
       />
       <main key={path} tabIndex={-1}>
         {waiting && page !== 'map' ? (
