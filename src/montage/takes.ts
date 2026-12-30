@@ -1,24 +1,25 @@
 import { limit, type Print, type Settings } from './sequence.ts'
 
-// A take contains instructions and references. It never copies a bitmap,
-// keeps the File or puts an edit in browser history. The same eight image
-// budget covers removed prints, so an old edit can expire on import.
-export type Take = {
-  prints: Print[]
-  settings: Settings
+// Undo for local montages and video edits. Takes share references to
+// the same eight source items (including removed items). Never put an
+// edit in browser history or copy bitmaps and video data for undo.
+export type Take<Frame = Print, Options = Settings> = {
+  prints: Frame[]
+  settings: Options
   at: number
   index: number
+  solo?: number
 }
-type Entry = { label: string; take: Take }
+type Entry<Frame, Options> = { label: string; take: Take<Frame, Options> }
 
-export class Takes {
-  private before: Entry[] = []
-  private after: Entry[] = []
+export class Takes<Frame extends { id: number } = Print, Options = Settings> {
+  private before: Entry<Frame, Options>[] = []
+  private after: Entry<Frame, Options>[] = []
   private group = ''
-  private held = new Map<number, Print>()
+  private held = new Map<number, Frame>()
 
-  private release: (print: Print) => void
-  constructor(release: (print: Print) => void) {
+  private release: (print: Frame) => void
+  constructor(release: (print: Frame) => void) {
     this.release = release
   }
 
@@ -32,13 +33,13 @@ export class Takes {
 
   private referenced() {
     const keep = new Set<number>()
-    const visit = (a: Entry) => a.take.prints.forEach((p) => keep.add(p.id))
+    const visit = (a: Entry<Frame, Options>) => a.take.prints.forEach((p) => keep.add(p.id))
     this.before.forEach(visit)
     this.after.forEach(visit)
     return keep
   }
 
-  remember(take: Take, label: string, group = '') {
+  remember(take: Take<Frame, Options>, label: string, group = '') {
     if (!group || group !== this.group) {
       this.before.push({ take, label })
       if (this.before.length > 40) this.before.shift()
@@ -47,9 +48,9 @@ export class Takes {
     this.group = group
   }
 
-  // A batch is registered only after every photo has decoded. A failed or
+  // A batch is registered only after every item has decoded. A failed or
   // cancelled import changes neither the timeline nor the redo stack.
-  imported(prints: Print[]) {
+  imported(prints: Frame[]) {
     this.separate()
     this.after = []
     const active = new Set(prints.map((p) => p.id))
@@ -68,7 +69,7 @@ export class Takes {
     for (const print of prints) this.held.set(print.id, print)
   }
 
-  step(now: Take, undo: boolean) {
+  step(now: Take<Frame, Options>, undo: boolean) {
     this.separate()
     const entry = (undo ? this.before : this.after).pop()
     if (!entry) return

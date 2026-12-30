@@ -1,0 +1,528 @@
+/* A short strip of the same flight, from apricot dawn to clear dusk. */
+.admin .splice .mt-open {
+  background:
+    radial-gradient(ellipse at 28% 20%, #dbb26e24, transparent 70%),
+    repeating-linear-gradient(100deg, #fffae005 0 1px, transparent 1px 3px),
+    linear-gradient(126deg, #213e3e, #26484b 56%, #142331);
+}
+.admin .sp-sample {
+  width: min(360px, 96%);
+  aspect-ratio: 3.4;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  flex: none;
+  gap: 3px;
+  padding: 14px 3px;
+  position: relative;
+  rotate: -6deg;
+  margin: 0 0 19px;
+  background: #1c201d;
+  box-shadow:
+    0 12px 18px -5px #040d0fe0,
+    0 0 0 1px #d9c38f3f;
+}
+.admin .sp-sample::before,
+.admin .sp-sample::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 6px;
+  top: 4px;
+  background: repeating-linear-gradient(90deg, #ffe9b59e 0 5px, transparent 5px 13px);
+}
+.admin .sp-sample::after {
+  top: auto;
+  bottom: 4px;
+}
+.admin .sp-sample i {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 32% 66%, #fff2c6 0 11%, transparent 12%),
+    linear-gradient(178deg, #8c9c8e, #f3b570 63%, #ffda99);
+}
+.admin .sp-sample i:nth-child(2) {
+  --alt: 27%;
+  background:
+    radial-gradient(circle at 30% 48%, #fff9d3 0 13%, transparent 14%), linear-gradient(#58949a, #fbda8c);
+}
+.admin .sp-sample i:nth-child(3) {
+  --alt: 19%;
+  background:
+    radial-gradient(circle at 44% 67%, #fff5b7 0 14%, transparent 15%),
+    linear-gradient(#7c7991, #ec9962 62%, #ffdda2);
+}
+.admin .sp-sample i:last-child {
+  --alt: 32%;
+  background:
+    radial-gradient(circle at 69% 28%, #fff7d5 0 8%, transparent 9%),
+    linear-gradient(#294360, #849eac 72%, #e2baa2);
+}
+.admin .sp-sample i::before,
+.admin .sp-sample i::after {
+  content: '';
+  position: absolute;
+}
+.admin .sp-sample i::before {
+  inset: 0;
+  background: linear-gradient(142deg, #638074 42%, #164848);
+  clip-path: polygon(0 58%, 18% 63%, 46% 81%, 63% 74%, 100% 62%, 100% 100%, 0 100%);
+}
+.admin .sp-sample i:nth-child(2n)::before {
+  scale: -1 1;
+  filter: brightness(0.83);
+}
+.admin .sp-sample i::after {
+  top: var(--alt, 37%);
+  left: 32%;
+  width: 34%;
+  aspect-ratio: 1.65;
+  background: linear-gradient(166deg, #ffffee 46%, #c38148 47%, #fff2c8 60%);
+  clip-path: polygon(0 30%, 100% 0, 35% 100%, 29% 58%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin .mt-open:not(:disabled) .sp-sample {
+    animation: sp-roll 6s ease-in-out infinite alternate;
+  }
+  .admin .mt-open:not(:disabled) .sp-sample i::after {
+    animation: sp-flight 5s ease-in-out infinite alternate;
+  }
+  @keyframes sp-roll {
+    from {
+      transform: translate(-4px, -4px) rotate(-1deg);
+    }
+    to {
+      transform: translate(6px, 2px) rotate(2deg);
+    }
+  }
+  @keyframes sp-flight {
+    from {
+      transform: translate(-34%, 16%) rotate(-7deg);
+    }
+    to {
+      transform: translate(26%, -18%) rotate(9deg);
+    }
+  }
+}
+.admin .splice .mt-edit {
+  gap: 17px;
+  padding: 20px;
+}
+.admin .splice .mt-edit legend {
+  font-size: 13px;
+}
+.admin .sp-clip legend {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.admin .sp-clip legend span {
+  font: 400 12px var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: #756954;
+}
+.admin .splice .film-timeline {
+  margin: 2px 11px 7px;
+  height: 48px;
+}
+.admin .splice .film-scrub input[type='range'] {
+  height: 100%;
+}
+.admin .sp-marks,
+.admin .sp-fit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.admin .sp-marks label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+  color: #6c6251;
+  white-space: nowrap;
+}
+.admin .sp-marks input[type='number'] {
+  width: 100%;
+  max-width: 80px;
+  min-width: 0;
+  padding: 6px;
+  height: 38px;
+  font: 500 14px/1.3 var(--ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+.admin .sp-marks input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+.admin .splice .mt-edit .sp-fit button {
+  flex-direction: row;
+  gap: 5px;
+}
+.admin .sp-mark {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 4px 7px;
+  border-radius: 3px;
+  color: #fff8e9;
+  font: 11px/1.4 var(--ui);
+  font-variant-numeric: tabular-nums;
+  background: #0e201ecd;
+  pointer-events: none;
+}
+.admin .splice .mt-edit .mt-quality {
+  margin-top: 0;
+}
+.admin .splice .mt-lightbox [role='alert'] {
+  font-size: 12px;
+  text-align: center;
+}
+.admin .splice .mt-lightbox [role='alert'] button {
+  text-decoration: underline;
+}
+@media (max-width: 735px) and (orientation: portrait), (max-width: 568px) {
+  .admin .splice .mt-edit {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+  .admin .splice .mt-edit .mt-quality {
+    padding: 0;
+  }
+  .admin .splice .mt-edit .mt-quality span {
+    margin: 0;
+  }
+  .admin .sp-clip legend {
+    margin-bottom: 7px;
+  }
+  .admin .sp-marks label {
+    justify-content: center;
+    gap: 7px;
+  }
+  .admin .sp-marks input[type='number'] {
+    font-size: 16px;
+  }
+  .admin .splice .film-timeline {
+    height: 42px;
+  }
+  .admin .splice .mt-watch .mt-time {
+    font-size: 11px;
+  }
+  .admin .splice .mt-watch .mt-clock {
+    gap: 6px;
+  }
+  .admin .splice .mt-edit .mt-shapes button {
+    min-height: 40px;
+  }
+  .admin .splice .mt-edit .sp-fit button {
+    min-height: 39px;
+  }
+}
+@media (max-height: 570px) and (min-width: 530px) {
+  .admin .splice .mt-edit {
+    padding: 11px;
+    gap: 11px;
+  }
+  .admin .sp-marks {
+    gap: 4px;
+  }
+  .admin .sp-marks label {
+    gap: 2px;
+  }
+  .admin .sp-marks input[type='number'] {
+    padding: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .admin .splice .mt-edit {
+    padding: 10px;
+    gap: 9px;
+  }
+  .admin .sp-marks label {
+    gap: 3px;
+  }
+  .admin .splice .mt-watch .mt-clock {
+    gap: 4px;
+  }
+}
+.admin .sp-tabs {
+  display: none;
+}
+.admin .splice .mt-edit .sp-tabs button {
+  flex: 1;
+  min-height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #5c544c;
+  box-shadow: none;
+}
+.admin .splice .mt-edit .sp-tabs button[aria-pressed='true'] {
+  background: #fffdf8;
+  color: #744317;
+  font-weight: 600;
+  box-shadow: 0 1px 4px #51422b21;
+}
+@media (max-width: 735px) and (orientation: portrait), (max-width: 568px) {
+  .admin .splice:not([data-wide]) .mt-booth {
+    height: clamp(122px, min(24dvh, 51vw), 266px);
+  }
+  .admin .splice .sp-group legend {
+    float: left;
+    margin: 0 10px 0 0;
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .admin .splice .mt-edit .mt-shapes button {
+    white-space: nowrap;
+    gap: 3px;
+  }
+  .admin .splice .mt-edit .mt-shapes button span {
+    font-size: 10px;
+  }
+  .admin .splice .mt-edit {
+    gap: 10px;
+  }
+  .admin .splice .mt-edit .mt-quality {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    row-gap: 0;
+  }
+  .admin .splice .mt-edit .mt-quality span {
+    font-size: 12px;
+  }
+  .admin .splice:not([data-wide]) .mt-work:has(.mt-lens) .mt-booth {
+    height: clamp(118px, min(calc(96dvh - 652px), 51vw), 265px);
+  }
+}
+@media (max-width: 375px) {
+  .admin .splice .mt-edit .mt-shapes button span {
+    display: none;
+  }
+}
+@media (max-width: 735px) and (orientation: portrait) and (max-height: 803px),
+  (max-width: 568px) and (max-height: 803px),
+  (max-height: 570px) and (min-width: 530px) {
+  .admin .sp-tabs {
+    display: flex;
+    padding: 3px;
+    background: #eae6dc;
+    border-radius: 6px;
+    grid-column: 1/-1;
+  }
+  .admin .splice [data-panel='shot'] :is(.mt-quality, .sp-picture),
+  .admin .splice [data-panel='movie'] :is(.sp-scene, .sp-clip) {
+    display: none;
+  }
+  .admin .splice .mt-edit {
+    align-content: start;
+  }
+  .admin .splice .mt-edit .sp-scene button {
+    min-height: 36px;
+  }
+  .admin .splice .mt-edit .sp-clip legend {
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 735px) and (max-height: 803px) and (orientation: portrait),
+  (max-width: 568px) and (max-height: 803px) {
+  .admin .splice .mt-edit {
+    padding: 8px 12px;
+    gap: 7px;
+    min-height: 221px;
+  }
+  .admin .splice .mt-edit[data-panel='movie'] {
+    row-gap: 18px;
+  }
+  .admin .splice:not([data-wide]) .mt-booth {
+    height: clamp(112px, min(calc(96dvh - 490px), 52vw), 255px);
+  }
+  .admin .splice:not([data-wide]) .mt-work:has(.mt-lens) .mt-booth {
+    height: clamp(108px, min(calc(96dvh - 532px), 52vw), 240px);
+  }
+  .admin .splice .film-timeline {
+    margin-bottom: 4px;
+  }
+  .admin .splice .mt-edit .mt-shapes button span {
+    display: none;
+  }
+}
+@media (max-height: 570px) and (min-width: 530px) {
+  .admin .splice:not([data-wide]) .mt-work {
+    grid-template-columns: minmax(0, 1fr) clamp(231px, 34vw, 296px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: calc(96dvh - 96px);
+    min-height: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-work {
+    grid-template-areas: 'screen edit' 'strip edit';
+  }
+  .admin .splice:not([data-wide]) .mt-watch {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-booth {
+    height: 0;
+    flex: auto;
+  }
+  .admin .splice:not([data-wide]) .mt-clock,
+  .admin .splice:not([data-wide]) .mt-lens {
+    flex: none;
+    margin-block: 0;
+    gap: 6px;
+  }
+  .admin .splice:not([data-wide]) .mt-watch:has(.mt-lens) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .admin .splice:not([data-wide]) .mt-watch:has(.mt-lens) .mt-booth {
+    grid-column: 1/-1;
+    height: 100%;
+  }
+  .admin .splice:not([data-wide]) .mt-lens {
+    border: 0;
+    margin-inline: 0 -8px;
+  }
+  .admin .splice:not([data-wide]) .mt-clock {
+    margin-right: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-lens > span:first-child {
+    display: none;
+  }
+  .admin .splice:not([data-wide]) .mt-edit {
+    min-height: 0;
+    overflow: auto;
+    gap: 8px;
+    padding: 8px 13px;
+  }
+  .admin .splice .mt-edit .sp-group legend {
+    float: left;
+    display: flex;
+    align-items: center;
+    margin: 0 8px 0 0;
+    min-height: 36px;
+  }
+  .admin .splice .mt-edit .mt-shapes button {
+    min-height: 40px;
+  }
+  .admin .splice .film-timeline {
+    height: 42px;
+  }
+  .admin .splice .mt-edit .mt-quality {
+    padding-top: 1px;
+  }
+  .admin .splice .mt-edit .mt-shapes button span {
+    display: none;
+  }
+  .admin .splice .mt-edit input[type='number'] {
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 570px) and (min-width: 530px), (max-height: 655px) and (max-width: 529px) {
+  .admin .splice:not([data-wide]) .mt-strip {
+    display: flex;
+    gap: 6px;
+    justify-content: space-between;
+    align-items: center;
+    height: 61px;
+    min-height: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-strip-track {
+    min-width: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-steps {
+    gap: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-steps > span {
+    display: none;
+  }
+  .admin .splice:not([data-wide]) .mt-steps button {
+    font-size: 0;
+    min-width: 38px;
+    margin: 0;
+    gap: 0;
+  }
+
+  .admin .splice:not([data-wide]) .mt-frames {
+    padding-bottom: 0;
+  }
+  .admin .splice:not([data-wide]) .mt-strip .mt-more {
+    margin-bottom: 0;
+  }
+}
+@media (max-height: 570px) and (min-width: 530px) and (max-width: 754px) {
+  .admin .splice:not([data-wide]) .mt-watch:has(.mt-lens) .mt-time,
+  .admin .splice:not([data-wide]) .mt-lens span {
+    display: none;
+  }
+  .admin .splice:not([data-wide]) .mt-clock {
+    gap: 2px;
+  }
+  .admin .splice:not([data-wide]) .mt-edit {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .admin .splice:not([data-wide]) .mt-edit[data-panel='movie'] .mt-quality {
+    display: flex;
+    align-items: center;
+  }
+  .admin .splice:not([data-wide]) .sp-marks label {
+    gap: 2px;
+  }
+  .admin .splice:not([data-wide]) .sp-marks input[type='number'] {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .admin .splice:not([data-wide]) .mt-work {
+    height: calc(96dvh - 108px);
+  }
+}
+@media (max-height: 340px) and (min-width: 530px) {
+  .admin .splice:not([data-wide]) .mt-edit {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .admin .splice:not([data-wide]) .sp-tabs button {
+    min-height: 30px;
+  }
+  .admin .splice:not([data-wide]) .sp-clip legend {
+    margin-bottom: 1px;
+  }
+  .admin .splice:not([data-wide]) .sp-clip .film-timeline {
+    margin: 1px 11px 3px;
+    height: 38px;
+  }
+  .admin .splice:not([data-wide]) .sp-marks input[type='number'] {
+    height: 34px;
+  }
+  .admin .splice:not([data-wide]) .sp-group legend {
+    min-height: 36px;
+  }
+}
+.admin .splice .mt-watch input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--honey) var(--at, 0%), #9bb0a6 var(--at, 0%)) center/100% 5px
+    no-repeat;
+  border-radius: 6px;
+}
+.admin .splice .mt-watch input[type='range']::-moz-range-track {
+  background: linear-gradient(to right, var(--honey) var(--at, 0%), #9bb0a6 var(--at, 0%));
+  height: 5px;
+  border-radius: 6px;
+}

@@ -13,11 +13,13 @@ function watchVisibility(change: () => void) {
 // Keep only eight tiny, in-memory canvases. They have no download URLs.
 export const Strip = memo(function Strip({
   file,
+  stills,
   video,
   locked,
 }: {
   file: Blob
-  video: RefObject<HTMLVideoElement | null>
+  stills?: (file: Blob, tiles: NodeListOf<HTMLCanvasElement>, signal: AbortSignal) => Promise<void>
+  video?: RefObject<HTMLVideoElement | null>
   locked: boolean
 }) {
   const row = useRef<HTMLDivElement>(null)
@@ -33,14 +35,26 @@ export const Strip = memo(function Strip({
   }, [file])
 
   useEffect(() => {
-    const player = video.current
-    if (locked || !player || !player.src.startsWith('blob:') || hidden) return
+    const player = video?.current
+    if (locked || (video && !player?.src.startsWith('blob:')) || hidden) return
     // A tab switch or export interrupts the reader. Resume at the first
     // unpainted cell when the editor becomes visible and idle again.
     const tiles = row.current!.querySelectorAll('canvas')
     let index = Array.from(tiles).findIndex((tile) => !tile.dataset.ready)
     if (index < 0) return
+    if (stills) {
+      const job = new AbortController()
+      const timer = window.setTimeout(() => job.abort(), 8000)
+      void stills(file, tiles, job.signal)
+        .catch(() => {})
+        .finally(() => clearTimeout(timer))
+      return () => {
+        clearTimeout(timer)
+        job.abort()
+      }
+    }
     const reader = createReader()
+    const owned = player ? null : URL.createObjectURL(file)
     const limit = window.setTimeout(dispose, 8000)
     let closed = false
     let tick = 0
@@ -51,6 +65,7 @@ export const Strip = memo(function Strip({
       cancelAnimationFrame(tick)
       reader.onloadeddata = reader.onseeked = reader.onerror = null
       releaseReader(reader)
+      if (owned) URL.revokeObjectURL(owned)
     }
     function next() {
       if (closed || index === cells || !Number.isFinite(reader.duration)) return dispose()
@@ -95,9 +110,9 @@ export const Strip = memo(function Strip({
         dispose()
       }
     }
-    readLocal(reader, player.src)
+    readLocal(reader, owned ?? player!.src)
     return dispose
-  }, [video, file, locked, hidden])
+  }, [video, file, locked, hidden, stills])
 
   return (
     <div className="film-cells" ref={row}>
@@ -113,8 +128,10 @@ export function Handles({
   duration,
   locked,
   mark,
+  ticks = 1,
 }: {
   clip: Clip
+  ticks?: number
   duration: number
   locked: boolean
   mark: (side: keyof Clip, seconds: number) => void
@@ -127,9 +144,9 @@ export function Handles({
         const value = clip[side]
         // A dragged edge stays on its side of the opposite mark. Decisecond
         // integers avoid a fractional tick crossing the 30 s limit.
-        const min = left ? Math.max(0, Math.round(clip.end * 10) - 300) : Math.round(clip.start * 10) + 1
+        const min = left ? Math.max(0, Math.round(clip.end * 10) - 300) : Math.round(clip.start * 10) + ticks
         const max = left
-          ? Math.round(clip.end * 10) - 1
+          ? Math.round(clip.end * 10) - ticks
           : Math.min(Math.floor(duration * 10), Math.round(clip.start * 10) + 300)
         function set(seconds: number) {
           if (locked) return

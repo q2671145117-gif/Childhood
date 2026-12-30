@@ -15,20 +15,22 @@ import {
 } from './sequence'
 import type { usePlayhead } from './usePlayhead'
 
-type Controls = ReturnType<typeof usePlayhead>
+type Controls = Omit<ReturnType<typeof usePlayhead>, 'run'> & { run: (next: boolean) => void }
 type Props = {
-  prints: Print[]
+  prints: Pick<Print, 'id' | 'focus' | 'image'>[]
+  video?: { fill: boolean; ratio: number; hold: () => void; mark?: string; retry: () => void }
   control: Controls
-  settings: Settings
+  settings: Omit<Settings, 'style' | 'compact'> & { style?: Settings['style'] }
   frozen: boolean
   large: boolean
   toggle: () => void
   refocus: (at: number, focus: Focus) => void
 }
-export function Stage({ prints, control, settings, frozen, refocus, large, toggle }: Props) {
+export function Stage({ prints, control, settings, frozen, refocus, large, toggle, video }: Props) {
   const { index, canvas, at, slider, digits, playing, run, seek, show, lost } = control
   const { shape, style, seconds } = settings
-  const full = style === 'window'
+  const full = video?.fill ?? style === 'window'
+  const pose = () => (video ? { mix: 0, move: 0 } : project(prints.length, seconds, at.current))
   const print = prints[index]
   const points = useRef(new Map<number, { x: number; y: number }>())
   const touch = useRef<{ grip: ReturnType<typeof grip>; start: Focus; index: number } | null>(null)
@@ -61,15 +63,23 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
     }
   }, [shape, full, print.id, frozen, large, lost])
   const hold = () => {
+    if (video) return video.hold()
     run(false)
-    const clock = project(prints.length, seconds, at.current)
+    const clock = pose()
     if (clock.mix > 0) show(index)
   }
   const slide = (i: number, start: Focus, x: number, y: number) => {
     const node = canvas.current!
     const { image } = prints[i]
-    const timing = project(prints.length, seconds, at.current)
-    const frame = gate(node.width, node.height, image.width / image.height, start, timing.move, !!(i % 2))
+    const timing = pose()
+    const frame = gate(
+      node.width,
+      node.height,
+      video?.ratio ?? image.width / image.height,
+      start,
+      timing.move,
+      !video && !!(i % 2),
+    )
     refocus(i, pan(start, frame, (x * node.width) / node.clientWidth, (y * node.height) / node.clientHeight))
   }
   return (
@@ -112,14 +122,14 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
                 return
               const fingers = track(e.pointerId, e.clientX, e.clientY)
               const node = e.currentTarget
-              const pose = project(prints.length, seconds, at.current)
+              const timing = pose()
               focus.current = reframe(
                 node.width,
                 node.height,
-                print.image.width / print.image.height,
+                video?.ratio ?? print.image.width / print.image.height,
                 cursor.start,
-                pose.move,
-                !!(index % 2),
+                timing.move,
+                !video && !!(index % 2),
                 cursor.grip,
                 fingers,
               )
@@ -136,7 +146,18 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
             }}
           />
           {guides && <i className="mt-cross" aria-hidden />}
-          {lost && <p role="alert">预览暂停，请换个画幅再试。</p>}
+          {!lost && video?.mark && <span className="sp-mark">{video.mark}</span>}
+          {lost &&
+            (video ? (
+              <p role="alert">
+                预览暂停{' '}
+                <button type="button" disabled={frozen} onClick={video.retry}>
+                  重试
+                </button>
+              </p>
+            ) : (
+              <p role="alert">预览暂停，请换个画幅再试。</p>
+            ))}
         </div>
       </div>
       <div className="mt-clock">
@@ -184,7 +205,7 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
           {large ? <Minimize /> : <Maximize />}
         </button>
       </div>
-      {full && (
+      {full && (!video || !playing) && (
         <div className="mt-lens">
           <span>
             <Move /> 拖动取景
@@ -196,7 +217,7 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
             step={0.01}
             value={print.focus.zoom}
             disabled={frozen}
-            aria-label="放大当前照片"
+            aria-label={video ? '放大当前片段' : '放大当前照片'}
             aria-valuetext={Math.round(print.focus.zoom * 100) + '%'}
             onChange={(e) => {
               hold()

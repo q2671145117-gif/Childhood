@@ -1496,18 +1496,18 @@
     display: none;
   }
 }
-.admin .film-meta:has(.film-make) {
+.admin .film-meta:has(:is(.film-make, .film-join)) {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-.admin .film-meta:has(.film-make) > span {
+.admin .film-meta:has(:is(.film-make, .film-join)) > span {
   margin-right: auto;
 }
-.admin .film-meta .film-make {
+.admin .film-meta :is(.film-make, .film-join) {
   min-height: 34px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .admin .film-make[aria-busy='true'] svg {
+  .admin :is(.film-make, .film-join)[aria-busy='true'] svg {
     animation: film-making 0.8s linear infinite;
   }
   @keyframes film-making {
@@ -1518,20 +1518,20 @@
 }
 /* The three local montage actions stay on the same line. Keep file
    information apart from the controls at phone and split-screen widths. */
-.admin .film-meta:has(.film-make + a) {
+.admin .film-meta:has(:is(.film-make, .film-join) + a) {
   gap: 0 6px;
 }
-.admin .film-meta:has(.film-make + a) > span {
+.admin .film-meta:has(:is(.film-make, .film-join) + a) > span {
   flex-basis: 100%;
   color: #756c61;
   font-size: 12px;
   margin-block: 4px 0;
 }
-.admin .film-meta:has(.film-make + a) :is(a, button) {
+.admin .film-meta:has(:is(.film-make, .film-join) + a) :is(a, button) {
   min-height: 42px;
 }
 @media (max-width: 350px), (orientation: landscape) and (max-height: 500px) and (max-width: 680px) {
-  .admin .film-meta:has(.film-make + a) :is(a, button) {
+  .admin .film-meta:has(:is(.film-make, .film-join) + a) :is(a, button) {
     gap: 4px;
     font-size: 12px;
   }

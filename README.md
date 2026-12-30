@@ -77,6 +77,7 @@
 - `npm run test:press` 检查套色顺序、触摸换票、打印、下载、画布故障恢复、键盘和历史记录。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:atlas` 检查六栋建筑的入口、昼夜切换、断网重试、选片、历史返回和打印。`npm run test:connection` 检查网络中断和页面资源过期后的恢复。`npm run test:living-card` 需要 FFmpeg 与 ffprobe，检查十秒明信片的生成、取消和解码。三项测试均可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:train` 另测列车拖动、长时间轴、夜色与画雾。`npm run test:postcard` 检查取景、盖章和明信片的实际导出。`npm run test:prism` 检查万花筒、导出和慢网菜单。`npm run test:find`、`npm run test:viewfinder`、`npm run test:proof-loss` 和 `npm run test:rails` 分别检查检索、原幅导航、断图和刻度尺。
+- `npm run test:splice` 用带音轨、时间标记色和拍摄元数据的合成素材检查多段剪辑、精确取帧、取消和返回。逐帧解码对照直切和叠化，使用内存服务校验交付文件。
 - `npm run test:montage` 用合成色块检查照片编排、手机取景、撤销重做、四种画面、往返修改、临时存储和发布确认。用 FFmpeg 解码成片，测量循环接缝，并把字节交给隔离的上传处理程序核验。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:matinee` 用同一个播放器检查手势、横竖屏、断续网络和历史返回。`npm run test:film-monitor` 使用模拟短片检查同帧双屏、放大预览、返回剪辑与画布故障恢复。`npm run test:film-lab` 用 FFmpeg 与 ffprobe 在隔离环境检查生成副本和保存草稿。`npm run test:film-framing` 用带位置标记的横拍和旋转竖拍测试片，逐点对照取景框、双屏监看和导出首尾帧。可设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
 - `npm run test:first-scroll` 检查在完整滚动动画加载前就滑动、转屏、放飞纸飞机和恢复历史位置。`npm run test:compare` 检查观片台和放映室的叠片。`npm run test:letter` 检查信纸开合与打印。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox` 切换前三项的浏览器。
@@ -96,6 +97,7 @@
 ## 管理
 
 - 在「封面与文案」点「封面试映」或一张封面，能同时看电脑和手机的构图。左右滑动、按方向键或点箭头切换。点「设为首张」在编辑页调整顺序，可撤销，确认后再保存。试映按缩略图模拟，不改变照片和发布状态。
+- [拼接视频](docs/film.md#拼接几段手机视频)可以把至多八段本机录像裁成一支不超过 30 秒的静音短片。支持逐段取景、长按排序、自动首尾衔接、下载和带回试播。剪辑不上传原片，保存和发布仍分两步。
 - 在照片管理里点「背景视频 → [照片成片](docs/film.md#用照片做一段背景)」，用 1 到 8 张本机照片编排静音循环。全幅留住完整构图，满屏可以逐张取景，相纸落在窗边，胶卷沿齿孔移动。点「带回试播」检查首页题字和双屏效果，点「调整照片」回去继续。可以单独下载，制作过程不上传照片。
 - [背景视频](docs/film.md)在管理页顶部。上传为私密草稿，选择展示位置与浓淡，核对授权后再发布。可在支持的浏览器里选段、拖动取景框、为开头和结尾设置运镜、双屏预览同一帧，查看首页、晒照片和画布的效果，还可以试看循环和生成静音副本。直接上传原文件时，原声和拍摄信息仍可能保留。
 - [回收站永久删除](docs/trash.md)需独立安装，确认后同时清理选中照片及独占的云端文件。确认前可取消。不会删除其他照片共用的原件。

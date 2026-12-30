@@ -26,6 +26,7 @@
     "test:ribbon": "node tests/ribbon.mjs",
     "test:screening-motion": "node tests/screening-motion.mjs",
     "test:film-lab": "node tests/film-lab.mjs",
+    "test:splice": "node tests/splice.mjs",
     "test:montage": "node tests/montage.mjs",
     "test:film-framing": "node tests/film-framing.mjs",
     "test:film-sequence": "node tests/film-sequence.mjs",

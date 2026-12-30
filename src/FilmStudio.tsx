@@ -5,7 +5,7 @@ import { Clapperboard, Download, Film, RefreshCw, Repeat2, Scissors, Upload, X }
 import { cloud } from './cloud/environment'
 import { filmChanged, localFilmDB, type FilmOptions } from './film'
 import type { FilmChange, FilmState } from './cloud/film'
-import { PhotoMovie } from './montage/Entry'
+import { PhotoMovie, SpliceMovie, type Join } from './montage/Entry'
 import { useFormat } from './filmLab/useFormat'
 import { checkReplacement } from './filmLab/selection'
 import { dialogBack } from './filmLab/dialogBack'
@@ -106,7 +106,9 @@ function FilmEditor({ close }: { close: () => void }) {
   const [localFile, setSelected] = useState<File | null>(null)
   // Mark only the exact files composed in this instance. An unrelated
   // selection with the same name cannot inherit the privacy notice.
-  const composed = useRef(new WeakSet<File>())
+  const composed = useRef(new WeakMap<File, 'photos' | 'clips'>())
+  const join = useRef<Join>(null)
+  const origin = localFile ? composed.current.get(localFile) : undefined
   // A refresh must not silently rebase an upload onto a newer private draft.
   // Switch just the monitor for inspection. The original and the cut stay
   // in memory, and neither the review nor the refresh performs a write.
@@ -311,6 +313,14 @@ function FilmEditor({ close }: { close: () => void }) {
     if (error) dialog.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
   }, [error])
 
+  function pick(files: FileList | null) {
+    if (!files?.length || locked || checking) return
+    if (files.length > 1) {
+      if (!localFile && join.current) return join.current.start(Array.from(files))
+      return setError('当前选片已保留。请先点「取消选择」，再一起拖入多个视频。')
+    }
+    choose(files[0])
+  }
   function choose(newFile: File | null) {
     if ((locked && !incoming) || checking) return
     setIncoming(null)
@@ -568,11 +578,11 @@ function FilmEditor({ close }: { close: () => void }) {
           ref={input}
           type="file"
           accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+          multiple={!localFile}
           aria-label="选择背景视频"
           onChange={(event) => {
-            const file = event.target.files?.[0]
+            pick(event.target.files)
             event.target.value = ''
-            if (file) choose(file)
           }}
         />
         {state && (
@@ -582,8 +592,7 @@ function FilmEditor({ close }: { close: () => void }) {
               onDrop={(event) => {
                 event.preventDefault()
                 if (monitor.large || checking) return
-                const video = event.dataTransfer.files[0]
-                if (video) choose(video)
+                pick(event.dataTransfer.files)
               }}
             >
               {file ? (
@@ -633,7 +642,9 @@ function FilmEditor({ close }: { close: () => void }) {
                     <strong>选择背景视频</strong>
                   </button>
                   <span id="film-drop-guide">
-                    {typeof VideoEncoder === 'function' ? '可拖入长片，在本机剪出一段' : '也可将视频拖到这里'}
+                    {typeof VideoEncoder === 'function'
+                      ? '拖入长片选段，或一次拖入多段拼接'
+                      : '也可将视频拖到这里'}
                   </span>
                 </div>
               )}
@@ -659,14 +670,28 @@ function FilmEditor({ close }: { close: () => void }) {
                     {file && ' · ' + fileSize(file)}
                   </span>
                 )}
-                {(!localFile || composed.current.has(localFile)) && (
+                {(!localFile || origin === 'photos') && (
                   <PhotoMovie
                     file={localFile}
                     visible={!checking && !clip && !copy}
                     disabled={locked}
                     pause={() => video.current?.pause()}
                     useFilm={(movie) => {
-                      composed.current.add(movie)
+                      composed.current.set(movie, 'photos')
+                      choose(movie)
+                    }}
+                  />
+                )}
+                {origin !== 'photos' && (
+                  <SpliceMovie
+                    file={origin === 'clips' ? localFile : null}
+                    initial={!origin && localFile ? localFile : undefined}
+                    handle={join}
+                    visible={!checking && !clip && !copy && (!localFile || origin === 'clips' || !!current)}
+                    disabled={locked}
+                    pause={() => video.current?.pause()}
+                    useFilm={(movie) => {
+                      composed.current.set(movie, 'clips')
                       choose(movie)
                     }}
                   />

@@ -13,13 +13,18 @@ const Proof = memo(function Proof({ image }: { image: HTMLCanvasElement }) {
     const scale = Math.max(w / image.width, h / image.height)
     const x = image.width * scale,
       y = image.height * scale
-    ctx.drawImage(image, (w - x) / 2, (h - y) / 2, x, y)
+    const paint = () => ctx.drawImage(image, (w - x) / 2, (h - y) / 2, x, y)
+    paint()
+    // A trimmed video may acquire a new poster without changing identity.
+    image.addEventListener('change', paint)
+    return () => image.removeEventListener('change', paint)
   }, [image])
   return <canvas width={152} height={112} ref={frame} aria-hidden />
 })
 
 type Props = {
-  prints: Print[]
+  prints: Pick<Print, 'id' | 'image'>[]
+  video?: boolean
   active: number
   blocked: boolean
   pick: () => void
@@ -28,8 +33,10 @@ type Props = {
   remove: () => void
 }
 
-export function Strip({ prints, active, blocked, pick, inspect, move, remove }: Props) {
+export function Strip({ prints, video = false, active, blocked, pick, inspect, move, remove }: Props) {
   const count = prints.length
+  const unit = video ? '段' : '张'
+  const media = video ? '视频' : '照片'
   const follow = useRef<HTMLButtonElement | null>(null)
   const { tape, drag, suppress, start, travel, finish, lost } = useReorder(count, blocked, inspect, move)
   useLayoutEffect(() => {
@@ -47,15 +54,15 @@ export function Strip({ prints, active, blocked, pick, inspect, move, remove }: 
   }, [active, prints])
 
   return (
-    <section className="mt-strip" aria-label="照片顺序">
+    <section className="mt-strip" aria-label={media + '顺序'}>
       <div className="mt-strip-track">
         <div className="mt-frames" ref={tape}>
           {prints.map(({ id, image }, i) => (
             <button
               key={id}
               type="button"
-              title={'第 ' + (i + 1) + ' 张，按住拖动或用 Alt 加方向键调序'}
-              aria-label={'第 ' + (i + 1) + ' 张照片'}
+              title={'第 ' + (i + 1) + ' ' + unit + '，按住拖动或用 Alt 加方向键调序'}
+              aria-label={'第 ' + (i + 1) + ' ' + unit + media}
               data-frame={i}
               data-from={drag?.from === i || undefined}
               data-to={drag?.to === i || undefined}
@@ -100,8 +107,8 @@ export function Strip({ prints, active, blocked, pick, inspect, move, remove }: 
           <button
             type="button"
             className="mt-more"
-            aria-label="添加照片"
-            title="最多 8 张"
+            aria-label={'添加' + media}
+            title={'最多 8 ' + unit}
             disabled={blocked}
             onClick={pick}
           >
@@ -111,7 +118,8 @@ export function Strip({ prints, active, blocked, pick, inspect, move, remove }: 
       </div>
       <div className="mt-steps">
         <span>
-          {drag ? '移到第 ' + (drag.to + 1) + ' 张' : '第 ' + (active + 1) + ' 张'} <em> / {count}</em>
+          {drag ? '移到第 ' + (drag.to + 1) + ' ' + unit : '第 ' + (active + 1) + ' ' + unit}{' '}
+          <em> / {count}</em>
         </span>
         <button type="button" disabled={blocked || !active} onClick={() => move(active, active - 1)}>
           <ChevronLeft />
@@ -129,7 +137,7 @@ export function Strip({ prints, active, blocked, pick, inspect, move, remove }: 
           type="button"
           disabled={blocked}
           onClick={remove}
-          aria-label="移出当前照片"
+          aria-label={'移出当前' + media}
           title="仅从短片中移出"
         >
           <Trash2 />

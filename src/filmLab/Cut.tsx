@@ -5,7 +5,7 @@ import type { Framed } from './framing'
 import type { Source } from './clip'
 import { canBlend, expectedSize, lengthOfClip, type Clip, type Profile } from './clip'
 
-function Seconds({
+export function Seconds({
   label,
   value,
   max,

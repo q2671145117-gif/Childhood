@@ -4,9 +4,9 @@ import { silentTrack } from './track'
 
 type Progress = (percent: number) => void
 type Image = (ms: number, fraction: number) => void | Promise<void>
-type Studio = (c: CanvasRenderingContext2D, onDispose: (fn: () => void) => void) => Image
+type Studio = (c: CanvasRenderingContext2D, onDispose: (fn: () => void) => void, frames: number) => Image
 
-// Illustrated films and photo montages advance by frame number, never by wall time.
+// Local films advance by frame number, never by wall time.
 // Yield to touch and paint every two frames. The watchdog covers the worker,
 // encoder and compositor, including a tab that disappears mid-export.
 export async function animate(
@@ -45,7 +45,7 @@ export async function animate(
     surface.height = height
     const frame = surface.getContext('2d', { alpha: false })
     if (!frame) throw Error('canvas')
-    const draw = prepare(frame, (fn) => cleanup.push(fn))
+    const draw = prepare(frame, (fn) => cleanup.push(fn), count)
     track = silentTrack(profile, reject)
     signal.addEventListener('abort', stop, { once: true })
     document.addEventListener('visibilitychange', interrupted)

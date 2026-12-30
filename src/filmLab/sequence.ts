@@ -1,11 +1,62 @@
-// Imported only for a local MP4 / MOV when the administrator requests a
-// silent copy. Let the file feed a bounded decoder, independent of display
+// For local MP4 / MOV export and recovery of inaccurate native previews.
+// Let the file feed a bounded decoder, independent of display
 // cadence. No URLs, audio tracks, source metadata or original samples are
 // passed to the output encoder.
 import { BlobSource, Input, MP4, QTFF, VideoSampleSink, type VideoSample } from 'mediabunny'
 import { blendSteps, overlap, type Clip, type Source } from './clip'
 import { placement, type Camera } from './framing'
 import { makeSurface } from './surface'
+
+export async function localTrack(
+  input: Input,
+  source: Pick<Source, 'width' | 'height'>,
+  player: HTMLVideoElement | undefined,
+  clip: Clip,
+) {
+  const tracks = await input.getVideoTracks()
+  if (tracks.length !== 1) return null
+  const [track] = tracks
+  if (
+    (await track.getCodec()) !== 'avc' ||
+    (await track.getDisplayWidth()) !== source.width ||
+    (await track.getDisplayHeight()) !== source.height ||
+    (await track.hasHighDynamicRange()) ||
+    (await track.canBeTransparent()) ||
+    !(await track.canDecode())
+  )
+    return null
+
+  // Untagged SD recordings may use BT.601 in the native preview but
+  // BT.709 in a standalone decoder. Fill only the missing colour tags
+  // from that preview. This track belongs exclusively to this local cut.
+  const config = await track.getDecoderConfig()
+  if (!config) return null
+  if (player) {
+    const reference = new VideoFrame(player)
+    try {
+      const space = reference.colorSpace
+      if (space.matrix && space.primaries && space.transfer && space.fullRange !== null) {
+        const colorSpace = {
+          matrix: config.colorSpace?.matrix ?? space.matrix,
+          primaries: config.colorSpace?.primaries ?? space.primaries,
+          transfer: config.colorSpace?.transfer ?? space.transfer,
+          fullRange: config.colorSpace?.fullRange ?? space.fullRange,
+        }
+        track.getDecoderConfig = async () => ({ ...config, colorSpace })
+      }
+    } finally {
+      reference.close()
+    }
+  }
+
+  const first = await track.getFirstTimestampOrNull()
+  const last = await track.getDurationFromMetadata()
+  // A recording with an audio lead, a discontinuous edit list or a
+  // different timeline must use the same native reader as its preview.
+  if (first === null || Math.abs(first) > 0.001 || last === null || last < clip.end - 0.001) return null
+
+  return track
+}
 
 export async function sequence(
   source: Source,
@@ -25,46 +76,8 @@ export async function sequence(
   const close = () => input.dispose()
   signal.addEventListener('abort', close, { once: true })
   try {
-    const tracks = await input.getVideoTracks()
-    if (tracks.length !== 1) return false
-    const [track] = tracks
-    if (
-      (await track.getCodec()) !== 'avc' ||
-      (await track.getDisplayWidth()) !== source.width ||
-      (await track.getDisplayHeight()) !== source.height ||
-      (await track.hasHighDynamicRange()) ||
-      (await track.canBeTransparent()) ||
-      !(await track.canDecode())
-    )
-      return false
-
-    // Untagged SD recordings may use BT.601 in the native preview but
-    // BT.709 in a standalone decoder. Fill only the missing colour tags
-    // from that preview. This track belongs exclusively to this local cut.
-    const config = await track.getDecoderConfig()
-    if (!config) return false
-    const reference = new VideoFrame(player)
-    try {
-      const space = reference.colorSpace
-      if (space.matrix && space.primaries && space.transfer && space.fullRange !== null) {
-        const colorSpace = {
-          matrix: config.colorSpace?.matrix ?? space.matrix,
-          primaries: config.colorSpace?.primaries ?? space.primaries,
-          transfer: config.colorSpace?.transfer ?? space.transfer,
-          fullRange: config.colorSpace?.fullRange ?? space.fullRange,
-        }
-        track.getDecoderConfig = async () => ({ ...config, colorSpace })
-      }
-    } finally {
-      reference.close()
-    }
-
-    const first = await track.getFirstTimestampOrNull()
-    const last = await track.getDurationFromMetadata()
-    // A recording with an audio lead, a discontinuous edit list or a
-    // different timeline must use the same native reader as its preview.
-    if (first === null || Math.abs(first) > 0.001 || last === null || last < clip.end - 0.001) return false
-
+    const track = await localTrack(input, source, player, clip)
+    if (!track) return false
     const lead = smooth ? overlap : 0
     const start = Math.round(clip.start * 1000) + lead
     const duration = Math.round(clip.end * 1000) - lead - start
