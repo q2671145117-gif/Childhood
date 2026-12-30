@@ -11,6 +11,7 @@ import {
   Maximize,
   Minimize,
   RotateCcw,
+  ScanSearch,
   X,
   ZoomIn,
   ZoomOut,
@@ -22,6 +23,8 @@ import type { Photo } from './types'
 import { canPrefetch } from './network'
 import { Film } from './ViewerFilm'
 import { Viewfinder } from './Viewfinder'
+import { Loupe, type Lens } from './Loupe'
+import { paper, type Inspection } from './lensGeometry'
 import { useProjection, PlayButton, type FrameReadiness } from './Projector'
 import { useFullView } from './useFullView'
 import { liftPrint } from './printLift'
@@ -44,7 +47,7 @@ type Props = {
 type Point = { x: number; y: number }
 type Transform = Point & { k: number }
 type Gesture = {
-  kind: 'tap' | 'pan' | 'pinch' | 'horizontal' | 'vertical'
+  kind: 'tap' | 'pan' | 'pinch' | 'horizontal' | 'vertical' | 'lens'
   start: Point
   time: number
   initial: Transform
@@ -272,6 +275,9 @@ export default function Viewer({
   const dissolve = useRef<Animation | null>(null)
   const [zoom, setZoom] = useState(original)
   const [dragging, setDragging] = useState(false)
+  const glass = useRef<Lens>(null)
+  const holding = useRef(0)
+  const [inspection, inspect] = useState<Inspection>()
   const [awake, setAwake] = useState(true)
   const [details, setDetails] = useState(false)
   const [dial, setDial] = useState(false)
@@ -367,9 +373,44 @@ export default function Viewer({
     tap.current = null
   }
 
+  function closeGlass() {
+    clearTimeout(holding.current)
+    inspect(undefined)
+    dialog.current?.focus({ preventScroll: true })
+    wake()
+  }
+  function pinGlass() {
+    if (fingers.current.size || view.current.k !== 1) return
+    clearTap()
+    stop()
+    setDetails(false)
+    const { width, height } = bounds.current
+    inspect({
+      x: width / 2,
+      y: height / 2,
+      touch: matchMedia('(pointer:coarse)').matches || width <= 680,
+      pinned: true,
+    })
+  }
+  useLayoutEffect(() => {
+    const cancel = () => {
+      clearTimeout(holding.current)
+      inspect(undefined)
+    }
+    document.addEventListener('visibilitychange', cancel)
+    window.addEventListener('blur', cancel)
+    return () => {
+      clearTimeout(holding.current)
+      document.removeEventListener('visibilitychange', cancel)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [])
+
   // Pan limits follow the actual contained photo, excluding its letterbox space.
   function magnify(scale: number, start: Point = original, end = start, base = view.current) {
     stop()
+    clearTimeout(holding.current)
+    inspect(undefined)
     retain(undefined)
     dissolve.current?.cancel()
     const { width: w, height: h } = bounds.current
@@ -454,6 +495,8 @@ export default function Viewer({
 
   useLayoutEffect(() => {
     clearTap()
+    clearTimeout(holding.current)
+    inspect(undefined)
     if (!fading.current) wake()
     dissolve.current?.cancel()
     if (fading.current && !reducedMotion()) {
@@ -490,6 +533,7 @@ export default function Viewer({
       const matte = (height - photo.height * fit(width, height)) / 2
       const room = width <= 680 && matte >= (long ? 185 : 155)
       dialog.current!.toggleAttribute('data-matte', room)
+      dialog.current!.toggleAttribute('data-glass-room', room && matte >= (long ? 252 : 222))
       if (room) dialog.current!.style.setProperty('--pv-matte', matte + 'px')
     }
     measure(stage.clientWidth, stage.clientHeight)
@@ -499,6 +543,9 @@ export default function Viewer({
         h = stage.clientHeight
       if (!w || !h || (width === w && height === h)) return
       clearTap()
+      clearTimeout(holding.current)
+      inspect((active) => (active?.pinned ? active : undefined))
+      glass.current?.resize({ width: w, height: h })
       fingers.current.clear()
       gesture.current = null
       setDragging(false)
@@ -516,6 +563,10 @@ export default function Viewer({
     const wheel = (e: WheelEvent) => {
       if (!e.deltaY) return
       e.preventDefault()
+      if (glass.current) {
+        glass.current.adjust(-Math.sign(e.deltaY) * (Math.abs(e.deltaY) > 32 ? 0.5 : 0.1))
+        return
+      }
       magnify(view.current.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0025)), point(e))
     }
     stage.addEventListener('wheel', wheel, { passive: false })
@@ -525,7 +576,7 @@ export default function Viewer({
       paint.current = 0
       stage.removeEventListener('wheel', wheel)
     }
-  }, [index, photo.id, long])
+  }, [index, photo.id, photo.mediaKey, photo.src, photo.thumb, photo.width, photo.height, long])
 
   // Captions can wrap to many lines. Only shift the next arrow if the
   // open information panel would actually cover its hit area.
@@ -601,7 +652,9 @@ export default function Viewer({
     const stage = track.current!.parentElement!
     for (const id of pointers.keys()) stage.setPointerCapture(id)
     const [a, b] = pointers.values()
+    clearTimeout(holding.current)
     if (b) {
+      inspect(undefined)
       move(0, 0)
       clearTap()
       setDragging(true)
@@ -613,6 +666,23 @@ export default function Viewer({
       distance: b ? Math.max(1, distance(a, b)) : 0,
       time: e.timeStamp,
     }
+    if (b || details || dial || view.current.k !== 1) return
+    const touch = e.pointerType !== 'mouse'
+    const position = { x: e.clientX, y: e.clientY }
+    if (inspection?.pinned) {
+      gesture.current.kind = 'lens'
+      glass.current?.follow(position, touch)
+      return
+    }
+    const sheet = paper(bounds.current, photo)
+    if (Math.abs(a.x) > sheet.width / 2 || Math.abs(a.y) > sheet.height / 2) return
+    const press = gesture.current
+    holding.current = window.setTimeout(() => {
+      if (gesture.current !== press || press.kind !== 'tap' || document.hidden) return
+      clearTap()
+      press.kind = 'lens'
+      inspect({ ...position, touch, pinned: false })
+    }, 390)
   }
   // A zoomed photo fills the space below the arrows. Let a single finger
   // click normally. Only a second contact hands both touches to the stage.
@@ -638,6 +708,10 @@ export default function Viewer({
     const pointers = fingers.current
     if (!g || !pointers.has(e.pointerId)) return
     pointers.set(e.pointerId, point(e))
+    if (g.kind === 'lens') {
+      glass.current?.follow({ x: e.clientX, y: e.clientY }, e.pointerType !== 'mouse')
+      return
+    }
     const [a, b] = pointers.values()
     const x = a.x - g.start.x,
       y = a.y - g.start.y
@@ -657,6 +731,7 @@ export default function Viewer({
     const g = gesture.current
     const last = fingers.current.get(e.pointerId)
     if (!g || !last) return
+    clearTimeout(holding.current)
     fingers.current.delete(e.pointerId)
     const [other] = fingers.current.values()
     if (other) {
@@ -670,6 +745,13 @@ export default function Viewer({
       y = end.y - g.start.y
     const elapsed = e.timeStamp - g.time
     const released = e.type === 'pointerup'
+    if (g.kind === 'lens') {
+      if (!released || !inspection?.pinned) {
+        inspect(undefined)
+        wake()
+      }
+      return
+    }
     if (g.kind === 'horizontal') {
       const threshold = Math.min(track.current!.clientWidth * 0.18, elapsed < 240 ? 34 : 120)
       if (released && many && Math.abs(x) > threshold) step(-Math.sign(x), x)
@@ -699,6 +781,7 @@ export default function Viewer({
   }
   function keys(e: KeyboardEvent) {
     e.stopPropagation()
+    clearTimeout(holding.current)
     if (e.altKey || e.ctrlKey || e.metaKey) return
     if (dial) {
       if (e.key === 'Escape') {
@@ -707,8 +790,27 @@ export default function Viewer({
       }
       return
     }
+    if (inspection) {
+      const step = e.shiftKey ? 0.13 : 0.035
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'l') {
+        if (!e.repeat) closeGlass()
+      } else if (e.target instanceof HTMLInputElement) return
+      else if (e.key === '+' || e.key === '=') glass.current?.adjust(0.5)
+      else if (e.key === '-') glass.current?.adjust(-0.5)
+      else if (e.key === 'ArrowLeft') glass.current?.nudge(-step, 0)
+      else if (e.key === 'ArrowRight') glass.current?.nudge(step, 0)
+      else if (e.key === 'ArrowUp') glass.current?.nudge(0, -step)
+      else if (e.key === 'ArrowDown') glass.current?.nudge(0, step)
+      else return
+      e.preventDefault()
+      return
+    }
     if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return
     switch (e.key) {
+      case 'L':
+      case 'l':
+        if (!e.repeat) pinGlass()
+        break
       case ' ':
         if (e.target instanceof HTMLElement && e.target.closest('button,a')) return
         if (!e.repeat) togglePlayback()
@@ -771,13 +873,18 @@ export default function Viewer({
       onKeyDown={keys}
       onCancel={(e) => {
         e.preventDefault()
-        if (dial) toggleDial()
+        if (inspection) closeGlass()
+        else if (dial) toggleDial()
         else if (details) setDetails(false)
         else if (view.current.k > 1) magnify(1)
         else onClose()
       }}
       onPointerDownCapture={(e) => {
         if (dial && !(e.target as Element).closest('.pv-dial, .pv-counter')) setDial(false)
+        // WebKit can hit the bare dialog for a frame after the loupe is
+        // removed. Hand that first contact to the same stage as the drag.
+        // Never capture a click targeting a control or a panel.
+        if (e.target === e.currentTarget) down(e)
       }}
       onFocusCapture={(e) => {
         if (dial && !e.target.closest('.pv-dial, .pv-counter')) setDial(false)
@@ -868,6 +975,7 @@ export default function Viewer({
       )}
       <div
         className="pv-controls"
+        inert={!!inspection}
         data-still={(!details && !dial && zoom.k === 1) || undefined}
         onClick={wake}
       >
@@ -972,6 +1080,17 @@ export default function Viewer({
             <X />
           </button>
         </div>
+        {!playing && zoom.k === 1 && !dial && !details && (
+          <button
+            type="button"
+            className="optics-key"
+            onClick={pinGlass}
+            aria-keyshortcuts="L"
+            title="近看细节（L）"
+          >
+            <ScanSearch size={16} strokeWidth={1.4} /> 近看细节
+          </button>
+        )}
         {photo.caption && (
           <p className="pv-caption" key={photo.id}>
             {photo.caption}
@@ -1093,8 +1212,23 @@ export default function Viewer({
               <ExternalLink size={14} />
             </a>
           )}
+          {zoom.k === 1 && (
+            <div>
+              <button
+                className="optics-open"
+                type="button"
+                onClick={pinGlass}
+                aria-keyshortcuts="L"
+                title="近看细节（L）"
+              >
+                <ScanSearch size={17} strokeWidth={1.4} />
+                近看细节 <small>也可长按照片</small>
+              </button>
+            </div>
+          )}
         </aside>
       )}
+      {inspection && <Loupe lens={glass} track={track} start={inspection} close={closeGlass} />}
     </dialog>
   )
 }

@@ -47,6 +47,8 @@
 
 打开原幅后，横扫或用方向键连续看，双击、双指或滚轮缩放。放大后的小取景窗标出你正在看的位置，可点按或拖动，直接查看另一处细节。空格播放或暂停，`I` 看说明，支持全屏的浏览器可按 `F`。超过 24 张时点序号或按 `G`，输入张数先看小样，再跳转。点详情里的「看这一天」会打开当天相册，直接定位正在看的那张。普通关闭则回到原来的位置。从首页、检索或相册打开的作品，还能点「从这里穿行」，从这张照片走进老师或孩子的展厅。按 Esc 逐层返回。网络较慢时先显示同一张照片的预览，清晰图失败可重试。
 
+长按照片，拖动放大镜看 3 倍细节，松手收起。想停下来细看，按 `L` 或在照片信息里点「近看细节」。竖屏留白充足时，照片下方也有这个入口。固定后可以点按或拖动换位置，用刻度盘、滚轮或加减键在 1.5 至 5 倍之间调节。方向键微移，按住 `Shift` 加快，`Esc` 先收起镜片。放大镜只用已加载的展示图，不额外下载照片。
+
 想先看一场，可以从首页菜单进入[放映室](https://q2671145117-gif.github.io/Childhood/#/screening)。还没选片且至少有两张公开照片时，银幕上会出现放映单。轻扫或按左右方向键挑场次，点「一键放映」选入这一组并开始播放。每场最多八张。「同一天，两种目光」里，每对照片都在同一日拍摄，先看老师的，再看孩子的。
 
 点「换场」可以撤回本场选片，再挑一场。有更多日期和照片时，同一主题会换一组。自己调整顺序、加入或移出照片后，「换场」就会收起，保留你的选片。挑场次不请求作品文件，刷新后清空选片。
@@ -77,6 +79,7 @@
 - `npm run test:press` 检查套色顺序、触摸换票、打印、下载、画布故障恢复、键盘和历史记录。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:atlas` 检查六栋建筑的入口、昼夜切换、断网重试、选片、历史返回和打印。`npm run test:connection` 检查网络中断和页面资源过期后的恢复。`npm run test:living-card` 需要 FFmpeg 与 ffprobe，检查十秒明信片的生成、取消和解码。三项测试均可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:train` 另测列车拖动、长时间轴、夜色与画雾。`npm run test:postcard` 检查取景、盖章和明信片的实际导出。`npm run test:prism` 检查万花筒、导出和慢网菜单。`npm run test:find`、`npm run test:viewfinder`、`npm run test:proof-loss` 和 `npm run test:rails` 分别检查检索、原幅导航、断图和刻度尺。
+- `npm run test:loupe` 检查长按、拖动、调焦、双指接管、转屏和退出，确认镜片不另取原图。
 - `npm run test:splice` 用带音轨、时间标记色和拍摄元数据的合成素材检查多段剪辑、精确取帧、取消和返回。逐帧解码对照直切和叠化，使用内存服务校验交付文件。
 - `npm run test:montage` 用合成色块检查照片编排、手机取景、撤销重做、四种画面、往返修改、临时存储和发布确认。用 FFmpeg 解码成片，测量循环接缝，并把字节交给隔离的上传处理程序核验。可设置 `PLANE_BROWSER=webkit` 或 `PLANE_BROWSER=firefox`。
 - `npm run test:matinee` 用同一个播放器检查手势、横竖屏、断续网络和历史返回。`npm run test:film-monitor` 使用模拟短片检查同帧双屏、放大预览、返回剪辑与画布故障恢复。`npm run test:film-lab` 用 FFmpeg 与 ffprobe 在隔离环境检查生成副本和保存草稿。`npm run test:film-framing` 用带位置标记的横拍和旋转竖拍测试片，逐点对照取景框、双屏监看和导出首尾帧。可设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。

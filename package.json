@@ -37,6 +37,7 @@
     "test:connection": "node tests/connection.mjs",
     "test:rails": "node tests/rails.mjs",
     "test:viewfinder": "node tests/viewfinder.mjs",
+    "test:loupe": "node tests/loupe.mjs",
     "test:compare": "node tests/compare.mjs",
     "test:letter": "node tests/letter.mjs",
     "test:reply": "node tests/reply.mjs",

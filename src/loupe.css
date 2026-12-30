@@ -1,0 +1,349 @@
+.pv:has(.optics) .pv-controls,
+.pv:has(.optics) :is(.pv-notice, .pv-loading) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.pv:has(.optics) .pv-stage:not([data-zoomed='true']) {
+  cursor: none;
+}
+.optics {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  user-select: none;
+}
+.optics-body,
+.optics-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.optics-body:not([data-ready]) {
+  visibility: hidden;
+}
+.optics-spot i {
+  position: absolute;
+  inset: -21px;
+  background: radial-gradient(circle, transparent 12%, #150e0645 13%, transparent 31%);
+  border: 1px solid #fff9daca;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #1d190f61,
+    0 2px 8px #17140855;
+}
+.optics-spot i::after {
+  content: '';
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  background: #ffeeaa;
+  box-shadow: 0 0 5px #140b08;
+}
+.optics-ring,
+.optics-knurl,
+.optics-glass,
+.optics-glass::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.optics-ring {
+  background: conic-gradient(
+    from var(--shine),
+    #938063,
+    #39352d 14%,
+    #e3c589 21%,
+    #766143 29%,
+    #3f3325 43%,
+    #b4975e 57%,
+    #493d2b 72%,
+    #a2906b 79%,
+    #f9dfab 89%,
+    #938063
+  );
+  box-shadow:
+    inset 0 1px 1px #ffe9b3b8,
+    0 1px 0 #090b0bc9,
+    0 3px 6px #100d0975,
+    3px 17px 32px #07070577,
+    0 5px 52px #100b046b;
+  color: #ffdaa0;
+  container-type: inline-size;
+}
+.optics-knurl {
+  inset: 0.8%;
+  background:
+    radial-gradient(circle closest-side, #111310 90%, transparent 91%),
+    repeating-conic-gradient(from 0deg, #fbe6bb7a 0 0.4deg, transparent 0.7deg 2.4deg),
+    conic-gradient(from var(--shine), #2b2b26, #4a463e, #181915, #1e1b17, #55564d, #252523, #2b2b26);
+  box-shadow:
+    0 0 0 1px #44382288,
+    inset 0 0 0 1px #0f100fcc;
+}
+.optics-knurl::before {
+  content: '';
+  position: absolute;
+  inset: 2.2%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from var(--shine),
+    #191d1e,
+    #393c39 16%,
+    #171918 33%,
+    #0b0c0a 51%,
+    #343432 83%,
+    #191d1e
+  );
+  box-shadow:
+    inset 0 0 0 1px #090a0bba,
+    inset 0 1px 3px #ddd5bd6e;
+}
+.optics-glass {
+  inset: 6.5%;
+  overflow: hidden;
+  background: #151613;
+  box-shadow:
+    0 0 0 0.55cqw #111417,
+    0 0 0 0.83cqw #ac906880,
+    0 0 0 1.25cqw #060807;
+}
+.optics-glass canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+/* An optical coating at the very edge. Leave the subject unfiltered. */
+.optics-glass::after {
+  content: '';
+  transform: rotate(var(--shine));
+  background:
+    radial-gradient(ellipse 47% 42% at 28% 6%, #c1edff50, transparent 47%),
+    radial-gradient(
+      circle closest-side,
+      transparent 76%,
+      #ffefd20a 89%,
+      #06111347 96%,
+      #1718148c 98%,
+      #040203a6
+    ),
+    radial-gradient(ellipse 42% 41% at 76% 99%, #9cd3c650, transparent 39%);
+  box-shadow:
+    inset 0.4cqw 0.25cqw 0.5cqw #ccfff363,
+    inset -0.45cqw -0.34cqw 0.3cqw #ffe7bd4d;
+}
+.optics-ring > i {
+  position: absolute;
+  top: 1.5%;
+  left: 49.6%;
+  width: 0.8%;
+  height: 3.5%;
+  background: #ffcf6f;
+  box-shadow: 0 0 2px #100806;
+  border-radius: 3px;
+}
+.optics-ring > span {
+  position: absolute;
+  left: 50%;
+  bottom: 3.3%;
+  transform: translate(-50%, 50%);
+  padding: 0.48cqw 1.8cqw;
+  border-radius: 8px;
+  font: 600 4.2cqw/1 var(--roman);
+  letter-spacing: 0.08em;
+  font-variant-numeric: lining-nums;
+  background: #171814;
+}
+.pv button.optics-close {
+  pointer-events: auto;
+  flex: none;
+  order: 1;
+  display: flex;
+  width: auto;
+  gap: 7px;
+  padding: 0 17px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  border: 1px solid #fffcdf63;
+  border-radius: 24px;
+  background: #151714d9;
+}
+.pv button.optics-close:hover {
+  background: #292a23;
+}
+.pv button.optics-open {
+  display: inline-flex;
+  width: auto;
+  margin: 6px 0 -10px;
+  gap: 8px;
+  border-radius: 4px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #f8deb3;
+}
+.pv .optics-open small {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #f1ede2ab;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .optics-body[data-ready] .optics-ring {
+    animation: optics-lift 0.35s cubic-bezier(0.19, 0.86, 0.28, 1) backwards;
+  }
+  .optics-body[data-ready] .optics-knurl {
+    animation: optics-stop 0.52s cubic-bezier(0.16, 0.8, 0.32, 1) backwards;
+  }
+}
+@keyframes optics-lift {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.016);
+  }
+}
+@keyframes optics-stop {
+  from {
+    transform: rotate(-16deg);
+  }
+}
+@media (max-width: 480px), (max-height: 440px) {
+  .pv button.optics-close {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .optics-close span {
+    display: none;
+  }
+}
+/* A single engraved scale. Each long mark advances half a step. */
+.pv:has(.optics[data-pinned]) .pv-stage:not([data-dragging='true']) {
+  cursor: crosshair;
+}
+.pv .optics-controls {
+  position: absolute;
+  bottom: calc(var(--pv-bottom) + 8px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100% - var(--pv-left) - var(--pv-right)));
+  justify-content: center;
+}
+.pv .optics-dial {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 314px;
+  padding: 4px;
+  color: #ffefca;
+  background: linear-gradient(#24241ff5, #151512fa);
+  box-shadow:
+    inset 0 1px #ffeac82e,
+    0 4px 24px #0003,
+    0 1px 2px #0004;
+  border-radius: 31px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pv[data-matte] .optics-controls {
+  bottom: calc((var(--pv-matte) + var(--pv-bottom)) / 2 - 26px);
+}
+.pv .optics-dial button {
+  font: 300 22px/1 var(--ui);
+  color: #fff0d1;
+}
+.optics-dial label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin-inline: 4px;
+}
+.optics-dial label i {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  height: 11px;
+  background:
+    repeating-linear-gradient(90deg, #f0deb5 0 1px, transparent 1px calc(100% / 7)),
+    repeating-linear-gradient(90deg, #dac9a380 0 1px, transparent 1px calc(100% / 35)) bottom / 100% 52%
+      no-repeat;
+  border-right: 1px solid #f0deb5;
+}
+.optics-dial label i::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: calc(var(--position) * 100%);
+  height: 16px;
+  width: 3px;
+  translate: -1px;
+  background: #ffd565;
+  box-shadow: 0 0 8px #f1af49c9;
+  border-radius: 2px;
+}
+.optics-dial b {
+  display: block;
+  font: 500 18px/24px var(--roman);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+  letter-spacing: 0.07em;
+}
+.optics-dial input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.optics-dial label:has(input:focus-visible) {
+  outline: 1px solid #fff6df;
+  outline-offset: 1px;
+  border-radius: 5px;
+}
+.pv button.optics-key {
+  display: none;
+}
+.pv[data-glass-room]:not(:has(.pv-notice, .pv-loading, .pv-retry, .pv-seek output)) .optics-key {
+  display: flex;
+  position: absolute;
+  top: calc(100% - var(--pv-matte) + 4px);
+  left: 50%;
+  translate: -50% 0;
+  width: auto;
+  gap: 7px;
+  padding: 0 14px;
+  color: #ffe7b5;
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  border-radius: 24px;
+}
+.pv .optics-key svg,
+.pv .optics-open svg {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .optics-dial,
+  .optics-close {
+    animation: pv-open 0.27s ease backwards;
+  }
+}
+@media (max-height: 440px) {
+  .pv .optics-controls {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+}
