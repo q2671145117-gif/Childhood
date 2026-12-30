@@ -1,6 +1,6 @@
 import { Seconds } from '../filmLab/Cut'
 import { Handles, Strip } from '../filmLab/Strip'
-import { durationMs, type Shot } from './timeline'
+import { durationMs, type Recording } from './timeline'
 
 import { accurate } from './media'
 
@@ -10,7 +10,7 @@ async function stills(file: Blob, tiles: NodeListOf<HTMLCanvasElement>, signal: 
 }
 export type Edge = 'start' | 'end' | 'move'
 type Props = {
-  shot: Shot
+  shot: Recording
   index: number
   mark: (edge: Edge, seconds: number, typed?: boolean) => void
   blocked: boolean

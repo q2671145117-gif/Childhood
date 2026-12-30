@@ -2,9 +2,9 @@ import { animate } from '../filmLab/animation'
 import { inspect, interrupted, unsupported } from '../filmLab/inspect'
 import { dimensions, limit } from '../montage/sequence'
 import { abortable, deadline } from '../network'
-import { projection, type Layer } from './canvas'
+import { drawPhoto, projection, type Layer } from './canvas'
 import { eligible, local, seek, type Reader } from './media'
-import { timeline, totalLimit, type Mix, type Shot, type Options, type Cue } from './timeline'
+import { timeline, travel, totalLimit, type Mix, type Shot, type Options, type Cue } from './timeline'
 
 type Decoder = Awaited<ReturnType<(typeof import('./decoder'))['decoder']>>
 type Channel = { draw: (layer: Layer, ms: number) => Promise<void>; close: () => void }
@@ -27,12 +27,18 @@ async function channel(
   index: number,
   signal: AbortSignal,
 ): Promise<Channel> {
-  let native: Reader | undefined = shot.precise
-    ? undefined
-    : await local(shot.file, signal).catch(() => undefined)
+  if (shot.still)
+    return {
+      async draw(layer) {
+        drawPhoto(shot.image, layer)
+      },
+      close() {},
+    }
+  const file = shot.file
+  let native: Reader | undefined = shot.precise ? undefined : await local(file, signal).catch(() => undefined)
   signal.throwIfAborted()
   let frames: Decoder
-  if (eligible(shot.file) && shot.width * shot.height <= 4096 * 2160) {
+  if (eligible(file) && shot.width * shot.height <= 4096 * 2160) {
     const module = await abortable(import('./decoder'), deadline(3500, signal)).catch(() => null)
     signal.throwIfAborted()
     frames = await module
@@ -65,7 +71,7 @@ async function channel(
       }
     }
     if (shot.precise) throw Error('未能准确读取所选画面。请重试或换用其他浏览器。')
-    native ??= await local(shot.file, signal)
+    native ??= await local(file, signal)
     const { video } = native
     await seek(video, ms, signal)
     signal.throwIfAborted()
@@ -112,7 +118,7 @@ export async function splice(
           signal.throwIfAborted()
           active.set(index, source)
         }
-        const layer = begin(shot, alpha !== undefined)
+        const layer = begin(shot, alpha !== undefined, travel(shot, ms, shots.length === 1))
         await source.draw(layer, ms)
         signal.throwIfAborted()
         finish(layer, alpha)

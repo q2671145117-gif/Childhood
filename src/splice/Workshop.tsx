@@ -3,12 +3,23 @@ import { Film, Maximize, Minimize } from 'lucide-react'
 import { markFrame } from '../filmLab/clip'
 import { shapes, useBench, type Desk, type EditorProps } from '../montage/bench'
 import { Stage } from '../montage/Stage'
+import { mixed as formats } from '../filmLab/formats'
+import { Still } from './Still'
 import { Strip } from '../montage/Strip'
 import { dimensions, shift, type Focus } from '../montage/sequence'
 import { Takes } from '../montage/takes'
 import { abortable, deadline } from '../network'
 import { importFiles, release } from './media'
-import { crop, defaults, timeline, totalLimit, type Shot, type Options } from './timeline'
+import {
+  crop,
+  defaults,
+  timeline,
+  totalLimit,
+  travel,
+  type Motion,
+  type Shot,
+  type Options,
+} from './timeline'
 import { Trim, type Edge } from './Trim'
 import { useMonitor } from './useMonitor'
 import './workshop.css'
@@ -16,7 +27,6 @@ import './workshop.css'
 type CuttingDesk = Desk<Shot, Options> & { next: number }
 export const prepare = (): CuttingDesk => ({ reel: new Takes(release), next: 0 })
 type Props = EditorProps<CuttingDesk> & { seed?: File[] }
-const formats = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov'
 const preference = (shot: Shot) =>
   shot.width > shot.height ? 'wide' : shot.width < shot.height ? 'tall' : 'square'
 
@@ -120,10 +130,25 @@ export default function Workshop(props: Props) {
     change(next)
     if (patch.blend !== undefined) locate(shots, index, next)
   }
-  function replace(patch: Partial<Shot>) {
+  function replace(patch: Partial<Pick<Shot, 'fill' | 'focus' | 'clip'>>) {
     const list = shots.map((s, k) => (k === index ? { ...s, ...patch } : s))
     set(list)
     return list
+  }
+  function expose(seconds: number) {
+    if (blocked || !current.still) return
+    const clip = crop(current, 'end', seconds)
+    if (clip.end === current.clip.end) return
+    remember('停留时间', 'dwell' + current.id)
+    locate(replace({ clip }), index)
+  }
+  function motion(still: Motion) {
+    if (blocked || !current.still || current.still === still) return
+    remember('运镜')
+    const list = shots.slice()
+    list[index] = { ...current, still }
+    set(list)
+    locate(list, index)
   }
   function trim(edge: Edge, seconds: number, typed = false) {
     if (blocked) return
@@ -145,11 +170,14 @@ export default function Workshop(props: Props) {
     replace({ fill })
     hold()
   }
-  function hold() {
-    if (view.single) return
+  function localTime() {
+    if (view.single?.index === index) return view.single.ms
     const now = board.at(view.at.current * 1000)
     const cue = now.back?.index === index ? now.back : now.front
-    view.seek(view.at.current, index, cue.index === index ? cue.ms : current.clip.start * 1000)
+    return cue.index === index ? cue.ms : current.clip.start * 1000
+  }
+  function hold() {
+    if (!view.single) view.seek(view.at.current, index, localTime())
   }
   function refocus(i: number, focus: Focus) {
     if (blocked || i !== index) return
@@ -170,12 +198,12 @@ export default function Workshop(props: Props) {
           </span>
           <strong>
             <Film />
-            选择视频
+            选择视频和照片
           </strong>
-          <span>一次选 1 到 8 段，也可以拖到这里</span>
+          <span>可混选 1 到 8 段，也可以拖到这里</span>
         </button>
         <p>
-          挑出喜欢的几秒，拼成静音短片。
+          在两段录像之间，留一张照片的时间。
           <br />
           在本机剪辑，原片不变。
         </p>
@@ -194,6 +222,7 @@ export default function Workshop(props: Props) {
             video={{
               ratio: current.width / current.height,
               fill: current.fill,
+              move: () => travel(current, localTime(), n === 1),
               hold,
               retry: view.retry,
               mark:
@@ -222,14 +251,28 @@ export default function Workshop(props: Props) {
               调成片
             </button>
           </div>
-          <Trim
-            shot={current}
-            index={index}
-            blocked={blocked}
-            pause={() => view.run(false)}
-            mark={trim}
-            defer={view.playing || monitor.large || (!view.single && !!board.at(view.at.current * 1000).back)}
-          />
+          {current.still ? (
+            <Still
+              key={current.id}
+              shot={current}
+              index={index}
+              blocked={blocked}
+              pause={() => view.run(false)}
+              duration={expose}
+              motion={motion}
+            />
+          ) : (
+            <Trim
+              shot={current}
+              index={index}
+              blocked={blocked}
+              pause={() => view.run(false)}
+              mark={trim}
+              defer={
+                view.playing || monitor.large || (!view.single && !!board.at(view.at.current * 1000).back)
+              }
+            />
+          )}
           <fieldset className="sp-group sp-scene" disabled={blocked}>
             <legend>本段取景</legend>
             <div className="sp-fit">

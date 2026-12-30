@@ -454,10 +454,28 @@ try {
       assert.equal(images.filter((name) => name === 'h2-t.webp').length, beforeFilter)
     }
     if (entry === 'home') {
+      // A completed responsive cover can be released without evicting the
+      // browser's live document entry. It must not keep loading offscreen.
+      const before = images.filter((name) => name === 'h2.webp').length
+      const old = await p.locator('.hero .live img').elementHandle()
+      await p.evaluate(() => {
+        location.hash = '#/map'
+      })
+      await p.locator('.atlas').waitFor()
+      assert.equal(await old.evaluate((img) => img.isConnected || !!img.srcset), false)
+      await old.dispose()
+      await p.setViewportSize({ width: 844, height: 390 })
+      await p.setViewportSize({ width: 390, height: 844 })
+      await p.goBack()
+      await p.locator('.hero[data-phase=ready] .live img[alt="h2"]').waitFor()
+      assert.equal(images.filter((name) => name === 'h2.webp').length, before)
+      assert.deepEqual([reads, copies], [1, 1])
       // Coalesce only notifications arriving before dispatch. A later revocation
       // must win even if the older authorized response arrives after it.
       await p.locator('.frame-info').click()
       await p.locator('.pv[open][data-print-id=h2]').waitFor()
+      await p.keyboard.press('l')
+      await p.locator('.optics-body[data-ready]').waitFor()
       const pending = p.waitForRequest(api, { timeout: 7000 })
       await p.evaluate(() => {
         window.dispatchEvent(new Event('online'))
@@ -472,6 +490,7 @@ try {
         // already have vanished from the page and any active viewer.
         assert.equal(await p.locator('.hero img[alt="h2"]').count(), 0)
         assert.equal(await p.locator('.pv[open]').count(), 0)
+        assert.equal(await p.locator('.optics').count(), 0)
       } finally {
         late.resolve()
         older.resolve()

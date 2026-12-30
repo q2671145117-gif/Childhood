@@ -18,7 +18,14 @@ import type { usePlayhead } from './usePlayhead'
 type Controls = Omit<ReturnType<typeof usePlayhead>, 'run'> & { run: (next: boolean) => void }
 type Props = {
   prints: Pick<Print, 'id' | 'focus' | 'image'>[]
-  video?: { fill: boolean; ratio: number; hold: () => void; mark?: string; retry: () => void }
+  video?: {
+    fill: boolean
+    ratio: number
+    move?: () => number
+    hold: () => void
+    mark?: string
+    retry: () => void
+  }
   control: Controls
   settings: Omit<Settings, 'style' | 'compact'> & { style?: Settings['style'] }
   frozen: boolean
@@ -30,7 +37,8 @@ export function Stage({ prints, control, settings, frozen, refocus, large, toggl
   const { index, canvas, at, slider, digits, playing, run, seek, show, lost } = control
   const { shape, style, seconds } = settings
   const full = video?.fill ?? style === 'window'
-  const pose = () => (video ? { mix: 0, move: 0 } : project(prints.length, seconds, at.current))
+  const pose = () =>
+    video ? { mix: 0, move: video.move?.() ?? 0 } : project(prints.length, seconds, at.current)
   const print = prints[index]
   const points = useRef(new Map<number, { x: number; y: number }>())
   const touch = useRef<{ grip: ReturnType<typeof grip>; start: Focus; index: number } | null>(null)

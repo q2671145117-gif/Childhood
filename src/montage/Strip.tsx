@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Trash2, Image as Picture } from 'lucide-react'
 import { useReorder } from './useReorder'
 import { limit, hold, type Print } from './sequence'
 
@@ -23,7 +23,7 @@ const Proof = memo(function Proof({ image }: { image: HTMLCanvasElement }) {
 })
 
 type Props = {
-  prints: Pick<Print, 'id' | 'image'>[]
+  prints: (Pick<Print, 'id' | 'image'> & { still?: string })[]
   video?: boolean
   active: number
   blocked: boolean
@@ -37,6 +37,7 @@ export function Strip({ prints, video = false, active, blocked, pick, inspect, m
   const count = prints.length
   const unit = video ? '段' : '张'
   const media = video ? '视频' : '照片'
+  const mixed = video && prints.some((p) => p.still)
   const follow = useRef<HTMLButtonElement | null>(null)
   const { tape, drag, suppress, start, travel, finish, lost } = useReorder(count, blocked, inspect, move)
   useLayoutEffect(() => {
@@ -54,15 +55,15 @@ export function Strip({ prints, video = false, active, blocked, pick, inspect, m
   }, [active, prints])
 
   return (
-    <section className="mt-strip" aria-label={media + '顺序'}>
+    <section className="mt-strip" aria-label={(mixed ? '片段' : media) + '顺序'}>
       <div className="mt-strip-track">
         <div className="mt-frames" ref={tape}>
-          {prints.map(({ id, image }, i) => (
+          {prints.map(({ id, image, still }, i) => (
             <button
               key={id}
               type="button"
               title={'第 ' + (i + 1) + ' ' + unit + '，按住拖动或用 Alt 加方向键调序'}
-              aria-label={'第 ' + (i + 1) + ' ' + unit + media}
+              aria-label={'第 ' + (i + 1) + ' ' + unit + (still ? '照片' : media)}
               data-frame={i}
               data-from={drag?.from === i || undefined}
               data-to={drag?.to === i || undefined}
@@ -94,6 +95,11 @@ export function Strip({ prints, video = false, active, blocked, pick, inspect, m
               onContextMenu={(e) => e.preventDefault()}
             >
               <Proof image={image} />
+              {still && (
+                <i className="sp-print" aria-hidden>
+                  <Picture size={13} />
+                </i>
+              )}
               <span>{String(i + 1).padStart(2, '0')}</span>
             </button>
           ))}
@@ -107,7 +113,7 @@ export function Strip({ prints, video = false, active, blocked, pick, inspect, m
           <button
             type="button"
             className="mt-more"
-            aria-label={'添加' + media}
+            aria-label={video ? '添加视频或照片' : '添加照片'}
             title={'最多 8 ' + unit}
             disabled={blocked}
             onClick={pick}
@@ -137,7 +143,7 @@ export function Strip({ prints, video = false, active, blocked, pick, inspect, m
           type="button"
           disabled={blocked}
           onClick={remove}
-          aria-label={'移出当前' + media}
+          aria-label={'移出当前' + (prints[active]?.still ? '照片' : media)}
           title="仅从短片中移出"
         >
           <Trash2 />

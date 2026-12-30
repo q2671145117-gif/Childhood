@@ -6,6 +6,7 @@ import { cloud } from './cloud/environment'
 import { filmChanged, localFilmDB, type FilmOptions } from './film'
 import type { FilmChange, FilmState } from './cloud/film'
 import { PhotoMovie, SpliceMovie, type Join } from './montage/Entry'
+import { mixed, suggestsPhoto, videos } from './filmLab/formats'
 import { useFormat } from './filmLab/useFormat'
 import { checkReplacement } from './filmLab/selection'
 import { dialogBack } from './filmLab/dialogBack'
@@ -315,9 +316,9 @@ function FilmEditor({ close }: { close: () => void }) {
 
   function pick(files: FileList | null) {
     if (!files?.length || locked || checking) return
-    if (files.length > 1) {
+    if (files.length > 1 || (!localFile && suggestsPhoto(files[0]))) {
       if (!localFile && join.current) return join.current.start(Array.from(files))
-      return setError('当前选片已保留。请先点「取消选择」，再一起拖入多个视频。')
+      return setError('当前选片已保留。请先点「取消选择」，再一起拖入视频和照片。')
     }
     choose(files[0])
   }
@@ -577,7 +578,7 @@ function FilmEditor({ close }: { close: () => void }) {
           hidden
           ref={input}
           type="file"
-          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+          accept={localFile ? videos : mixed}
           multiple={!localFile}
           aria-label="选择背景视频"
           onChange={(event) => {
@@ -643,7 +644,7 @@ function FilmEditor({ close }: { close: () => void }) {
                   </button>
                   <span id="film-drop-guide">
                     {typeof VideoEncoder === 'function'
-                      ? '拖入长片选段，或一次拖入多段拼接'
+                      ? '可从长片选段，也可拖入视频和照片拼接'
                       : '也可将视频拖到这里'}
                   </span>
                 </div>

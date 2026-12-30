@@ -1,6 +1,7 @@
 import { videoFile } from '../filmLab/clip'
 import { createReader, readLocal, releaseReader, timestamp } from '../filmLab/reader'
 import { centre } from '../montage/sequence'
+import { develop, dispose, raster } from '../montage/prints'
 import { abortable, deadline } from '../network'
 import { firstCut, type Shot } from './timeline'
 
@@ -127,6 +128,26 @@ export async function importFiles(
     for (const [i, source] of files.entries()) {
       stop.throwIfAborted()
       progress(i + 1)
+      // Detect a local raster by its signature, never by a pasted URL,
+      // MIME type or extension alone. The editor only keeps its scaled
+      // working canvas. No second decoder, source file or metadata.
+      const prefix = await abortable(source.slice(0, 16).arrayBuffer(), deadline(12000, stop))
+      if (raster(new Uint8Array(prefix))) {
+        const { image, light, focus } = await develop(source, stop)
+        dispose(light)
+        added.push({
+          id: first + i,
+          image,
+          width: image.width,
+          height: image.height,
+          duration: 30,
+          clip: firstCut(30),
+          fill: false,
+          focus,
+          still: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'steady' : 'push',
+        })
+        continue
+      }
       const file = videoFile(source)
       if (!file) throw Error(unreadable)
       try {

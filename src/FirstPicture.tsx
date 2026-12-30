@@ -54,8 +54,17 @@ export function FirstPicture({
       picture.remove()
       // A suspended room can synchronously reattach the print.
       queueMicrotask(() => {
-        if (!image.isConnected && (!image.complete || (image.naturalWidth && image.srcset))) {
+        if (image.isConnected) return
+        if (!image.complete) {
           image.removeAttribute('src')
+          image.removeAttribute('srcset')
+        } else if (image.naturalWidth && image.srcset && image.currentSrc) {
+          // Stop this detached picture reacting to rotation. Clearing a
+          // *finished* src evicts Chromium's in-document image too, so a
+          // trip back to the same cover costs another full download.
+          // Freeze the actual choice and release the element. Retain no
+          // reference, blob, URL registry or pixels in application state.
+          if (image.src !== image.currentSrc) image.src = image.currentSrc
           image.removeAttribute('srcset')
         }
       })

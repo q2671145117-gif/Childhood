@@ -1,6 +1,6 @@
-import { projection, type Layer } from './canvas'
+import { drawPhoto, projection, type Layer } from './canvas'
 import { accurate, eligible, local, posterTime, seek, type Reader } from './media'
-import type { Cue, Mix, Shot, Timeline } from './timeline'
+import { travel, type Cue, type Mix, type Shot, type Timeline } from './timeline'
 
 type Request = {
   shots: Shot[]
@@ -22,6 +22,7 @@ export type Monitor = ReturnType<typeof monitor>
 // player or seek, no bitmap for each undo entry, no flashing on playback.
 const posters = new WeakMap<HTMLCanvasElement, number>()
 function proof(shot: Shot, ms: number, draw: (layer: Layer) => void) {
+  if (shot.still) return
   const { image, clip } = shot
   const from = clip.start * 1000,
     until = clip.end * 1000
@@ -57,6 +58,7 @@ export function monitor(
   let previous = 0
 
   async function source(cue: Cue, shot: Shot, playing: boolean, version: number) {
+    if (shot.still) return (layer: Layer) => drawPhoto(shot.image, layer)
     const slot: Slot = readers.get(shot.id) ?? { file: shot.file, manual: false }
     if (!readers.has(shot.id)) readers.set(shot.id, slot)
     if (!slot.stream && !shot.precise) {
@@ -109,11 +111,11 @@ export function monitor(
     ])
     if (signal.aborted || version !== request) return
     if (ctx.isContextLost?.()) throw Error()
-    const base = begin(a)
+    const base = begin(a, false, travel(a, front.ms, shots.length === 1))
     first(base)
     finish(base)
-    if (b && next) {
-      const layer = begin(b, true)
+    if (back && b && next) {
+      const layer = begin(b, true, travel(b, back.ms, false))
       next(layer)
       finish(layer, alpha)
     }

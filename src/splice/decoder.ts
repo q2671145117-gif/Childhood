@@ -4,10 +4,10 @@ import { BlobSource, Input, MP4, QTFF, VideoSampleSink } from 'mediabunny'
 import { localTrack } from '../filmLab/sequence'
 import { makeSurface } from '../filmLab/surface'
 import type { Layer } from './canvas'
-import type { Shot } from './timeline'
+import type { Recording } from './timeline'
 
 export async function decoder(
-  shot: Shot,
+  shot: Recording,
   player: HTMLVideoElement | undefined,
   times: number[],
   signal: AbortSignal,

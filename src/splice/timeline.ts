@@ -1,12 +1,11 @@
-import { centre, ease, hold, type Shape, type Focus } from '../montage/sequence.ts'
+import { ease, gate, hold, type Shape, type Focus } from '../montage/sequence.ts'
 import type { Clip } from '../filmLab/clip.ts'
 
 export type Options = { shape: Shape; blend: boolean; compact: boolean }
-export type Shot = {
+export type Motion = 'steady' | 'push' | 'pull'
+type Frame = {
   id: number
   image: HTMLCanvasElement
-  file: File
-  precise?: boolean
   duration: number
   width: number
   height: number
@@ -14,6 +13,10 @@ export type Shot = {
   fill: boolean
   focus: Focus
 }
+export type Recording = Frame & { file: File; precise?: boolean; still?: never }
+export type Photograph = Frame & { still: Motion; file?: never; precise?: never }
+export type Shot = Recording | Photograph
+
 export type Cue = { index: number; ms: number }
 export type Mix = { front: Cue; back?: Cue; alpha: number }
 
@@ -84,14 +87,33 @@ export function timeline(shots: readonly Pick<Shot, 'clip'>[], blend: boolean) {
 }
 export type Timeline = ReturnType<typeof timeline>
 
-// Coordinates are in the displayed orientation of the phone recording.
+// A lone photograph has no dissolve to hide the cut. Complete the return
+// trip within that exposure. The easing in the gate softens both turns.
+export function travel(shot: Pick<Shot, 'still' | 'clip'>, ms: number, alone: boolean) {
+  if (!shot.still || shot.still === 'steady') return 0
+  const t = hold((ms - shot.clip.start * 1000) / durationMs(shot.clip))
+  const phase = alone ? 1 - Math.abs(1 - 2 * t) : t
+  return shot.still === 'push' ? phase : 1 - phase
+}
+
+// Coordinates are in the displayed orientation of the photograph or recording.
 type Size = { width: number; height: number }
 type Position = [number, number, number, number]
-export function place(shot: Size & { fill: boolean; focus: Focus }, out: Size): Position {
+export function place(
+  shot: Size & { fill: boolean; focus: Focus; still?: Motion },
+  out: Size,
+  move = 0,
+): Position {
   const { width, height } = out
-  const focus = shot.fill ? shot.focus : centre()
-  const scale = (shot.fill ? Math.max : Math.min)(width / shot.width, height / shot.height) * focus.zoom
+  if (shot.fill) {
+    const { x, y, w, h } = gate(width, height, shot.width / shot.height, shot.focus, move, false)
+    return [x, y, w, h]
+  }
+  // Move inside the frame on a full print. Even at the closest point
+  // neither a toe nor an edge of the picture should be clipped.
+  const motion = shot.still && shot.still !== 'steady' ? 0.916 + 0.084 * ease(move) : 1
+  const scale = Math.min(width / shot.width, height / shot.height) * motion
   const w = shot.width * scale,
     h = shot.height * scale
-  return [(width - w) * focus.x, (height - h) * focus.y, w, h]
+  return [(width - w) / 2, (height - h) / 2, w, h]
 }

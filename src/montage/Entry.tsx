@@ -80,7 +80,7 @@ function Invitation<D extends { reel: { close: () => void } }>({
   }
   if (!visible) return null
   const name = video ? '拼接视频' : '照片成片'
-  const material = video ? '视频' : '照片'
+  const material = video ? '视频和照片' : '照片'
   const Icon = video ? Film : Images
   return (
     <>

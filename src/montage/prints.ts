@@ -1,9 +1,6 @@
 import { abortable, deadline } from '../network'
 import { centre, type Print } from './sequence'
 
-export const formats =
-  'image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.avif,.heic,.heif'
-
 export function surface(width: number, height: number, opaque = false) {
   const canvas = document.createElement('canvas')
   canvas.width = width

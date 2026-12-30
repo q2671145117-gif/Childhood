@@ -171,7 +171,7 @@ export function useBench<F extends { id: number }, S>({
                 (error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)
                   ? error.message.replace(/[。！]$/, '')
                   : video
-                    ? '请尝试其他视频'
+                    ? '请尝试其他视频或照片'
                     : '请尝试其他照片') +
                 (picked.length > 1 ? '。这次所选均未加入。' : '。'),
         )
@@ -302,7 +302,7 @@ export function useBench<F extends { id: number }, S>({
           type="file"
           multiple
           accept={formats}
-          aria-label={video ? '选择本机视频' : '选择本机照片'}
+          aria-label={video ? '选择本机视频和照片' : '选择本机照片'}
           onChange={(e) => {
             const files = Array.from(e.currentTarget.files ?? [])
             e.currentTarget.value = ''
@@ -317,7 +317,7 @@ export function useBench<F extends { id: number }, S>({
                 {prior
                   ? '仍试播上一版。编排保留到更换、保存或关闭视频。'
                   : video
-                    ? '退出会丢弃这次剪辑，原视频不受影响。'
+                    ? '退出会丢弃这次剪辑，原文件不受影响。'
                     : '退出会丢弃这次剪辑，原照片不受影响。'}
               </span>
               <button type="button" className="mt-exit" onClick={() => ask(false)}>
@@ -341,13 +341,13 @@ export function useBench<F extends { id: number }, S>({
                 {note ||
                   warning ||
                   (!available
-                    ? '当前浏览器只能预览，生成短片请用支持本机编码的浏览器。'
+                    ? '这里只能预览。请换个浏览器生成短片。'
                     : result
                       ? '已生成 ' + videoSize(result.size) + ' · 尚未上传'
                       : n
                         ? caption || '仅在本机生成，不会自动上传。'
                         : video
-                          ? '支持 MP4、MOV、WebM'
+                          ? '支持 MP4、MOV、WebM 和照片'
                           : '支持 JPG、PNG、WebP 等')}
               </span>
               {result ? (

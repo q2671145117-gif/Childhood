@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { firstCut, crop, timeline, place, durationMs, totalLimit } from '../src/splice/timeline.ts'
+import { firstCut, crop, timeline, place, travel, durationMs, totalLimit } from '../src/splice/timeline.ts'
 import { Takes } from '../src/montage/takes.ts'
 
 test('the film never pads a short clip or slides past the last full tenth', () => {
@@ -84,6 +84,65 @@ test('an upright phone recording can fit in full or be framed in a wide film', (
   assert.equal(Math.abs(y), 0)
   assert.equal(w, 1536)
   assert(h > out.height)
+})
+
+test('a still has a precise dwell, a direction and a smooth return when alone', () => {
+  const shot = { clip: firstCut(30), duration: 30 }
+  assert.deepEqual(shot.clip, { start: 0, end: 3.5 })
+  for (const [seconds, end] of [
+    [0, 1],
+    [2.47, 2.5],
+    [33, 30],
+  ]) {
+    assert.deepEqual(crop(shot, 'end', seconds), { start: 0, end })
+  }
+  for (const alone of [false, true]) {
+    const at = (still: 'steady' | 'push' | 'pull' | undefined, ms: number) =>
+      travel({ ...shot, still }, ms, alone)
+    for (let ms = -1; ms <= 3501; ms++) {
+      assert.equal(at('steady', ms), 0)
+      assert.equal(at(undefined, ms), 0)
+      const focus = at('push', ms)
+      assert(focus >= 0 && focus <= 1)
+      assert.equal(focus + at('pull', ms), 1)
+      if (alone) assert(Math.abs(focus - at('push', 3500 - ms)) < 1e-12)
+    }
+    assert.equal(at('push', 0), 0)
+    assert.equal(at('push', 1750), alone ? 1 : 0.5)
+    assert.equal(at('push', 3500), alone ? 0 : 1)
+  }
+})
+test('every edge stays visible in full frame, every corner covered in fill throughout a move', () => {
+  for (const [width, height] of [
+    [1920, 1080],
+    [540, 960],
+    [720, 720],
+  ]) {
+    const out = { width, height }
+    for (const [w, h] of [
+      [300, 300],
+      [2500, 400],
+      [550, 2900],
+      [720, 1280],
+    ]) {
+      for (const fill of [false, true])
+        for (const x of [0, 0.27, 1])
+          for (const zoom of [1, 1.8]) {
+            const scene = { width: w, height: h, focus: { x, y: 1 - x, zoom }, fill, still: 'push' as const }
+            let last = 0
+            for (let i = 0; i <= 100; i++) {
+              const [l, t, a, b] = place(scene, out, i / 100)
+              assert(a > last)
+              last = a
+              assert(Math.abs(a / b - w / h) < 1e-10)
+              const d = fill ? -1 : 1
+              assert(l * d >= -1e-8 && t * d >= -1e-8)
+              assert((width - l - a) * d >= -1e-8 && (height - t - b) * d >= -1e-8)
+            }
+            if (!fill) assert.deepEqual(place(scene, out, 1), place({ ...scene, still: 'steady' }, out))
+          }
+    }
+  }
 })
 
 test('moving a mark many times is one undo and never duplicates the video', () => {

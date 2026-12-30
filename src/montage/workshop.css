@@ -571,7 +571,8 @@
   position: relative;
   isolation: isolate;
   min-width: 49px;
-  flex: 0 0 clamp(54px, 7.6vw, 78px);
+  flex: 0 0 auto;
+  width: clamp(54px, 7.6vw, 78px);
   min-height: 44px;
   aspect-ratio: 1.34;
   border-radius: 4px;

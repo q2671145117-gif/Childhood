@@ -25,6 +25,7 @@ const marker = 'synthetic-original'
 const warm = join(folder, 'red.mp4')
 const blue = join(folder, 'blue.mp4')
 const green = join(folder, 'green.webm')
+const leaf = join(folder, 'leaf.png')
 const wrong = join(folder, 'bad.mp4')
 function sample(path, size, color, start, end) {
   // The selected span is a single solid colour in each recording, with
@@ -51,7 +52,7 @@ function sample(path, size, color, start, end) {
     path,
   )
 }
-async function inspect(path, blend, width, height) {
+async function inspect(path, blend, width, height, mixed) {
   const { streams, format } = JSON.parse(
     execFileSync(process.env.FFPROBE_PATH || 'ffprobe', [
       '-v',
@@ -66,7 +67,7 @@ async function inspect(path, blend, width, height) {
   assert.equal(streams.length, 1)
   assert.equal(streams[0].codec_type, 'video')
   assert.deepEqual([streams[0].width, streams[0].height], [width, height])
-  const count = blend ? 72 : 96
+  const count = mixed ? 108 : blend ? 72 : 96
   assert(Math.abs(Number(format.duration) - count / 24) < 0.05)
   const bytes = readFileSync(path)
   assert(!bytes.includes(marker))
@@ -87,17 +88,43 @@ async function inspect(path, blend, width, height) {
   const unit = 64 * 36 * 3
   assert.equal(images.length / unit, count)
   const color = (i, x) => [...images.subarray(unit * i + 3 * (64 * 18 + x), unit * i + 3 * (64 * 18 + x + 1))]
+
+  const colors = [
+    [238, 79, 32],
+    [25, 121, 228],
+  ]
+  if (mixed) colors.splice(1, 0, [57, 194, 89])
   for (let i = 0; i < count; i++) {
-    const p = blend ? Math.max(0, ((i % 36) - 24) / 12) : 0
+    const length = count / colors.length
+    const part = Math.floor(i / length)
+    const p = blend ? Math.max(0, ((i % length) - 24) / 12) : 0
     const fraction = p * p * (3 - 2 * p)
-    const t = i < count / 2 ? fraction : 1 - fraction
-    const target = [238 - 213 * t, 79 + 42 * t, 32 + 196 * t]
+    const next = colors[(part + 1) % colors.length]
+    const target = colors[part].map((v, c) => v + (next[c] - v) * fraction)
+
     const pixel = color(i, 32)
     assert(
       pixel.every((v, c) => Math.abs(v - target[c]) <= 22),
       'Outside trim or inaccurate join. Frame ' + i + ' has ' + pixel + ' expected ' + target.map(Math.round),
     )
-    if (t === 1) assert(color(i, 4)[2] > 68, 'missing portrait side light')
+    if (part === colors.length - 1 && !fraction) assert(color(i, 4)[2] > 68, 'missing portrait side light')
+  }
+
+  if (mixed) {
+    // The white line at four fifths of the print should move right
+    // between the first and last clear green frames as we push in.
+    const line = (i) => {
+      let total = 0,
+        weight = 0
+      for (let x = 40; x < 60; x++) {
+        const bright = Math.max(0, color(i, x)[0] - 85)
+        total += bright * x
+        weight += bright
+      }
+      assert(weight > 80)
+      return total / weight
+    }
+    assert(line(59) - line(36) > 0.55, 'the still frame did not push in')
   }
   await accepted(bytes, path.endsWith('.mp4') ? 'video/mp4' : 'video/webm')
   console.log(
@@ -298,7 +325,42 @@ async function exercise(width) {
   await p.goBack()
   await btn('放大短片预览').waitFor()
   await fit()
+
+  const still = async (i) => {
+    await act(shots.nth(i))
+    const active = (name) => btn(name).getAttribute('aria-pressed')
+    assert.equal(await active(mobile ? '静止' : '推近'), 'true')
+    assert.equal(await field('停留').inputValue(), '3.5')
+    const seconds = editor.getByRole('slider', { name: '照片停留时间' })
+    await seconds.press('ArrowRight')
+    await seconds.press('ArrowRight')
+    assert.equal(await field('停留').inputValue(), '3.7')
+    await act(btn('撤销停留时间'))
+    assert.equal(await field('停留').inputValue(), '3.6')
+    await act(btn('撤销停留时间'))
+    assert.equal(await field('停留').inputValue(), '3.5')
+    await set('停留', 2)
+    await act(btn('拉远'))
+    await act(btn('撤销运镜'))
+    assert.equal(await active(mobile ? '静止' : '推近'), 'true')
+    await act(btn('重做运镜'))
+    assert.equal(await active('拉远'), 'true')
+    await act(btn('推近'))
+    await act(btn('铺满'))
+    await zoom.press('End')
+    await frame.press('ArrowRight')
+    await fit()
+    if (unsupported)
+      assert(await editor.locator('.mt-work').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+    await screen('still')
+    await act(btn('全幅'))
+    assert.equal(await active('推近'), 'true')
+    assert.equal(await field('停留').inputValue(), '2.0')
+  }
   if (unsupported) {
+    await choose(leaf)
+    await shots.nth(2).waitFor()
+    await still(2)
     assert(await create.isDisabled())
     await note('只能预览')
     await act(btn('调成片'))
@@ -345,7 +407,7 @@ async function exercise(width) {
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await note('离开前台')
-  const produce = async (smooth) => {
+  const produce = async (smooth, mixed = false) => {
     await act(create)
     await give.waitFor({ timeout: 40000 }).catch(async (e) => {
       console.log(await l('.mt-foot').innerText())
@@ -356,7 +418,7 @@ async function exercise(width) {
     const file = await event
     const path = join(folder, file.suggestedFilename())
     await file.saveAs(path)
-    await inspect(path, smooth, 960, 540)
+    await inspect(path, smooth, 960, 540, mixed)
   }
   if (!mobile) {
     await act(blend)
@@ -409,7 +471,50 @@ async function exercise(width) {
   await act(btn('拼接视频'))
   await editor.locator('.mt-open').waitFor()
   assert.equal(await shots.count(), 0)
+  if (mobile) await choose(warm, leaf, blue)
+  else {
+    await act(btn('关闭拼接视频'))
+    const picker = studio.locator('input[type=file]')
+    assert.match(await picker.getAttribute('accept'), /image\/png/)
+    await picker.setInputFiles([warm, leaf, blue])
+  }
+  await shots.nth(2).waitFor({ timeout: 26000 })
+  await act(shots.first())
+  await set('开始', 0.5)
+  await set('结束', 2.5)
+  await act(shots.nth(2))
+  await set('结束', 2)
+  await still(1)
+  assert(await editor.locator('.mt-frames').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await choose(leaf, wrong)
+  await note('均未加入')
+  assert.equal(await shots.count(), 3)
+  assert.equal(await editor.locator('.sp-print').count(), 1)
+  await act(compact)
+  assert.equal(await slider.getAttribute('max'), '4.5')
+  await act(btn('播放短片预览'))
+  await p.waitForFunction(() => {
+    const el = document.querySelector('.splice .mt-lightbox canvas')
+    const [r, g, b] = el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data
+    return r < 95 && g > 160 && b < 120
+  })
+  await act(btn('暂停短片预览'))
+  await produce(true, true)
   await act(btn('关闭拼接视频'))
+  await act(btn('丢弃并退出'))
+  assert.deepEqual(await storage(), [bytes, 0])
+
+  // A single photo from the general picker opens the local editor.
+  // It must never replace the saved video or fall through as an upload.
+  await studio.locator('input[type=file]').setInputFiles(leaf)
+  await editor.locator('.sp-still').waitFor()
+  await act(btn('移出当前照片'))
+  assert.equal(await shots.count(), 0)
+  await act(btn('撤销移出'))
+  assert.equal(await shots.count(), 1)
+  await act(btn('关闭拼接视频'))
+  await act(btn('丢弃并退出'))
+  assert.deepEqual(await storage(), [bytes, 0])
   await act(studio.getByRole('button', { name: '关闭', exact: true }))
   await clean()
   assert.deepEqual(errors, [])
@@ -419,6 +524,17 @@ try {
   sample(warm, '512x288', '0xee4f20', 12, 59)
   sample(blue, '288x512', '0x1979e4', 0, 47)
   sample(green, '320x320', '0x39c259', 0, 47)
+  ffmpeg(
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0x39c259:s=960x540,drawbox=x=744:y=0:w=48:h=ih:t=fill:color=white',
+    '-frames:v',
+    '1',
+    '-threads',
+    '1',
+    leaf,
+  )
   writeFileSync(wrong, 'invalid mp4')
   await site.listen()
   if (engine !== 'webkit')
