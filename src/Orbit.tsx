@@ -2,7 +2,7 @@ import { Proof } from './Proof'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react'
 import { GalleryPrint } from './GalleryPrint'
-import { Night, Moon } from './Night'
+import { Night, Moon, Starfall } from './Night'
 import { DateMoon, DialHorizon } from './DialHorizon'
 import { TimeHead } from './TimeHead'
 import { dateCover, dayLabel, formatted, monthText, type ArchiveSet } from './days'
@@ -270,6 +270,7 @@ export default function Orbit({ groups, dates }: ArchiveSet) {
         }}
       >
         <div className="night-twilight" aria-hidden />
+        <Starfall landing={!dragging && position === target ? target : undefined} />
         {crown && <DateMoon day={day} season={season} high={high} />}
         {w > 0 && h > 0 && (
           <svg

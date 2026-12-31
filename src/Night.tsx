@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { moonAt } from './days'
 
 function randomSource() {
@@ -67,6 +67,38 @@ export const Night = memo(function Night() {
   return (
     <div className="observatory-sky" aria-hidden>
       <canvas ref={sky} />
+    </div>
+  )
+})
+
+// The stars share the empty shoulders of the dial. Change the trail only
+// once on landing, not for each day passing under the dial during a swipe.
+export const Starfall = memo(function Starfall({ landing }: { landing?: number }) {
+  const last = useRef(landing)
+  const [sky] = useState(() => matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 520px)'))
+  const [flight, fly] = useState<{ to: number; back: boolean }>()
+  useLayoutEffect(() => {
+    if (landing === undefined || last.current === landing) return
+    if (last.current !== undefined && sky.matches) fly({ to: landing, back: landing < last.current })
+    last.current = landing
+  }, [landing, sky])
+  useLayoutEffect(() => {
+    // A cancelled streak should not return when a phone rotates upright.
+    const clear = () => fly(undefined)
+    sky.addEventListener('change', clear)
+    return () => sky.removeEventListener('change', clear)
+  }, [sky])
+  return (
+    <div className="dial-stars" aria-hidden>
+      <i />
+      <i />
+      <i />
+      <i />
+      {flight && (
+        <span key={flight.to} data-back={flight.back || undefined}>
+          <i className="shooting-star" onAnimationEnd={() => fly(undefined)} />
+        </span>
+      )}
     </div>
   )
 })

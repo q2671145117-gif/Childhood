@@ -10,14 +10,27 @@
   color: inherit;
   cursor: pointer;
 }
-.cil-sound > svg {
+.cil-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 24px;
+  height: 22px;
+  padding-inline: 1px;
   transition: transform 0.35s ease;
 }
-.cil-sound:hover > svg {
+.cil-sound:hover > .cil-bars {
   transform: scale(1.1);
 }
-.cil-sound[aria-pressed='true'] line {
-  transform-origin: center;
+.cil-bars i {
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  scale: 0.8 1;
+  transform: scaleY(0.55);
+}
+.cil-sound[aria-pressed='true'] .cil-bars i {
+  transform: none;
   animation: cil-music 1.45s ease-in-out infinite;
 }
 @keyframes cil-music {
@@ -26,26 +39,23 @@
     transform: scaleY(0.45);
   }
   22% {
-    transform: scaleY(1.14);
+    transform: scaleY(1);
   }
   42% {
     transform: scaleY(0.66);
   }
   68% {
-    transform: scaleY(1.25);
+    transform: scaleY(1.07);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cil-sound[aria-pressed='true'] line {
+  .cil-sound[aria-pressed='true'] .cil-bars i {
     animation: none;
-    stroke-width: 2.4;
+    scale: 1;
   }
-  .cil-sound:hover > svg {
+  .cil-sound:hover > .cil-bars {
     transform: none;
   }
-}
-.cil-sound[aria-busy='true'] > svg {
-  animation: breathe-in 0.82s ease-in-out infinite alternate;
 }
 @keyframes breathe-in {
   from {
@@ -59,48 +69,33 @@
   opacity: 0.44;
   cursor: default;
 }
-.sound-invite {
-  display: none;
-}
-.top.sky .sound-invite {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  top: 90%;
-  padding: 6px 5px;
-  white-space: nowrap;
-  font: 500 12px/1.6 var(--ui);
-  letter-spacing: 0.07em;
-  text-shadow: 0 1px 4px #131e22b0;
-  display: grid;
-  justify-items: center;
-}
-/* On short portrait screens the title may start just below the controls. */
-@media (orientation: portrait) and (max-height: 740px) {
-  .top.sky .sound-invite {
-    left: -54px;
-    top: 52%;
-    translate: -100% -50%;
-    padding: 3px;
-  }
-  .top.sky .projection-link + .cil-sound .sound-invite {
-    display: none;
-  }
-}
+/* Keep the invitation inside the existing control. Only sound animates the bars. */
 @media (prefers-reduced-motion: no-preference) {
-  .sound-invite {
-    animation: invite-music 6.3s ease both;
+  .cil-sound[aria-busy='true'] > .cil-bars {
+    animation: breathe-in 0.82s ease-in-out infinite alternate;
   }
-  @keyframes invite-music {
-    0%,
+  .cil-sound[data-waiting]::before {
+    content: '';
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    animation: sound-ripple 1.56s 0.7s ease-out 2;
+  }
+  @keyframes sound-ripple {
+    0% {
+      opacity: 0;
+      transform: scale(0.68);
+    }
+    26% {
+      opacity: 0.61;
+    }
     100% {
       opacity: 0;
-      transform: translateY(-3px);
-    }
-    14%,
-    85% {
-      opacity: 1;
-      transform: translateY(0);
+      transform: scale(1.34);
     }
   }
 }

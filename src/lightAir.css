@@ -5,47 +5,42 @@
   overflow: hidden;
   opacity: 0;
   transition: opacity 0.7s;
-  --wind-x: 0;
-  --wind-y: 0;
 }
 .hero[data-phase='ready']:not([data-print]) .light-air {
   opacity: 1;
-  transition: opacity 2.9s 0.75s;
+  transition: opacity 1.9s 0.36s;
 }
-.light-air > div,
-.light-air > span {
+.air-prints {
   position: absolute;
   inset: 0;
+  contain: strict;
+  opacity: 0;
+  transition: opacity 1.05s;
+}
+.air-prints[data-ready] {
+  opacity: 1;
+}
+.air-prints > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+.air-prints svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.air-lens {
+  --wind-x: 0;
+  --wind-y: 0;
+}
+.air-lens > span {
+  position: absolute;
   transition:
     transform 1.7s cubic-bezier(0.2, 0.55, 0.32, 1),
     opacity 1.2s;
   transform: translate(calc(var(--wind-x) * var(--spread, 26px)), calc(var(--wind-y) * var(--spread, 26px)));
-}
-.light-air > div + div {
-  --spread: 56px;
-}
-.light-air i {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  opacity: 0;
-  box-shadow: 0 0 6px 2px #ffe39c;
-  background: #fffef0;
-  animation: golden-air ease-in-out infinite;
-}
-.light-air > div + div i {
-  width: 6px;
-  height: 6px;
-  filter: blur(2px);
-  background: #fffadea6;
-}
-.light-air > div + div i:nth-child(3n) {
-  width: 15px;
-  height: 15px;
-  filter: blur(6px);
-}
-.light-air > span {
   inset: 50% auto auto 50%;
   width: min(14vw, 200px);
   aspect-ratio: 1;
@@ -55,56 +50,24 @@
   translate: -50% -50%;
   --spread: min(137vw, 165vh);
 }
-.light-air[data-lit] > span {
+.air-lens[data-lit] > span {
   opacity: 0.68;
 }
-.light-air > span:nth-last-child(2) {
+.air-lens > span:nth-last-child(2) {
   --spread: min(-52vw, -62vh);
   width: 3vw;
   background: radial-gradient(closest-side, #fffde824, #ffe49016 68%, transparent 90%);
 }
-.light-air > span:last-child {
+.air-lens > span:last-child {
   --spread: min(86vw, 90vh);
   width: 8vw;
   background: radial-gradient(closest-side, #dcfff90f, #b3ffe818 76%, transparent 85%);
-}
-.hero:is([data-resting], [data-print]) .light-air i,
-body:has(dialog[open], .top.expanded) .light-air i {
-  animation-play-state: paused;
-}
-@keyframes golden-air {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  0% {
-    transform: translate(-46px, 71px);
-  }
-  32% {
-    opacity: 0.48;
-  }
-  58% {
-    opacity: 0.16;
-    transform: translate(23px, -6px);
-  }
-  77% {
-    opacity: 0.32;
-  }
-  100% {
-    transform: translate(45px, -82px);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .light-air {
     display: none;
   }
 }
-@media (max-width: 640px) {
-  .light-air i:nth-child(even) {
-    display: none;
-  }
-}
-
 /* Follow the three birds from the opening into the extra sky above a
    horizontal photograph. They stay outside the crop and the title. */
 .morning-flight {
@@ -176,21 +139,38 @@ body:has(dialog[open], .top.expanded) .light-air i {
   .mast > svg > g:first-child > g:nth-child(5) {
     --nib: 1.36s;
   }
-  .mast-rays {
-    transform-box: fill-box;
-    transform-origin: bottom left;
+  /* Keep the handwriting and its large, soft shadow still. Only a small
+     pin of light moves beside the last three strokes of the title. */
+  .hero .mast::after {
+    content: '';
+    position: absolute;
+    top: 4%;
+    left: 95.5%;
+    width: 14%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 1.3px 20%, #fffef4, transparent),
+      radial-gradient(ellipse 19% 1.3px, #fffbd5, transparent),
+      radial-gradient(closest-side, #ffe493cc 8%, #ffda6d39 40%, transparent);
+    opacity: 0;
     animation: catch-light 9s 1.8s ease-out infinite;
   }
   @keyframes catch-light {
     0%,
-    8%,
+    12%,
     100% {
-      transform: none;
-      filter: none;
+      opacity: 0;
+      transform: scale(0.45);
     }
-    3% {
-      transform: scale(1.15);
-      filter: drop-shadow(0 0 6px #fff2a5);
+    4% {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+    8% {
+      transform: scale(0.8);
     }
   }
   @keyframes ink-in-air {
@@ -205,7 +185,9 @@ body:has(dialog[open], .top.expanded) .light-air i {
     }
   }
 }
-.hero:is([data-resting], [data-print]) :is(.morning-flight, .morning-flight path, .mast-rays),
-body:has(dialog[open], .top.expanded) :is(.morning-flight, .morning-flight path, .mast-rays) {
+:is(.hero[data-resting], .hero[data-print], body:has(dialog[open], .top.expanded, .viewer-wait))
+  :is(.morning-flight, .morning-flight path),
+:is(.hero[data-resting], .hero[data-print], body:has(dialog[open], .top.expanded, .viewer-wait))
+  .mast::after {
   animation-play-state: paused;
 }

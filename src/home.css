@@ -146,7 +146,7 @@
   text-align: center;
   user-select: none;
   pointer-events: none;
-  filter: drop-shadow(0 2px 8px #21436312);
+  --ink-shadow: drop-shadow(0 2px 8px #21436312);
   animation: exposure 0.95s ease-out backwards;
 }
 .mast > svg {
@@ -232,38 +232,57 @@
   transform: scale(1.16);
 }
 .scroll {
-  bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
-  flex-direction: column;
-  font-size: 10px;
-  letter-spacing: 0.24em;
-  gap: 14px;
+  translate: -50% 0;
+  bottom: max(17px, calc(var(--low) * 0.58));
+  justify-content: center;
+  width: 76px;
+  height: 62px;
+  border-radius: 50%;
 }
 .scroll svg {
-  display: none;
+  width: 57px;
+  stroke-width: 1.45;
+  overflow: visible;
 }
-.scroll i {
-  width: 1px;
-  height: clamp(36px, 6.2vh, 100px);
-  background: #fffa;
-  overflow: hidden;
+.fold-trail {
+  opacity: 0.85;
 }
-.scroll i:after {
-  content: '';
-  display: block;
-  height: 100%;
-  width: 1px;
-  background: white;
-  animation: line 2.4s infinite;
+.fold-arrow {
+  /* Transform the small image, not a path group that needs SVG layout
+     on each beat. The dashed trail keeps its own fixed registration. */
+  position: absolute;
+  transform-origin: 50% 55%;
 }
-@keyframes line {
-  0% {
-    transform: translateY(-100%);
+@media (prefers-reduced-motion: no-preference) {
+  .fold-arrow {
+    animation: fold-drift 4.4s 2.1s ease-in-out infinite;
   }
-  80%,
+  .scroll svg {
+    transition:
+      translate 0.4s,
+      scale 0.4s;
+  }
+  .scroll:is(:hover, :focus-visible) svg {
+    translate: 0 3px;
+    scale: 1.1;
+  }
+  .hero:is([data-resting], [data-print]) .fold-arrow,
+  body:has(dialog[open], .top.expanded, .viewer-wait) .fold-arrow {
+    animation-play-state: paused;
+  }
+}
+@keyframes fold-drift {
+  0%,
+  50%,
   100% {
-    transform: translateY(100%);
+    transform: none;
+  }
+  12% {
+    transform: translate(-1.4%, -5%) rotate(7deg);
+  }
+  27% {
+    transform: translate(1.4%, 8%) rotate(-5deg);
   }
 }
 .story {
@@ -489,6 +508,43 @@
   stroke-width: 1.35;
   transition: translate 0.4s;
 }
+.album-notice {
+  position: sticky;
+  top: 28svh;
+  min-height: 43svh;
+  padding: 48px 5% 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #65553f;
+  background: radial-gradient(ellipse 260px 130px at 50% calc(50% - 55px), #ffda8452, transparent);
+  font: 16px/1.7 var(--serif);
+  letter-spacing: 0.08em;
+}
+.album-notice svg {
+  color: #aa742c;
+  rotate: -8deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .album-notice[data-loading] svg {
+    animation: fold-drift 3.2s 0.3s ease-in-out infinite;
+  }
+}
+.album-notice > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.album-notice button {
+  min-height: 44px;
+  padding: 0 13px;
+  color: var(--ink);
+  text-decoration: underline 2px #e5b747;
+  text-underline-offset: 6px;
+}
 .gate:hover h2 svg,
 .indexes a:hover span svg {
   translate: 4px -4px;
@@ -564,54 +620,17 @@
 }
 @media (max-width: 600px) and (orientation: portrait) {
   .hero {
-    --low: calc(42px + env(safe-area-inset-bottom));
+    --low: calc(44px + env(safe-area-inset-bottom));
   }
   .scroll {
     justify-content: center;
     bottom: env(safe-area-inset-bottom);
     width: 87px;
-    height: 42px;
-  }
-  .scroll span,
-  .scroll i {
-    display: none;
+    height: 44px;
   }
   .scroll svg {
-    display: block;
-    width: 44px;
-    height: 24px;
-    stroke-width: 2.3;
-    filter: drop-shadow(0 1px 3px #091c31b0);
-  }
-}
-@media (max-width: 600px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .scroll svg path {
-    stroke-dasharray: 1;
-    animation: scroll-ink 1s 2.4s ease-out backwards;
-  }
-  .scroll svg path + path {
-    animation-delay: 2.74s;
-  }
-  .scroll svg {
-    animation: scroll-nudge 3.6s 3s ease-in-out infinite;
-  }
-  .hero[data-resting] .scroll svg {
-    animation-play-state: paused;
-  }
-}
-@keyframes scroll-ink {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-@keyframes scroll-nudge {
-  0%,
-  54%,
-  100% {
-    translate: 0 -2px;
-  }
-  26% {
-    translate: 0 4px;
+    width: 40px;
+    stroke-width: 2.1;
   }
 }
 @media (max-width: 600px) {
@@ -669,7 +688,7 @@
     width: 54vw;
   }
   .hero:not(:has(.live :is(.photo-h1, .photo-h2))) .mast {
-    filter: drop-shadow(0 2px 5px #0006);
+    --ink-shadow: drop-shadow(0 2px 5px #0006);
   }
   .frames .photo-h2 {
     object-position: 42% 52%;
@@ -714,7 +733,7 @@
 }
 .mast > svg,
 .mast span {
-  filter: drop-shadow(0 1px 3px rgb(17 34 42 / calc(0.06 + var(--title-light, 0.3) * 0.41)));
+  filter: drop-shadow(0 1px 3px rgb(17 34 42 / calc(0.06 + var(--title-light, 0.3) * 0.41))) var(--ink-shadow);
 }
 .switch,
 .frame-info,
@@ -761,7 +780,6 @@
 :is([data-resting], body:has(dialog[open], .top.expanded, .viewer-wait)) .sunlight > *,
 :is([data-resting], body:has(dialog[open], .top.expanded, .viewer-wait)) .sunlight .pollen::after,
 body:has(dialog[open], .top.expanded, .viewer-wait) .story :is(.folded-plane, .garden-stems),
-.hero[data-resting] .scroll i:after,
 .hero[data-resting][data-phase='ready'] .live img {
   animation-play-state: paused;
 }

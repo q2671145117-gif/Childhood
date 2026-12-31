@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "stationery": "node scripts/stationery.mjs",
+    "test:wind": "node tests/wind.mjs",
     "test:turntable": "node tests/turntable.mjs",
     "test:cover-trial": "node tests/cover-trial.mjs",
     "test:uploads": "node tests/upload-interruption.mjs",

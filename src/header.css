@@ -725,7 +725,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .brand svg > path {
-    transform-origin: 68% 32%;
     animation: camera-glint 7s 1.5s infinite;
   }
   .brand:is(:hover, :focus-visible) svg > path {
@@ -745,15 +744,9 @@
   11%,
   100% {
     opacity: 1;
-    scale: 1;
   }
   4% {
-    opacity: 0.32;
-    scale: 0.53;
-  }
-  8% {
-    opacity: 1;
-    scale: 1.16;
+    opacity: 0.29;
   }
 }
 @keyframes sketch-dab {

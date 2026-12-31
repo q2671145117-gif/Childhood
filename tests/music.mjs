@@ -16,7 +16,8 @@ const browser = await chromium.launch({
 })
 const errors = []
 try {
-  for (const blocked of [false, true]) {
+  for (const policy of ['allow', 'touchend', 'click', 'pointerup', 'keydown']) {
+    const blocked = policy !== 'allow'
     const page = await browser.newPage({
       viewport: blocked ? { width: 390, height: 844 } : { width: 1440, height: 900 },
       hasTouch: blocked,
@@ -24,42 +25,57 @@ try {
     })
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(12000)
-    await page.addInitScript((blocked) => {
+    await page.addInitScript((policy) => {
       const devices = (window.devices = [])
       const outputs = (window.outputs = [])
       // Leave resume() pending until a real touch. Even a device reporting
       // "running" must not start the score while the request is unresolved.
-      let touched = false
+      let allowed = policy === 'allow'
       document.addEventListener(
-        'touchend',
+        policy,
         (e) => {
-          if (e.isTrusted) touched = true
+          if (e.isTrusted) allowed = true
         },
         true,
       )
+      let firstGrant = true
       window.AudioContext = class extends AudioContext {
+        get state() {
+          return !allowed && policy === 'keydown' ? 'suspended' : super.state
+        }
         constructor() {
           super()
           devices.push(this)
         }
         resume() {
-          if (blocked && !touched) return new Promise(() => {})
-          blocked = false
+          if (!allowed && policy === 'keydown')
+            return Promise.reject(new DOMException('blocked', 'NotAllowedError'))
+          if (!allowed) return new Promise(() => {})
+          if (policy === 'pointerup' && firstGrant) {
+            // A browser that accepts only this precise event. Its promise
+            // resolves after the other events from the same tap have fired.
+            firstGrant = false
+            allowed = false
+            return super.resume().then(
+              () =>
+                new Promise((resolve) =>
+                  setTimeout(() => {
+                    allowed = true
+                    resolve()
+                  }, 70),
+                ),
+            )
+          }
           return super.resume()
         }
       }
       const connect = AudioNode.prototype.connect
       AudioNode.prototype.connect = function (out, ...args) {
         if (out === this.context.destination) {
-          const layers = document.querySelectorAll('.darkroom, .hero .frames, .hero .live.first')
-          const settled =
-            layers.length === 3 &&
-            [...layers].every((layer) =>
-              layer.getAnimations().every((animation) => animation.playState === 'finished'),
-            )
+          const exposed = !!document.querySelector('.hero[data-exposed]')
           const meter = this.context.createAnalyser()
           connect.call(this, meter)
-          outputs.push({ meter, settled })
+          outputs.push({ meter, exposed })
         }
         return connect.call(this, out, ...args)
       }
@@ -68,34 +84,49 @@ try {
         outputs[0]?.meter.getFloatTimeDomainData(data)
         return data.some((v) => Math.abs(v) > 0.003)
       }
-    }, blocked)
+    }, policy)
     const sound = page.locator('.cil-sound')
     const cover = Promise.withResolvers()
-    if (!blocked) {
-      await page.route(
-        '**/photos/h1.webp',
-        async (route) => {
-          await cover.promise
-          await route.continue()
-        },
-        { times: 1 },
-      )
-    }
+    await page.route(
+      /\/photos\/(h1|sky)\.webp$/,
+      async (route) => {
+        await cover.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
     await page.goto(site.resolvedUrls.local[0] + '#/', { waitUntil: 'domcontentloaded' })
-    if (blocked) {
-      await page.locator('.sound-invite').waitFor()
-      assert.equal(await sound.getAttribute('aria-pressed'), 'false')
-      assert.equal(await page.evaluate(() => outputs.length), 0)
-      await page.touchscreen.tap(142, 29)
-    } else {
+    try {
       await page.locator('.hero[data-phase=waiting]').waitFor()
-      assert.equal(await page.evaluate(() => devices.length), 0, 'loading must be silent')
+      assert.equal(await page.evaluate(() => devices.length), 1, 'one attempt before the cover arrives')
+      if (blocked) {
+        await page.locator('.cil-sound[data-waiting]').waitFor()
+        assert.equal(await sound.getAttribute('aria-pressed'), 'false')
+        await page.evaluate(() => document.body.click())
+        assert.equal(await page.evaluate(() => outputs.length), 0)
+        assert.equal(
+          await page.evaluate(() =>
+            performance.getEntriesByType('resource').some((r) => r.name.includes('/score-')),
+          ),
+          false,
+        )
+        if (policy === 'keydown') await page.keyboard.press('a')
+        else await page.touchscreen.tap(134, 32)
+      }
+      await page.waitForFunction(() => window.audible())
+      assert.equal(await sound.getAttribute('aria-pressed'), 'true')
+      assert.equal(await page.evaluate(() => outputs[0].exposed), false)
+      assert.equal(await page.locator('.hero').getAttribute('data-phase'), 'waiting')
+      assert.equal(await page.locator('.sound-invite').count(), 0)
+    } finally {
       cover.resolve()
     }
-    await page.waitForFunction(() => window.audible())
-    assert.equal(await sound.getAttribute('aria-pressed'), 'true')
-    assert(await page.evaluate(() => outputs[0].settled), 'music must wait for the aperture and cover')
-    await page.locator('.sound-invite').waitFor({ state: 'detached' })
+    await page.locator('.hero[data-exposed]').waitFor()
+    assert.deepEqual(await page.evaluate(() => [devices.length, outputs.length]), [1, 1])
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
+    await page.waitForFunction(() => devices[0].state === 'suspended')
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+    await page.waitForFunction(() => devices[0].state === 'running' && window.audible())
     await page.getByRole('button', { name: '下一张封面' }).click()
     await page.locator('.take-up > span:first-child', { hasText: '02' }).waitFor()
     await page.evaluate(() => {
@@ -124,10 +155,41 @@ try {
       await page.waitForFunction(() => devices[0].state === 'closed')
     }
     await page.close()
-    console.log(
-      blocked ? 'Music after first touch passed' : 'Music after reveal, continuity and saved mute passed',
-    )
+    console.log('Music before the cover, continuity, restore and saved mute passed', policy)
   }
+  // A reader can mute during the automatic import. A late response must
+  // never reconnect this context or make the next room audible again.
+  const slow = await browser.newPage()
+  slow.setDefaultTimeout(9000)
+  slow.on('pageerror', (e) => errors.push(e.message))
+  const gate = Promise.withResolvers()
+  await slow.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super()
+        window.slowContext = this
+      }
+    }
+  })
+  await slow.route('**/score-*.js', async (route) => {
+    await gate.promise
+    await route.continue()
+  })
+  await slow.goto(site.resolvedUrls.local[0] + '#/', { waitUntil: 'domcontentloaded' })
+  const done = slow.waitForResponse('**/score-*.js')
+  try {
+    await slow.locator('.cil-sound[aria-busy=true]').click()
+    await slow.waitForFunction(() => window.slowContext.state === 'closed')
+  } finally {
+    gate.resolve()
+  }
+  await done
+  await slow.locator('.hero[data-exposed]').waitFor()
+  assert.equal(await slow.evaluate(() => localStorage.getItem('childhood.sound.muted')), '1')
+  await slow.locator('.cil-sound').click()
+  await slow.locator('.cil-sound[aria-pressed=true]').waitFor()
+  await slow.close()
+  console.log('Cancelling a slow automatic score passed')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

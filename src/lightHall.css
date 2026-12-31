@@ -281,15 +281,15 @@ body:has(dialog[open], .top.expanded, .viewer-wait) .dapple .branch-shade {
 /* A few motes within the small pool of the current picture light.
    Behind the mat, so the photograph itself is never tinted or veiled. */
 @media (prefers-reduced-motion: no-preference) {
-  .dimmed .picture-lamp > i {
+  .picture-lamp > i {
     position: absolute;
     inset: 100% -80% auto;
     height: calc(var(--fixture-gap) + 12px);
     overflow: hidden;
     mask-image: radial-gradient(ellipse 50% 54% at center, black 52%, transparent);
   }
-  .dimmed .picture-lamp > i::before,
-  .dimmed .picture-lamp > i::after {
+  .picture-lamp > i::before,
+  .picture-lamp > i::after {
     content: '';
     position: absolute;
     inset: 50% auto auto 50%;
@@ -308,17 +308,60 @@ body:has(dialog[open], .top.expanded, .viewer-wait) .dapple .branch-shade {
       8.2em 0.37em 0.6px #ffe89c9c;
     animation: lamp-motes 6.7s ease-in-out infinite;
   }
-  .dimmed .picture-lamp > i::after {
+  .picture-lamp > i::after {
     scale: 0.81;
     rotate: 180deg;
     animation-duration: 9.2s;
     animation-delay: -4s;
   }
+  /* The light falling through the branches reaches only the upper
+     edge of the active print. A new frame catches a brief brass glint. */
+  .salon:not(.dimmed) .picture-lamp > i::before,
+  .salon:not(.dimmed) .picture-lamp > i::after {
+    background: #fff;
+    box-shadow:
+      -2.7em -0.39em 0.7px 0.5px #fff,
+      -3.8em 0.24em 1.2px 1px #ffe7a0,
+      -6.8em 0.14em 1px 0 #c68027b0,
+      -7.3em -0.47em 1px 0.65px #fff,
+      2.6em -0.4em 0.7px 0.3px #cc8b40c2,
+      3.8em 0.39em 1px 0.66px #fff,
+      6em -0.28em 0.75px 1px #ffe69b,
+      7.5em 0.1em 0.7px 0.65px #fffded;
+    animation-delay: -1.7s;
+  }
+  .salon:not(.dimmed) .picture-lamp > i::after {
+    animation-delay: -5s;
+  }
+  .salon:not(.dimmed) [aria-current] .picture-lamp::after {
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(112deg, transparent 32%, #fff9dd 50%, transparent 68%);
+    box-shadow: none;
+    animation: brass-glint 1.3s 0.36s ease-out;
+  }
+  .hall[data-sleep] .picture-lamp::after,
+  body:has(dialog[open], .top.expanded, .viewer-wait) .picture-lamp::after,
   .hall[data-sleep] .picture-lamp > i::before,
   .hall[data-sleep] .picture-lamp > i::after,
   body:has(dialog[open], .top.expanded, .viewer-wait) .picture-lamp > i::before,
   body:has(dialog[open], .top.expanded, .viewer-wait) .picture-lamp > i::after {
     animation-play-state: paused;
+  }
+}
+@keyframes brass-glint {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  0% {
+    transform: translateX(-43%) scaleX(0.6);
+  }
+  43% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: translateX(43%) scaleX(0.8);
   }
 }
 @keyframes lamp-motes {

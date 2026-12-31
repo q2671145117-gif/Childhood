@@ -1,15 +1,12 @@
 import { bridgeOpening, coverScroll } from './coverScroll'
-import { Departure } from './railway/Departure'
+import { useHomeAlbum } from './useHomeAlbum'
 import { noteProof, noteDetail, PrintDetail } from './Proof'
 import { memo, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Scan, Images, Maximize } from 'lucide-react'
 import { afterOpeningFrame, useHomeMotion } from './useHomeMotion'
 import './home.css'
-import { opening as openingMusic } from './cue'
 import { Title as Lettering } from './Marks'
 import CoverDial from './CoverDial'
-import { HomeLinks as Desk } from './HomeLinks'
-import { Diptychs as Pairs } from './Diptychs'
 import { sequence } from './homeSequence'
 import { meterCover } from './coverLight'
 import { throwLight } from './aperture'
@@ -19,8 +16,8 @@ import './prologue.css'
 import { useApproach } from './useApproach'
 import { useAdjacent } from './useAdjacent'
 import { canPrefetch } from './network'
-import { PhotoRibbon as Roll } from './PhotoRibbon'
 import { LightAir } from './LightAir'
+import { Sunlight } from './Sunlight'
 import { StoryAlbum } from './StoryAlbum'
 import type { Photo, GalleryProps, Settings } from './types'
 import { FirstPicture } from './FirstPicture'
@@ -30,9 +27,6 @@ import { seed, defaults } from './seed'
 // Developing the first picture reveals the four paper prints. The rest
 // of the scroll has not changed and should not be laid out again.
 const Title = memo(Lettering)
-const PhotoRibbon = memo(Roll)
-const HomeLinks = memo(Desk)
-const Diptychs = memo(Pairs)
 const opening = defaults.covers.map((id) => seed.find((p) => p.id === id)!)
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -133,7 +127,6 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
     const el = hero.current
     if (!ready || !el) return
     window.dispatchEvent(new Event('cover-developed'))
-    openingMusic('prepare')
     let active = true
     const layers = [document.querySelector('.darkroom'), ...el.querySelectorAll('.frames, .live.first')]
     const fades = layers.flatMap((layer) =>
@@ -142,7 +135,6 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
     void Promise.allSettled(fades).then(() => {
       if (!active || !el.isConnected) return
       el.toggleAttribute('data-exposed', true)
-      openingMusic('play')
     })
     return () => {
       active = false
@@ -328,6 +320,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
     <section
       ref={hero}
       className="hero"
+      data-cover={current}
       data-phase={ready ? 'ready' : preview ? 'preview' : 'waiting'}
       aria-busy={pending && !failed}
       aria-label="封面影展"
@@ -460,7 +453,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
           ) : null,
         )}
       </div>
-      {visible && <LightAir />}
+      <LightAir />
       <div className="cover-tools">
         <div className="mast-layer">{visible && <Title />}</div>
         {failed && (
@@ -493,16 +486,34 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
         )}
         <button
           className="scroll"
-          aria-label="SCROLL，往下看，走进小小的镜头"
+          aria-label="往下看，走进小小的镜头"
           onClick={() =>
             document.querySelector('.story')?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' })
           }
         >
-          <span>SCROLL</span>
-          <i />
-          <svg viewBox="0 0 74 30" stroke="currentColor" fill="none" strokeLinecap="round" aria-hidden>
-            <path d="M14 10Q26 12 37 20Q47 12 60 9" pathLength="1" />
-            <path d="M30 9Q34 10 37 13L45 8" stroke="#ffda76" pathLength="1" />
+          <svg
+            viewBox="0 0 72 60"
+            stroke="currentColor"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path className="fold-trail" strokeDasharray="2 5" d="M15 3C23 9 48 15 46 6C44-1 29 9 36 24" />
+          </svg>
+          <svg
+            className="fold-arrow"
+            viewBox="0 0 72 60"
+            stroke="currentColor"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path fill="#ffda76" stroke="#ffda76" d="M15 22L37 33L59 21L36 53L32 36Z" />
+            <path fill="currentColor" d="M15 22L37 33L32 36Z" />
+            <path stroke="#534129" strokeOpacity=".61" d="M32 36L59 21M36 53L36 34" />
+            <path d="M32 36L15 22L37 33L59 21L36 53" />
           </svg>
         </button>
         <div className="film-aperture">
@@ -557,7 +568,7 @@ function Cover({ photos, open, onFirst }: GalleryProps & { onFirst: (settled: bo
 }
 // Pull focus once as the type reaches the frame. After that, the reader can
 // stop, reverse direction or return from an album without losing the text.
-function observeHomeText(root: HTMLElement) {
+function observeHomeText(root: HTMLElement, labels: string) {
   const preference = matchMedia('(prefers-reduced-motion: reduce)')
   if (preference.matches) return
   const observer = new IntersectionObserver((entries) => {
@@ -568,9 +579,7 @@ function observeHomeText(root: HTMLElement) {
     }
   })
   const restoredY = history.state?.y || 0
-  const text = root.querySelectorAll(
-    '.story-note > em, .story-note p span, .duet-heading > em, .duet-heading > h2, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .departure-name > *, .indexes a span',
-  )
+  const text = root.querySelectorAll(labels)
   for (const el of text) {
     if (restoredY && el.getBoundingClientRect().top + scrollY < restoredY + innerHeight) continue
     el.setAttribute('data-ink', 'waiting')
@@ -596,6 +605,24 @@ function observeHomeText(root: HTMLElement) {
   root.addEventListener('focusin', onFocus)
   preference.addEventListener('change', clear)
   return clear
+}
+
+// Observe the two parts independently. The later chapters can arrive
+// during a scroll without replaying the introduction or resetting its fold.
+function observePaper(root: HTMLElement, pages: string, labels: string) {
+  const clear = observeHomeText(root, labels)
+  const ambient = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries)
+        target.toggleAttribute('data-resting', !isIntersecting)
+    },
+    { rootMargin: '0px 0px -1px' },
+  )
+  root.querySelectorAll(pages).forEach((el) => ambient.observe(el))
+  return () => {
+    clear?.()
+    ambient.disconnect()
+  }
 }
 
 const Hero = memo(Cover)
@@ -668,36 +695,59 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
   // despite loading="lazy". Keep their geometry, activate on scroll or decode.
   const { staged, mounted, developed, onFirst } = useBelowFold()
   const motion = useHomeMotion(staged && developed)
+  const { album, notice, retry, tried } = useHomeAlbum(staged && (developed || mounted))
+  const chapters = staged && album
+  // The two introductory screens already restore short scrolls. Reserve
+  // the rest before RoutePosition runs, without making the cover wait for
+  // the lower album. Never scroll again when those pages arrive.
+  const [bookmark] = useState(() => {
+    const y = history.state?.y
+    return Number.isFinite(y) && y > innerHeight ? Number(y) : 0
+  })
   // Sorting shooting days and pairing the two viewpoints serves only
   // the chapters below. Keep those passes off the first photo's paint.
   const { pairs, picks, ribbon } = useMemo(
     () => (staged ? sequence(photos, settings.covers) : { pairs: [], picks: [], ribbon: [] }),
     [staged, photos, settings.covers],
   )
+  useEffect(() => {
+    const hero = wrapper.current?.querySelector<HTMLElement>('.hero')
+    if (hero && motion && developed) return motion.windOnCover(hero)
+  }, [motion, developed, coverKey])
   const hasPair = pairs.length > 0
   const gates = useRef<HTMLElement>(null)
-  const nearGates = useApproach(gates, staged && !hasPair, 0.82)
+  const nearGates = useApproach(gates, !!chapters && !hasPair, 0.82)
   const hasRibbon = ribbon.length >= 4
   useLayoutEffect(() => {
-    if (!staged) return
-    // The story's light extends a full screen underneath the opaque cover.
-    // Watch the paper itself and ignore edge contact at the viewport bottom.
-    const ambient = new IntersectionObserver(
-      (entries) => {
-        for (const { target, isIntersecting } of entries)
-          target.toggleAttribute('data-resting', !isIntersecting)
-      },
-      { rootMargin: '0px 0px -1px' },
+    if (staged) return observePaper(wrapper.current!, '.story, .hero', '.story-note > em, .story-note p span')
+  }, [staged, coverKey])
+  useLayoutEffect(() => {
+    if (!chapters) return
+    return observePaper(
+      wrapper.current!,
+      '.ribbon, .indexes, .duet, .departure',
+      '.duet-heading > em, .duet-heading > h2, .duet-legend, .duet-credit, .gate div, .ribbon-head a > *, .departure-name > *, .indexes a span',
     )
-    wrapper.current
-      ?.querySelectorAll('.story, .ribbon, .hero, .indexes, .duet, .departure')
-      .forEach((el) => ambient.observe(el))
-    return () => ambient.disconnect()
-  }, [staged, coverKey, hasPair, hasRibbon])
-  useLayoutEffect(
-    () => (staged ? observeHomeText(wrapper.current!) : undefined),
-    [staged, hasPair, hasRibbon],
-  )
+  }, [chapters, hasPair, hasRibbon])
+  useLayoutEffect(() => {
+    if (!chapters || !motion || history.state?.y) return
+    // Never hide an already visible desk under the reader's hand.
+    const desk = wrapper.current!.querySelector('.indexes')
+    if (!desk || desk.getBoundingClientRect().top < innerHeight) return
+    const media = motion.gsap.matchMedia(wrapper)
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      motion.gsap.from('.indexes .desk-object', {
+        rotation: -10,
+        yPercent: 22,
+        opacity: 0,
+        stagger: 0.17,
+        duration: 0.78,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: desk, start: 'top 94%', once: true },
+      })
+    })
+    return () => media.revert()
+  }, [chapters, motion])
   useLayoutEffect(() => {
     if (!staged || !covers.length) return
     if (!motion) return bridgeOpening(wrapper.current!)
@@ -720,21 +770,6 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           },
         })
         path.render(trigger.progress)
-        // An early reader can reach the desk on the native scroll path.
-        // Do not hide the objects and play their entrance again under a hand.
-        if (
-          !history.state?.y &&
-          (wrapper.current?.querySelector('.indexes')?.getBoundingClientRect().top ?? 0) >= innerHeight
-        )
-          gsap.from('.indexes .desk-object', {
-            rotation: -10,
-            yPercent: 22,
-            opacity: 0,
-            stagger: 0.17,
-            duration: 0.78,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: '.indexes', start: 'top 94%', once: true },
-          })
         return () => {
           trigger.kill()
           path.clear()
@@ -767,9 +802,9 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
           <section className="story" aria-hidden="true" />
         )}
       </div>
-      {staged && (
+      {chapters && (
         <>
-          <Diptychs pairs={pairs} open={open} photos={photos} />
+          <chapters.Diptychs pairs={pairs} open={open} photos={photos} />
           {!hasPair && (
             <section ref={gates} className="gates">
               {[
@@ -809,10 +844,44 @@ export function Home({ photos, open, settings }: GalleryProps & { settings: Sett
               })}
             </section>
           )}
-          <PhotoRibbon photos={ribbon} open={open} />
-          <Departure photos={photos} />
-          <HomeLinks photos={photos} />
+          <chapters.PhotoRibbon Sunlight={Sunlight} photos={ribbon} open={open} />
+          <chapters.Departure photos={photos} />
+          <chapters.HomeLinks photos={photos} />
         </>
+      )}
+      {(notice || bookmark > 0) && !chapters && (
+        <div style={bookmark ? { minHeight: 'calc(' + bookmark + 'px + 100lvh - 200svh)' } : undefined}>
+          <div className="album-notice" role="status" data-loading={notice !== 'failed' || undefined}>
+            <Images size={36} strokeWidth={1.15} aria-hidden />
+            <span>
+              {notice === 'failed'
+                ? '暂时没能载入后面的相册'
+                : bookmark
+                  ? '正在翻到上次读到的地方…'
+                  : '正在载入后面的相册…'}
+            </span>
+            <div>
+              {(notice === 'failed' || notice === 'retrying') && (
+                <button onClick={retry} disabled={notice === 'retrying'}>
+                  重试载入相册
+                </button>
+              )}
+              {(notice === 'slow' || (tried && notice === 'failed')) && (
+                <button onClick={() => location.reload()}>刷新页面</button>
+              )}
+              {bookmark > 0 && (
+                <button
+                  onClick={() => {
+                    document.querySelector<HTMLAnchorElement>('.brand')?.focus({ preventScroll: true })
+                    window.scrollTo({ top: 0, behavior: reduced() ? 'instant' : 'smooth' })
+                  }}
+                >
+                  先看封面
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

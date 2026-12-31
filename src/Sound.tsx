@@ -39,19 +39,6 @@ export default function Sound({ page }: { page: string }) {
   useLayoutEffect(() => {
     audio.current?.scene(page)
   }, [page])
-  const [hint, invite] = useState(false)
-  useEffect(() => {
-    if (state !== 'waiting' || page) {
-      invite(false)
-      return
-    }
-    const appear = window.setTimeout(() => invite(true), 1100)
-    const leave = window.setTimeout(() => invite(false), 7400)
-    return () => {
-      clearTimeout(appear)
-      clearTimeout(leave)
-    }
-  }, [state, page])
   const unavailable = state === 'failed'
   const playing = state === 'playing'
   const loading = state === 'starting'
@@ -113,46 +100,25 @@ export default function Sound({ page }: { page: string }) {
       aria-pressed={playing}
       aria-busy={loading || undefined}
       data-unavailable={unavailable || undefined}
+      data-waiting={state === 'waiting' || undefined}
       disabled={!window.AudioContext}
       onClick={(event) => {
         if (!finger.current.held || !event.detail) audio.current?.toggle()
         finger.current.held = false
       }}
     >
-      <svg
-        aria-hidden="true"
-        width="24"
-        height="22"
-        viewBox="0 0 24 22"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      >
-        {[3, 9, 17, 8, 13, 4].map((height, i) => (
-          <line
+      <span className="cil-bars" aria-hidden>
+        {[8, 15, 21, 17, 10].map((height, i) => (
+          <i
             key={i}
-            x1={2 + i * 4}
-            x2={2 + i * 4}
-            y1={11 - height / 2}
-            y2={11 + height / 2}
-            style={{ animationDelay: '-' + i * 0.37 + 's' }}
+            style={{
+              height,
+              animationDelay: '-' + [240, 150, 970, 490, 770][i] + 'ms',
+              animationDuration: [1210, 918, 1390, 1070, 1140][i] + 'ms',
+            }}
           />
         ))}
-      </svg>
-      {hint && state === 'waiting' && (
-        <span className="sound-invite" aria-hidden="true">
-          轻触听音乐
-          <svg width="64" height="7" viewBox="0 0 64 7" fill="none">
-            <path
-              d="M2 5Q25 1 61 2Q42 2 29 5"
-              stroke="var(--sun)"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.6"
-            />
-          </svg>
-        </span>
-      )}
+      </span>
       {unavailable && (
         <span className="sound-fault" role="status">
           暂时无法播放，点按重试

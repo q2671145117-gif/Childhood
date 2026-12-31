@@ -281,7 +281,7 @@ export function makeSoundscape(context: AudioContext, mix: Mix = original) {
         master.gain.setValueAtTime(0, context.currentTime)
         void context.suspend().catch(() => undefined)
       } else if (active) {
-        master.gain.setTargetAtTime(0.235, context.currentTime, first ? 1.25 : 0.27)
+        master.gain.setTargetAtTime(0.235, context.currentTime, first ? 0.48 : 0.27)
         first = false
         schedule()
         timer = window.setInterval(schedule, 400)

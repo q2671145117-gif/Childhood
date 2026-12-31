@@ -33,6 +33,12 @@
       0 0 0 clamp(16px, 1.9vw, 38px) #fffef9, 3px 24px 33px 23px #6c491627, 12px 66px 98px #7c621643;
     box-shadow: var(--edge-shadow);
   }
+  .prologue[data-full-bleed] .print-path .hero {
+    box-shadow: none;
+  }
+  .prologue[data-full-bleed] .story[data-resting] .sunlight {
+    visibility: hidden;
+  }
   /* Keep the paper readable even when the optional scroll engine
      is late or a connection drops during its download. */
   .home[data-still]:not([data-bridged]) .print-path {

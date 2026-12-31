@@ -1,5 +1,6 @@
 import { createElement, lazy, type ComponentType } from 'react'
 import { roomPlan } from './roomPlan'
+import { prepareHomeAlbum } from './useHomeAlbum'
 import { prepareHomeMotion } from './useHomeMotion'
 import { canPrefetch } from './network'
 
@@ -75,8 +76,14 @@ export function anticipateViewer() {
 export const Home = room(() => {
   // Warm the scroll engine for restoration, but never keep someone on
   // the shutter while it loads. The cover can fold on its own.
-  if (history.state?.y || scrollY) void prepareHomeMotion()?.catch(() => undefined)
-  return import('./Home').then((m) => m.Home)
+  const home = import('./Home').then((m) => m.Home)
+  if (history.state?.y || scrollY) {
+    void prepareHomeMotion()?.catch(() => undefined)
+    // Home reserves the saved reading position if the album arrives late.
+    if (history.state?.y > innerHeight && (location.hash || '#/') === '#/')
+      void prepareHomeAlbum().catch(() => undefined)
+  }
+  return home
 })
 export const Gallery = room(() => import('./Gallery').then((m) => m.Gallery))
 export const Archive = room(() => import('./Archive').then((m) => m.Archive))

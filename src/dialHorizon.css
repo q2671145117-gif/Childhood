@@ -120,6 +120,113 @@ body:has(.top.expanded, dialog[open]) .time-room {
     animation: dial-echo 1.04s 0.07s ease-out both;
   }
 }
+/* A single trail on the far side of the turn, behind the paper. */
+.dial-stars {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
+  .dial-stars {
+    display: block;
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 70%;
+    overflow: hidden;
+    color: #ffe4af;
+    --flight: min(21vw, 340px);
+  }
+  .dial-stars > i,
+  .shooting-star::before {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse 1.4px 8px, white 6%, transparent),
+      radial-gradient(ellipse 7px 1.5px, #fffae9 6%, transparent),
+      radial-gradient(closest-side, currentColor 11%, #ffd37f4f 28%, transparent);
+  }
+  .dial-stars > i {
+    top: 27%;
+    left: 8%;
+    animation: star-wink 5.5s -1s ease-in-out infinite var(--night-state, running);
+  }
+  .dial-stars > i:nth-child(2) {
+    top: 12%;
+    left: 19%;
+    scale: 0.68;
+    color: #bfddff;
+    animation-delay: -4.5s;
+  }
+  .dial-stars > i:nth-child(3) {
+    left: 83%;
+    top: 41%;
+    scale: 0.79;
+    animation-duration: 7.9s;
+    animation-delay: -3s;
+  }
+  .dial-stars > i:nth-child(4) {
+    top: 13%;
+    left: 94%;
+    scale: 0.62;
+    color: #b6ddff;
+    animation-delay: -1.7s;
+  }
+  .shooting-star {
+    position: absolute;
+    top: 8%;
+    left: 2%;
+    width: calc(var(--flight) * 0.55);
+    height: 1.7px;
+    background: linear-gradient(to right, transparent, #ffd99c85 64%, #fffde7);
+    transform-origin: 100% 50%;
+    opacity: 0;
+    animation: star-streak 1.22s cubic-bezier(0.2, 0.42, 0.32, 0.98) var(--night-state, running);
+  }
+  .dial-stars > span {
+    position: absolute;
+    inset: 0;
+  }
+  .dial-stars > span[data-back] {
+    scale: -1 1;
+  }
+  .shooting-star::before {
+    content: '';
+    top: -8px;
+    right: -9px;
+    box-shadow:
+      -12px 3px 1px -8px #ffebaf,
+      -29px -3px 1px -8px var(--falling-light);
+  }
+}
+@keyframes star-streak {
+  0% {
+    opacity: 0;
+    transform: translateX(-56%) rotate(22deg) scaleX(0.2);
+  }
+  24% {
+    opacity: 1;
+  }
+  52% {
+    transform: translate(calc(var(--flight) * 0.32), calc(var(--flight) * 0.265)) rotate(24deg);
+    opacity: 0.87;
+  }
+  100% {
+    transform: translate(calc(var(--flight) * 0.55), calc(var(--flight) * 0.38)) rotate(27deg) scaleX(0.1);
+    opacity: 0;
+  }
+}
+@keyframes star-wink {
+  0%,
+  44%,
+  100% {
+    opacity: 0.13;
+    transform: scale(0.38);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
 @keyframes dial-window {
   from {
     opacity: 0.71;

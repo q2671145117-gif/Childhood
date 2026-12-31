@@ -664,6 +664,31 @@ main[data-crossed] .album-holder {
   .reading-butterfly {
     animation: alight 1.75s 0.05s both;
   }
+  /* A few grains leave the pressed flowers as the butterfly lands.
+     Both sprays finish at rest and travel on the same hinge as the wings. */
+  .reading-butterfly::before,
+  .reading-butterfly::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 79%;
+    top: 90%;
+    width: 3px;
+    height: 3px;
+    background: #f0af3f;
+    color: #d4932c;
+    border-radius: 50%;
+    box-shadow:
+      8px -4px 0 -0.5px,
+      2px -14px 0.3px #ffca57,
+      16px 3px 0 -0.5px #d6a461;
+    opacity: 0;
+    animation: pollen 1.86s 1.31s ease-out;
+  }
+  .reading-butterfly::after {
+    scale: -0.75 0.85;
+    animation-delay: 1.59s;
+  }
   .reading-butterfly .near-wing {
     animation: near-wing 0.32s ease-in-out 6;
   }
@@ -672,6 +697,13 @@ main[data-crossed] .album-holder {
   }
   :is(.ar-book:is([data-reached], :focus-visible, :active), .pressed:hover, .binding.leafing)
     .reading-butterfly {
+    &::before,
+    &::after {
+      animation: wing-pollen 1.46s ease-out;
+    }
+    &::after {
+      animation-delay: 0.18s;
+    }
     & > svg {
       animation: flutter 1.26s ease-in-out;
     }
@@ -682,6 +714,35 @@ main[data-crossed] .album-holder {
     .far-wing {
       rotate: 13deg;
     }
+  }
+}
+@keyframes pollen {
+  0% {
+    transform: translate(0, 0) scale(0.13);
+  }
+  33% {
+    opacity: 0.86;
+    transform: translate(8px, -7px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, -21px) rotate(35deg) scale(1.48);
+  }
+}
+@keyframes wing-pollen {
+  0% {
+    transform: translate(-20%, 0) scale(0.3);
+  }
+  34% {
+    opacity: 0.9;
+    transform: translate(10px, -13px) scale(1);
+  }
+  76% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(34px, -8px) rotate(48deg) scale(1.4);
   }
 }
 @keyframes alight {

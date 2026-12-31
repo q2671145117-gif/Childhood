@@ -85,6 +85,74 @@
   pointer-events: none;
   filter: drop-shadow(0 0 4px #ffbc56a6);
 }
+/* A few moving crests in the path of the sun. Use the same horizon and
+   bearing as the water, without sharpening or repainting the whole sea. */
+.tide-lights {
+  position: absolute;
+  inset: var(--waterline) 0 0;
+}
+.tide-lights i {
+  position: absolute;
+  top: 17%;
+  left: calc(var(--sun-x) - 3%);
+  width: clamp(21px, 3.1vw, 57px);
+  aspect-ratio: 1.74;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 1.6px 43%, #fff 13%, #fff7bb94 55%, transparent),
+    radial-gradient(ellipse 50% 1.7px, #fff 19%, #ffe5a7b5 48%, transparent),
+    radial-gradient(closest-side, #fffbbc 9%, #ffb64447 48%, transparent);
+  opacity: 0;
+  animation: crest-light 4.5s -1s infinite;
+}
+.tide-lights i:nth-child(2) {
+  top: 31%;
+  left: calc(var(--sun-x) + 2%);
+  scale: 0.82;
+  animation-delay: -3.1s;
+  animation-duration: 3.7s;
+}
+.tide-lights i:nth-child(3) {
+  top: 55%;
+  left: calc(var(--sun-x) - 4%);
+  animation-delay: -2.37s;
+}
+.tide-lights i:nth-child(4) {
+  top: 77%;
+  left: calc(var(--sun-x) + 4%);
+  scale: 1.33;
+  animation-delay: -3.5s;
+  animation-duration: 5.8s;
+}
+.tide-lights i:last-child {
+  top: 87%;
+  left: calc(var(--sun-x) - 8%);
+  animation-delay: -4.46s;
+  animation-duration: 5.1s;
+}
+@keyframes crest-light {
+  0%,
+  47%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 7%) scale(0.43, 0.2);
+  }
+  12% {
+    opacity: 0.98;
+    transform: translate(-18%, -7%) scale(1.2, 1.28);
+  }
+  25% {
+    opacity: 0.29;
+    transform: translate(2%, 0) scale(0.84, 0.56);
+  }
+  32% {
+    opacity: 0.78;
+    transform: translate(10%, 4%) scale(0.98, 0.95);
+  }
+  46% {
+    transform: translate(22%, 9%) scale(0.47, 0.24);
+  }
+}
 .paper-boat {
   position: absolute;
   pointer-events: auto;

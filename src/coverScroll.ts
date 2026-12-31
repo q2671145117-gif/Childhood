@@ -106,6 +106,9 @@ export function coverScroll(home: HTMLElement) {
   }
   function render(p: number, refresh = false) {
     if (p === last && !refresh) return
+    // At full bleed the paper edge and its cast shadow sit entirely
+    // outside the screen. Bring them back on the first pixel of scroll.
+    if (!p || last <= 0 || refresh) start.toggleAttribute('data-full-bleed', !p && height >= innerHeight)
     last = p
     const fade = 1 - (1 - fraction(p, 0, 0.205)) ** 2
     flatten(p > 0.2, fade >= 0.8)
@@ -128,6 +131,7 @@ export function coverScroll(home: HTMLElement) {
     height = hero.offsetHeight
   }
   function clear() {
+    start.removeAttribute('data-full-bleed')
     flatten(false)
     tools.style.removeProperty('transform')
     tools.style.removeProperty('opacity')

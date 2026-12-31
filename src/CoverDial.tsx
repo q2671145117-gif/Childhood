@@ -204,7 +204,7 @@ export default function CoverDial({
         aria-label={(expanded ? '收起' : '展开') + '封面底片，' + pad(index + 1) + ' / ' + pad(photos.length)}
         title={expanded ? '收起底片' : '选看封面'}
       >
-        <span>{pad(index + 1)}</span>{' '}
+        <span key={index}>{pad(index + 1)}</span>{' '}
         <i className="meter">
           <i style={{ width: ((index + 1) / photos.length) * 100 + '%' }} />
         </i>

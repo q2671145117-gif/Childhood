@@ -252,6 +252,32 @@ export default function DryingLine({ photos, open }: GalleryProps) {
       ],
       { duration: 3500, easing: 'ease-in-out' },
     )
+    // Build the trajectories once per gust. Each print stays in front
+    // of the flying seeds, even when a new photo joins the moving line.
+    if (h > 230) {
+      const keys = el.querySelectorAll('.kite-seeds > *')
+      keys.forEach((key, i) => {
+        const wing = i < 4
+        const phase = i * 2.4
+        const frames = Array.from({ length: 19 }, (_, n) => {
+          const t = n / 18
+          const a = phase + t * (7.7 + (i % 3))
+          const x = w * (0.97 - 0.95 * t + 0.046 * Math.sin(a))
+          const y = h * (0.09 + 0.13 * t * t + 0.058 * Math.cos(a) + 0.026 * Math.sin(a * 1.6))
+          const tilt = 52 * Math.sin(a) + 14 * Math.cos(a * 1.7)
+          const fold = wing ? 0.72 + 0.27 * Math.cos(a * 1.8) : 1
+          return {
+            transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scaleY(${fold.toFixed(2)})`,
+            opacity: Math.min(1, 6 * t, 4 * (1 - t)) * (wing ? 0.95 : 0.82),
+          }
+        })
+        blow(key, frames, {
+          duration: 1810 + ((i * 217) % 740),
+          delay: (i * 167) % 647,
+          easing: 'cubic-bezier(.22,.2,.25,.95)',
+        })
+      })
+    }
     el.querySelectorAll('.gust-lines path').forEach((path, i) =>
       blow(
         path,

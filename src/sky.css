@@ -40,6 +40,25 @@
   inset: 0;
   pointer-events: none;
 }
+.kite-seeds > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(19px, 2vw, 32px);
+  opacity: 0;
+}
+.kite-seeds svg:nth-child(even) {
+  width: clamp(14px, 1.4vw, 24px);
+}
+.kite-seeds i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fffdf0;
+  box-shadow:
+    -12px -7px 1px -0.5px #ffefac,
+    8px 11px 0 -1px #fff;
+}
 .swallows {
   position: absolute;
   left: 27%;

@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ComponentType } from 'react'
 import { ArrowUpRight, Pause, Play } from 'lucide-react'
-import { Sunlight } from './Sunlight'
 import type { GalleryProps } from './types'
 import { useApproach } from './useApproach'
 import './ribbon.css'
@@ -243,7 +242,7 @@ function RibbonRow({ photos, open, start, row, near, playing, positions }: RowPr
   )
 }
 
-export function PhotoRibbon({ photos, open }: GalleryProps) {
+export function PhotoRibbon({ photos, open, Sunlight }: GalleryProps & { Sunlight: ComponentType }) {
   const [playing, setPlaying] = useState(
     () => !matchMedia(reducedMotion).matches && history.state?.ribbonPaused !== true,
   )

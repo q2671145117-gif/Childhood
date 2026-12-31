@@ -67,11 +67,31 @@ function Kite() {
     </svg>
   )
 }
+// Little pairs of winged seeds tumble in the slipstream of the kite.
+// They have no animation until the pinwheel is turned.
+function Keys() {
+  return (
+    <div className="kite-seeds">
+      {['#f7b640', '#de7549', '#9aa949', '#ffa953'].map((colour) => (
+        <svg key={colour} viewBox="0 0 48 28" fill={colour}>
+          <path d="M23 23C19 11 14 1 3 2 -2 9 8 18 23 23M24 23C29 11 39 7 46 10 43 20 34 21 24 23" />
+          <path d="M3 3Q9 12 23 23 35 14 45 11" stroke="#fff0c8" strokeWidth="1.55" fill="none" />
+          <path d="M20 20Q19 27 25 25 30 23 25 20" fill="#9d6229" />
+        </svg>
+      ))}
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  )
+}
 export const Weather = memo(function Weather() {
   return (
     <div className="fair-weather" aria-hidden>
       <Swallows />
       <Kite />
+      <Keys />
     </div>
   )
 })

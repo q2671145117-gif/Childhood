@@ -234,6 +234,11 @@ function Ripples() {
       >
         {Array.from({ length: 6 }, (_, i) => (
           <svg key={i} viewBox="0 0 200 44" fill="none" strokeLinecap="round">
+            <g fill="#fff6cb" transform={i % 2 ? 'translate(200 0) scale(-1 1)' : undefined}>
+              <path d="M35 1Q35 8 44 9Q35 9 34 17Q34 10 25 9Q34 8 35 1M161 24Q162 30 169 31Q162 31 161 38Q160 31 153 31Q160 30 161 24" />
+              <circle cx="49" cy="5" r="1.6" />
+              <circle cx="149" cy="34" r="1.7" />
+            </g>
             <ellipse cx="100" cy="23" rx="97" ry="18" stroke="#542e46" strokeWidth="2.5" opacity=".65" />
             <ellipse
               cx="100"
@@ -441,6 +446,13 @@ export const Evening = memo(function Evening({ active }: { active: boolean }) {
       <canvas className="eventide" ref={upper} aria-hidden />
       <canvas className="tide" ref={lower} aria-hidden />
       <div className="evening-flare" aria-hidden />
+      <div className="tide-lights" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <Crossing />
       <Ripples />
     </div>

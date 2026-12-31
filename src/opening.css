@@ -148,6 +148,24 @@
   min-height: 44px;
   padding: 0 4px 0 14px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .take-up > span:first-child {
+    animation: count-print 0.52s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  .hero:has(.reverse) .take-up {
+    --dial-step: -7px;
+  }
+  @keyframes count-print {
+    from {
+      transform: translateY(var(--dial-step, 7px));
+      opacity: 0.26;
+      color: var(--sun);
+    }
+    45% {
+      color: #ffe28e;
+    }
+  }
+}
 .take-up svg {
   width: 17px;
   height: 17px;
@@ -340,6 +358,14 @@
   }
 }
 @media (hover: none) {
+  /* Expand to the midpoint of the gap on touch screens. A fingertip
+     just outside a circle should not open the photo behind it. */
+  .wind-frame::after {
+    content: '';
+    position: absolute;
+    height: max(44px, var(--size));
+    width: max(var(--size), min(44px, var(--size) + var(--step)));
+  }
   .switch .wind-frame:active,
   .switch .take-up:active {
     background: #ffffff30;
@@ -382,23 +408,33 @@
   }
 }
 @media (max-width: 375px) {
+  .hero .frame-info span {
+    letter-spacing: 0.025em;
+  }
   .switch {
     --step: 3px;
     --size: 39px;
   }
   .hero .frame-info span,
   .hero .frame-info .frame-date {
-    max-width: calc(90vw - 220px);
+    max-width: calc(90vw - 218px);
   }
 }
 @media (max-width: 354px) {
+  .hero .frame-info {
+    gap: 4px;
+  }
+  .hero .frame-info span {
+    font-size: clamp(12px, 3.7vw, 13px);
+    letter-spacing: 0.02em;
+  }
   .take-up .meter,
   .take-up span:last-of-type {
     display: none;
   }
   .hero .frame-info span,
   .hero .frame-info .frame-date {
-    max-width: calc(90vw - 202px);
+    max-width: calc(90vw - 199px);
   }
 }
 @media (max-width: 440px) {
