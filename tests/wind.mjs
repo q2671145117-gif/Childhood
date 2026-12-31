@@ -179,9 +179,21 @@ try {
         await page.evaluate(() => window.take.getAnimations()[0] === window.drift),
         'paused, not recreated',
       )
+      await el('.frames').evaluate((frames) => {
+        frames.addEventListener('animationstart', (event) => {
+          if (event.animationName !== 'reveal-print') return
+          window.firstExposure = getComputedStyle(frames.querySelector('.after')).visibility
+        })
+      })
       await page.getByRole('button', { name: '下一张封面' }).click()
       await el('.hero[data-cover="1"]').waitFor()
       await clear()
+      await page.waitForFunction(() => window.firstExposure)
+      assert.equal(await page.evaluate(() => window.firstExposure), 'visible')
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector('.frames .after')).visibility === 'hidden',
+      )
+      await el('.frames .live img').waitFor()
       await el('.frame-info').click()
       await el('.pv').waitFor()
       await wind('paused')

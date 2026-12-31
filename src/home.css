@@ -21,15 +21,22 @@
   height: 100%;
 }
 .frames {
+  --cover-turn: 1.32s;
   z-index: -2;
   overflow: hidden;
 }
-.frames .standby {
+.frames .standby,
+.frames .after {
   visibility: hidden;
+}
+/* Keep the previous exposure behind the full dissolve, then stop
+   compositing it under the live zoom. Reversing a turn reveals it at once. */
+.frames .after {
+  transition: visibility 0s var(--cover-turn);
 }
 .frames .live {
   z-index: 2;
-  animation: reveal-print 1.32s ease-in-out backwards;
+  animation: reveal-print var(--cover-turn) ease-in-out backwards;
 }
 .frames img {
   object-fit: cover;
@@ -715,11 +722,15 @@
   transition: opacity 0.94s;
 }
 .hero::before {
-  background: linear-gradient(180deg, rgb(8 28 45 / 0.72), transparent 26%);
+  bottom: auto;
+  height: 26%;
+  background: linear-gradient(180deg, rgb(8 28 45 / 0.72), transparent);
   opacity: calc(0.23 + var(--sky-light, 0.2) * 0.54);
 }
 .hero::after {
-  background: linear-gradient(0deg, rgb(8 21 22 / 0.82), transparent 27%);
+  top: auto;
+  height: 27%;
+  background: linear-gradient(0deg, rgb(8 21 22 / 0.82), transparent);
   opacity: calc(0.48 + var(--edge-light, 0.25) * 0.5);
 }
 .mast::before {
